@@ -48,7 +48,7 @@ Email confirmation and password requirements can be configured in Authentication
 
 ## Deploy
 
-The app is committed to the `main` branch of `Katuord/katuord.github.io` under `/katucord/`. GitHub Pages serves `index.html`, which expands `app.html.gz.b64`, and loads `config.js` from that folder. The original root `index.html` and existing code-editor page were not overwritten.
+The app is committed to the `main` branch of `Katuord/katuord.github.io` under `/katucord/`. GitHub Pages serves `index.html`, which now expands the embedded gzip bundle directly and loads `config.js` from that folder. Startup no longer makes a separate `fetch()` request for the app payload. `app.html.gz.b64` remains as an archive/source copy. The original root `index.html` and existing code-editor page were not overwritten.
 
 ## Security
 
