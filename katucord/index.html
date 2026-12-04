@@ -32,7 +32,22 @@ main{min-height:100vh;display:grid;place-items:center;text-align:center;padding:
       throw new Error('このブラウザはアプリの展開に対応していません。Chromeを最新版に更新してください。');
     }
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const appHtml = await new Response(stream).text();
+    const reader = stream.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      chunks.push(part.value);
+      totalBytes += part.value.length;
+    }
+    const merged = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+    const appHtml = new TextDecoder('utf-8').decode(merged);
     if (!appHtml.includes('autoConnectKatucord') || !appHtml.includes('Katucord')) {
       throw new Error('アプリデータの検証に失敗しました。');
     }
