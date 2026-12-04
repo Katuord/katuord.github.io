@@ -12,12 +12,14 @@ Katucord is a Japanese-first community chat prototype with a Discord-inspired de
 - Project: `Katucord`
 - Region: `ap-northeast-1` (Tokyo)
 - Project URL: `https://ohxemdydaurbbtkihbat.supabase.co`
-- Browser key: the Supabase Publishable Key in `config.js`. It is designed for public browser use when paired with RLS.
-- JS client: Supabase JS v2 from the jsDelivr CDN.
+- Dashboard: https://supabase.com/dashboard/project/ohxemdydaurbbtkihbat
+- Auth URL configuration: https://supabase.com/dashboard/project/ohxemdydaurbbtkihbat/auth/url-configuration
+- Browser key: the publishable key in `config.js` (safe for browser use with RLS enabled)
+- JS client: Supabase JS v2 from jsDelivr CDN
 
 Never put a Supabase `service_role` or secret key in this repository.
 
-## Online features in this build
+## Online features wired in this build
 
 - Supabase email/password sign-up and sign-in, plus email magic-link login.
 - Automatic profile loading and profile updates.
@@ -42,12 +44,12 @@ In Supabase Dashboard → Authentication → URL Configuration, set:
 - Site URL: `https://katuord.github.io/katucord/`
 - Additional Redirect URLs: `https://katuord.github.io/katucord/**`
 
-Email confirmation and password requirements can be configured in Authentication → Providers → Email. For passwordless login, use the email-link option in Katucord.
+Email confirmation and password requirements can be configured in Authentication → Providers → Email. For passwordless registration, use the email-link option in Katucord.
 
 ## Deploy
 
-This site lives under `/katucord/` in the `main` branch of `Katuord/katuord.github.io`. The app bundle is `app.html.gz.b64`; `index.html` expands it in modern browsers that support the Gzip DecompressionStream API.
+The app is committed to the `main` branch of `Katuord/katuord.github.io` under `/katucord/`. GitHub Pages serves `index.html`, which expands `app.html.gz.b64`, and loads `config.js` from that folder. The original root `index.html` and existing code-editor page were not overwritten.
 
 ## Security
 
-RLS is enabled on every public table and anonymous Data API access is revoked. The browser key is a Supabase Publishable Key, not a secret. Keep all service-role/secret keys out of browser code and public GitHub repositories.
+The database has RLS enabled on every public table and anonymous Data API access is revoked. The `config.js` key is a Supabase Publishable Key, not a secret. The private schema contains membership helper functions. Keep all service-role/secret keys out of browser code and public GitHub repositories.
