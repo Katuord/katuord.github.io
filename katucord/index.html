@@ -23,6 +23,8 @@
 body[data-theme="ocean"]{--bg:#071723;--panel:#0c2433;--panel2:#103044;--panel3:#174158;--line:#245064;--blue:#31aee8;--violet:#4b8dff}body[data-theme="aurora"]{--bg:#0a1419;--panel:#102126;--panel2:#172d31;--panel3:#203c3c;--line:#31524e;--blue:#53d9c0;--violet:#a77cff}body[data-theme="sakura"]{--bg:#1b111a;--panel:#281925;--panel2:#352235;--panel3:#452c42;--line:#5c3d58;--blue:#f17bb4;--violet:#b78cff}body[data-theme="lavender"]{--bg:#151122;--panel:#201a32;--panel2:#2b2342;--panel3:#3a2d55;--line:#51416e;--blue:#aa8cff;--violet:#d18cff}body[data-theme="forest"]{--bg:#0c1712;--panel:#14231a;--panel2:#1c3023;--panel3:#294231;--line:#3c5b42;--blue:#7bcf8b;--violet:#b4d77c}body[data-theme="sunset"]{--bg:#1d1210;--panel:#2a1b18;--panel2:#39231d;--panel3:#4a3026;--line:#684333;--blue:#ff9a62;--violet:#ff6f91}body[data-theme="mono"]{--bg:#101010;--panel:#191919;--panel2:#242424;--panel3:#303030;--line:#454545;--blue:#d4d4d4;--violet:#999}body[data-theme="cyber"]{--bg:#080b18;--panel:#10142a;--panel2:#171d3c;--panel3:#202954;--line:#34447b;--blue:#00e5ff;--violet:#ff4be1}body[data-theme="light"]{--bg:#eef1f8;--panel:#fff;--panel2:#f5f6fb;--panel3:#e9ecf5;--line:#d8ddeb;--text:#20243a;--muted:#69718b;--blue:#586fe6;--violet:#9562d8;--shadow:0 18px 60px #2b37601a}body[data-theme="ocean"]{}body[data-font="noto"]{font-family:'Noto Sans JP',sans-serif}body[data-font="rounded"]{font-family:'Arial Rounded MT Bold','Noto Sans JP',sans-serif}body[data-font="serif"]{font-family:Georgia,'Noto Serif JP',serif}body[data-font="mono"]{font-family:ui-monospace,monospace}body[data-font="gothic"]{font-family:'Noto Sans JP',sans-serif;font-weight:600}body[data-font="pixel"]{font-family:monospace;letter-spacing:.2px}body[data-font="comic"]{font-family:'Comic Sans MS','Noto Sans JP',sans-serif}body[data-font="modern"]{font-family:Inter,'DM Sans',sans-serif}body[data-font="elegant"]{font-family:Georgia,'Noto Sans JP',serif}
 /* Katucord account-first gate */
 .auth-card-login{max-width:450px;width:min(450px,100%);padding:34px 36px}.gate-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:#0f1320;border:1px solid #303750;border-radius:11px;margin:0 0 18px}.gate-auth-tabs button{background:transparent;color:#9ba5c4;padding:10px;border-radius:8px;font-weight:700}.gate-auth-tabs button.active{background:linear-gradient(105deg,#617cff,#8b73e9);color:#fff}.auth-card-login .field{text-align:left;margin:12px 0}.auth-card-login .field label{display:block;color:#b4bdd7;font-size:11px;font-weight:700;margin:0 0 6px}.auth-card-login .field input{width:100%;background:#0e1220;border:1px solid #343c58;color:#f1f3ff;border-radius:10px;padding:12px;outline:none}.auth-card-login .field input:focus{border-color:#8193ff;box-shadow:0 0 0 3px #8193ff22}.gate-trust{display:flex;align-items:center;gap:8px;text-align:left;font-size:11px;color:#9fa9c5;margin:14px 0}.gate-trust input{accent-color:#788aff}.auth-card-login .wide{margin:5px 0}.passkey-button{display:flex;align-items:center;justify-content:center;gap:8px}.gate-note{font-size:11px;color:#7f8aa9;line-height:1.7;margin-top:12px}.account-security-block{padding:13px;background:#111625;border:1px solid #303750;border-radius:12px;margin:12px 0}.account-security-block .hint{margin:6px 0 0}.account-security-block .field{margin:8px 0}
+
+.search{position:relative;z-index:20}.global-search-results{position:absolute;top:calc(100% + 9px);left:0;width:min(570px,82vw);max-height:min(65vh,560px);overflow:auto;background:#171c2b;border:1px solid #394260;border-radius:14px;box-shadow:0 18px 55px #000a;padding:10px;z-index:80}.global-search-results.hidden{display:none}.search-section-title{display:flex;justify-content:space-between;align-items:center;color:#aeb9dd;font-size:10px;font-weight:800;letter-spacing:.6px;padding:8px 7px 6px}.search-section-title small{font-weight:500;color:#7783a4;letter-spacing:0}.search-player-row,.search-channel-row{display:flex;align-items:center;gap:9px;padding:8px;border-radius:10px;min-width:0}.search-player-row:hover,.search-channel-row:hover{background:#242b40}.search-player-meta{flex:1;min-width:0}.search-player-meta b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.search-player-meta small{display:block;color:#8792b1;font-size:9px;margin-top:2px}.search-player-row .avatar{width:30px;height:30px;border-radius:10px}.search-player-row button,.search-channel-row button{font-size:10px;padding:6px 9px;white-space:nowrap}.search-muted{padding:9px 8px;color:#7e89a8;font-size:10px;line-height:1.6}.search-more{width:100%;margin:7px 0 3px;background:#262d43;color:#cbd4f1;border:1px solid #3a4565;border-radius:9px;padding:8px;font-size:10px}.search-more:hover{background:#333d5a}.search-count{color:#818eaf;font-size:9px}.btn-icon-label{display:inline-flex;align-items:center;gap:7px}.modal button:disabled{opacity:.55;cursor:not-allowed;transform:none!important}@media(max-width:700px){.global-search-results{width:min(94vw,570px);left:-40px}.search{width:min(52vw,320px)}.search-player-row{flex-wrap:wrap}.search-player-row button{margin-left:36px}}
 </style><script src="./config.js"></script></head>
 <body>
 <div id="authGate" class="auth-gate">
@@ -46,7 +48,7 @@ body[data-theme="ocean"]{--bg:#071723;--panel:#0c2433;--panel2:#103044;--panel3:
  </div>
 </div>
 <div class="app">
-<header class="top"><div class="brand"><div class="brandmark">K</div><span>Katucord</span></div><div class="search">⌕ <input id="globalSearch" placeholder="Search anything…  Ctrl + K"><span style="font-size:9px;border:1px solid #414862;border-radius:5px;padding:2px 5px">⌘ K</span></div><div class="top-actions"><div class="connect-state"><i class="dot" id="connectionDot"></i><span id="connectionLabel">ローカルデモ</span></div><button class="icon-btn optional" title="招待" onclick="openModal('invite')">↗</button><button class="icon-btn" title="通知" onclick="toast('通知はここに表示されます')">♧</button><button class="icon-btn" title="設定" onclick="openModal('settings')">⚙</button><div class="avatar" id="topAvatar">K</div></div></header>
+<header class="top"><div class="brand"><div class="brandmark">K</div><span>Katucord</span></div><div class="search">⌕ <input id="globalSearch" placeholder="プレイヤー・チャンネルを検索…  Ctrl + K" autocomplete="off" aria-label="プレイヤー・チャンネル検索"><span style="font-size:9px;border:1px solid #414862;border-radius:5px;padding:2px 5px">Ctrl K</span><div id="globalSearchResults" class="global-search-results hidden"></div></div><div class="top-actions"><div class="connect-state"><i class="dot" id="connectionDot"></i><span id="connectionLabel">ローカルデモ</span></div><button class="icon-btn optional" title="招待" onclick="openModal('invite')">↗</button><button class="icon-btn" title="通知" onclick="toast('通知はここに表示されます')">♧</button><button class="icon-btn" title="設定" onclick="openModal('settings')">⚙</button><div class="avatar" id="topAvatar">K</div></div></header>
 <nav class="rail" id="rail"><button class="railbtn active" data-space="home" title="ホーム" onclick="setSpace('home')">⌂</button><button class="railbtn" data-space="friends" title="フレンド" onclick="setSpace('friends')">♧</button><div class="railsep"></div><div id="serverRail"></div><button class="railbtn" title="サーバーを作成" onclick="openModal('server')">＋</button><div class="railbottom"><button class="railbtn" title="ゲーム" onclick="setSpace('games')">🎮</button></div></nav>
 <aside class="side"><div class="side-head"><strong id="sideTitle">ホーム</strong><button class="subtle" onclick="openModal(state.space==='server'?'category':'server')">＋</button></div><div class="side-content" id="sideContent"></div><div class="userbar"><div class="avatar" id="userAvatar">K</div><div class="user-meta"><strong id="userName">Katu</strong><small id="userTag">@katu · オンライン</small></div><div class="user-actions"><button class="subtle" title="マイク" onclick="toggleMicUI()">♬</button><button class="subtle" title="プロフィール" onclick="openModal('profile')">⚙</button></div></div></aside>
 <main class="main"><div class="main-head"><div style="font-size:19px;color:#8290c3" id="channelIcon">#</div><div class="heading"><h2 id="mainTitle">welcome</h2><p id="mainSubtitle">Katucordへようこそ。</p></div><div class="head-tools"><button class="icon-btn" title="メンバー" onclick="toggleMembers()">♙</button><button class="icon-btn" title="招待" onclick="openModal('invite')">↗</button><button class="icon-btn" title="通話" onclick="startVoice()">♬</button></div></div><div class="stage" id="stage"></div><div class="composer-wrap" id="composerWrap"><div class="composer" style="position:relative"><div class="emoji-pop" id="emojiPop"><div class="emoji-grid" id="emojiGrid"></div></div><div class="compose-top"><button class="subtle" onclick="openModal('upload')">＋</button><textarea id="composer" rows="1" placeholder="# welcome にメッセージを送信"></textarea><button class="subtle" onclick="toggleEmoji()">☺</button><button class="send" onclick="sendMessage()">送信 ↗</button></div><div class="compose-tools"><button title="絵文字" onclick="toggleEmoji()">☺</button><button title="カスタム絵文字を作成" onclick="openModal('emoji')">✧</button><button title="GIFを検索" onclick="openModal('gif')">GIF</button><button title="YouTubeを共有" onclick="openModal('youtube')">▶</button><button title="ゲームを招待" onclick="openModal('games')">🎮</button><span class="compose-hint">Enter で送信 · Shift + Enter で改行</span></div></div></div></main>
@@ -69,7 +71,7 @@ function toast(t){let el=$('#toast');el.textContent=t;el.classList.add('show');c
 function setSpace(space){state.space=space;state.dmId=null;if(space==='home')state.channelId='c1';render()}
 function render(){renderRail();renderSide();renderMain();$('#emojiGrid').innerHTML=emojis.concat(state.customEmoji||[]).map(e=>`<button onclick="insertEmoji('${e}')">${e}</button>`).join('');save();$('#userName').textContent=state.profile.name;$('#userTag').textContent='@'+state.profile.tag+' · '+state.profile.status;$('#userAvatar').textContent=state.profile.avatar;$('#topAvatar').textContent=state.profile.avatar}
 function renderRail(){let html='';state.servers.forEach(s=>html+=`<button class="railbtn ${state.space==='server'&&state.serverId===s.id?'active':''}" title="${esc(s.name)}" onclick="openServer('${s.id}')">${s.icon_url?`<img src="${esc(s.icon_url)}" alt="">`:esc(s.icon||s.name[0])}</button>`);$('#serverRail').innerHTML=html;$$('.railbtn[data-space]').forEach(b=>b.classList.toggle('active',b.dataset.space===state.space))}
-function renderSide(){let root=$('#sideContent'); if(state.space==='friends'||state.space==='home'){ $('#sideTitle').textContent=state.space==='friends'?'フレンド':'ホーム';let f=state.friends.map(x=>`<div class="friendrow" onclick="openDM('${x.id}')">${avatarHTML(x.avatar)}<div style="min-width:0;flex:1"><div>${esc(x.name)}</div><small>${esc(x.status)}</small></div><i class="dot"></i></div>`).join('');root.innerHTML=`<button class="navitem ${state.space==='home'?'active':''}" onclick="setSpace('home')"><span class="navico">⌂</span>ホーム</button><button class="navitem ${state.space==='friends'?'active':''}" onclick="setSpace('friends')"><span class="navico">♧</span>フレンド <span class="tag" style="margin-left:auto">${state.friends.length}</span></button><button class="navitem" onclick="openModal('addfriend')"><span class="navico">＋</span>フレンドを追加</button><div class="side-section">ダイレクトメッセージ <button onclick="openModal('addfriend')">＋</button></div>${state.dms.map(d=>`<div class="friendrow ${state.dmId===d.id?'active':''}" onclick="openDMById('${d.id}')">${avatarHTML(d.friend[0])}<div style="flex:1">${esc(d.friend)}<small>ダイレクトメッセージ</small></div></div>`).join('')||'<div style="padding:8px;color:#747d98;font-size:10px">まだDMはありません</div>'}<div class="side-section">フレンド一覧</div>${f}`;}else{let s=currentServer();$('#sideTitle').textContent=s?.name||'サーバー';root.innerHTML=`<button class="navitem" onclick="openModal('invite')"><span class="navico">↗</span>サーバーに招待</button><button class="navitem" onclick="openModal('role')"><span class="navico">✧</span>ロールを管理</button><button class="navitem" onclick="openModal('server')"><span class="navico">⚙</span>サーバー設定</button>`+s.categories.map(g=>`<div class="group-label" onclick="toggleGroup('${g.id}')">⌄ ${esc(g.name)}<button onclick="event.stopPropagation();openModal('channel','${g.id}')">＋</button></div><div id="group-${g.id}">${g.channels.map(c=>`<div class="chan ${c.id===state.channelId?'active':''}" onclick="openChannel('${c.id}')"><span class="${c.type==='voice'?'voice':'hash'}">${c.type==='voice'?'◖))':c.type==='game'?'🎮':'#'}</span><span>${esc(c.name)}</span>${c.type==='voice'?'<span style="margin-left:auto;color:#65dba6;font-size:9px">●</span>':''}</div>`).join('')}</div>`).join('');}}
+function renderSide(){let root=$('#sideContent'); if(state.space==='friends'||state.space==='home'){ $('#sideTitle').textContent=state.space==='friends'?'フレンド':'ホーム';let f=state.friends.map(x=>`<div class="friendrow" onclick="openDM('${x.id}')">${avatarHTML(x.avatar)}<div style="min-width:0;flex:1"><div>${esc(x.name)}</div><small>${esc(x.status)}</small></div><i class="dot"></i></div>`).join('');root.innerHTML=`<button class="navitem ${state.space==='home'?'active':''}" onclick="setSpace('home')"><span class="navico">⌂</span>ホーム</button><button class="navitem ${state.space==='friends'?'active':''}" onclick="setSpace('friends')"><span class="navico">♧</span>フレンド <span class="tag" style="margin-left:auto">${state.friends.length}</span></button><button class="navitem" onclick="focusKatucordSearch()"><span class="navico">⌕</span>プレイヤーを検索</button><button class="navitem" onclick="openModal('addfriend')"><span class="navico">＋</span>フレンドを追加</button><div class="side-section">ダイレクトメッセージ <button onclick="openModal('addfriend')">＋</button></div>${state.dms.map(d=>`<div class="friendrow ${state.dmId===d.id?'active':''}" onclick="openDMById('${d.id}')">${avatarHTML(d.friend[0])}<div style="flex:1">${esc(d.friend)}<small>ダイレクトメッセージ</small></div></div>`).join('')||'<div style="padding:8px;color:#747d98;font-size:10px">まだDMはありません</div>'}<div class="side-section">フレンド一覧</div>${f}`;}else{let s=currentServer();$('#sideTitle').textContent=s?.name||'サーバー';root.innerHTML=`<button class="navitem" onclick="openModal('invite')"><span class="navico">↗</span>サーバーに招待</button><button class="navitem" onclick="openModal('role')"><span class="navico">✧</span>ロールを管理</button><button class="navitem" onclick="openModal('server')"><span class="navico">⚙</span>サーバー設定</button>`+s.categories.map(g=>`<div class="group-label" onclick="toggleGroup('${g.id}')">⌄ ${esc(g.name)}<button onclick="event.stopPropagation();openModal('channel','${g.id}')">＋</button></div><div id="group-${g.id}">${g.channels.map(c=>`<div class="chan ${c.id===state.channelId?'active':''}" onclick="openChannel('${c.id}')"><span class="${c.type==='voice'?'voice':'hash'}">${c.type==='voice'?'◖))':c.type==='game'?'🎮':'#'}</span><span>${esc(c.name)}</span>${c.type==='voice'?'<span style="margin-left:auto;color:#65dba6;font-size:9px">●</span>':''}</div>`).join('')}</div>`).join('');}}
 function renderMain(){let stage=$('#stage');if(state.space==='games'){showGames();return}if(state.dmId){let d=state.dms.find(x=>x.id===state.dmId);$('#channelIcon').textContent='✉';$('#mainTitle').textContent=d?.friend||'DM';$('#mainSubtitle').textContent='ダイレクトメッセージ';$('#composer').placeholder='メッセージを送信';$('#composerWrap').classList.remove('hidden');stage.innerHTML=`<div class="welcome"><div class="eyebrow">DIRECT MESSAGE</div><h1>${esc(d?.friend||'フレンド')} と話そう</h1><p>ここはあなたと${esc(d?.friend||'フレンド')}だけの会話です。通話や一緒に遊ぶ招待も送れます。</p><div class="welcome-actions"><button class="primary" onclick="startVoice()">♬ 通話を開始</button><button class="secondary" onclick="openModal('games')">🎮 ゲームに招待</button></div></div>${renderMessages(d?.messages||[])}`;return}
 if(state.space==='friends'||state.space==='home'){ $('#channelIcon').textContent='⌂';$('#mainTitle').textContent=state.space==='friends'?'フレンド':'Katucordへようこそ';$('#mainSubtitle').textContent='友達とつながって、一緒に遊ぼう。';$('#composerWrap').classList.add('hidden');stage.innerHTML=`<div class="welcome"><div class="eyebrow">YOUR COMMUNITY SPACE</div><h1>つながる。話す。いっしょに遊ぶ。<br>Welcome to Katucord.</h1><p>サーバーを作って、自分だけのコミュニティを始めよう。チャンネルやVC、ゲームルームまで一か所に。</p><div class="welcome-actions"><button class="primary" onclick="openModal('settings');settingsTab('account',$$('.tabs button')[1])">ログイン / アカウント作成</button><button class="secondary" onclick="openModal('server')">＋ サーバーを作成</button><button class="secondary" onclick="openModal('discover')">🔎 公開サーバーを探す</button><button class="secondary" onclick="openModal('joinserver')">コードで参加</button><button class="secondary" onclick="setSpace('games')">🎮 ゲームを探す</button><button class="secondary" onclick="setSpace('games')">🎮 ゲームを探す</button></div></div><div class="gridcards"><div class="feature-card"><span class="emoji">💬</span><strong>会話を始める</strong><p>テキストチャンネルやDMで、気軽にメッセージ。</p><button class="secondary" onclick="openModal('addfriend')">フレンドを追加</button></div><div class="feature-card"><span class="emoji">🎙️</span><strong>ボイスチャンネル</strong><p>マイク・カメラを使ってフレンドと通話。</p><button class="secondary" onclick="startVoice()">通話を試す</button></div><div class="feature-card"><span class="emoji">🎨</span><strong>いっしょにお絵描き</strong><p>同じキャンバスに描いて、作品を作ろう。</p><button class="secondary" onclick="openDrawing()">描き始める</button></div><div class="feature-card"><span class="emoji">⌨️</span><strong>タイピングバトル</strong><p>制限時間を決めて、友達とスコア勝負。</p><button class="secondary" onclick="openTyping()">勝負する</button></div></div>`;return;}
 let c=currentChannel();if(!c){$('#mainTitle').textContent='チャンネル';$('#stage').innerHTML='<div class="empty">チャンネルがありません</div>';return}$('#channelIcon').textContent=c.type==='voice'?'◖))':c.type==='game'?'🎮':'#';$('#mainTitle').textContent=c.name;$('#mainSubtitle').textContent=c.type==='voice'?'ボイスチャンネル · クリックして参加':c.type==='game'?'ゲームと共有コンテンツ':'メッセージチャンネル';$('#composer').placeholder='# '+c.name+' にメッセージを送信';$('#composerWrap').classList.toggle('hidden',c.type==='voice'||c.type==='game'); if(c.type==='voice'){stage.innerHTML=`<div class="empty"><div class="big">🎙️</div><strong>${esc(c.name)}</strong><p>ボイス機能のUIプレビューです。複数人通話はWebRTC接続の追加後に利用できます。</p><button class="primary" onclick="startVoice()">ボイスチャンネルに参加</button></div>`;return}if(c.type==='game'){stage.innerHTML=`<div class="game-stage"><div class="welcome"><div class="eyebrow">ACTIVITY CHANNEL</div><h1>みんなで遊ぼう！</h1><p>このチャンネルからゲームを起動したり、YouTubeを共有したりできます。</p><div class="welcome-actions"><button class="primary" onclick="openModal('games')">🎮 ゲームを選ぶ</button><button class="secondary" onclick="openModal('youtube')">▶ YouTubeを共有</button><button class="secondary" onclick="openDrawing()">🎨 お絵描き</button></div></div></div>`;return}stage.innerHTML=`<div class="welcome"><div class="eyebrow">TEXT CHANNEL</div><h1># ${esc(c.name)}</h1><p>ここは #${esc(c.name)} チャンネルの始まりです。気軽にメッセージを送ってみよう。</p></div>${renderMessages(c.messages||[])}`;}
@@ -99,7 +101,7 @@ else if(type==='youtube')html=`<button class="modal-close" onclick="closeModal()
 else if(type==='games')html=`<button class="modal-close" onclick="closeModal()">×</button><h3>いっしょに遊ぶ</h3><p class="desc">フレンドを招待してゲームルームを作成しよう。</p><div class="gridcards"><div class="feature-card"><span class="emoji">⚔️</span><strong>SOULBOUND — ボスバトル</strong><p>ターン制の協力バトル。オリジナルの敵と戦おう。</p><button class="primary" onclick="closeModal();openBattle()">プレイ</button></div><div class="feature-card"><span class="emoji">🖼️</span><strong>お絵描きリレー</strong><p>絵を描いて、次の人へお題をつなごう。</p><button class="primary" onclick="closeModal();openDrawing()">プレイ</button></div><div class="feature-card"><span class="emoji">⌨️</span><strong>タイピング勝負</strong><p>制限時間を決めてスコア対決。</p><button class="primary" onclick="closeModal();openTyping()">プレイ</button></div><div class="feature-card"><span class="emoji">📞</span><strong>Gartic Phone風 お絵描き伝言</strong><p>文章と絵を交互につなぐオンラインルーム。</p><button class="primary" onclick="closeModal();createGameRoom('gartic-phone')">ルーム作成</button></div><div class="feature-card"><span class="emoji">🎨</span><strong>協力お絵描き</strong><p>同じキャンバスで作品を作ろう。</p><button class="primary" onclick="closeModal();createGameRoom('draw')">オンラインルーム作成</button></div><div class="feature-card"><span class="emoji">🔑</span><strong>ゲームコードで参加</strong><p>フレンドから届いたコードで参加。</p><button class="secondary" onclick="closeModal();openModal('joingame')">コード入力</button></div><div class="feature-card"><span class="emoji">🎭</span><strong>お題リレー</strong><p>お題に沿って描いて、みんなで当てよう。</p><button class="secondary" onclick="toast('オンライン同期は順次追加します')">準備中</button></div></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">閉じる</button><button class="primary" onclick="closeModal();openModal('invite')">フレンドを招待</button></div>`;
 else if(type==='emoji')html=`<button class="modal-close" onclick="closeModal()">×</button><h3>サーバー絵文字・スタンプ</h3><div class="field"><label>名前</label><input id="emojiName" placeholder="sparkle" maxlength="24"></div><div class="field"><label>文字絵文字（任意）</label><input id="emojiValue" placeholder="🌟" maxlength="5"></div><div class="field"><label>画像/GIFアップロード</label><input id="emojiFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">キャンセル</button><button class="primary" onclick="createEmoji()">追加する</button></div>`;
 else if(type==='upload')html=`<button class="modal-close" onclick="closeModal()">×</button><h3>メディアを共有</h3><div class="field"><label>画像・GIF・動画（25MBまで）</label><input type="file" id="fileInput" accept="image/*,video/mp4,video/webm"></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">閉じる</button><button class="primary" onclick="uploadAndSend()">アップロードして送信</button></div>`;
-m.innerHTML=html;$('#modalOverlay').classList.add('show');if(type==='role'){['roleFrom','roleTo'].forEach(id=>$('#'+id).addEventListener('input',updateRolePreview))}}
+m.innerHTML=html;m.querySelectorAll('button:not([type])').forEach(b=>b.type='button');$('#modalOverlay').classList.add('show');if(type==='role'){['roleFrom','roleTo'].forEach(id=>$('#'+id).addEventListener('input',updateRolePreview))}}
 function closeModal(){$('#modalOverlay').classList.remove('show')}function createServer(){let name=$('#serverName').value.trim();if(!name){toast('サーバー名を入力してね');return}let s={id:uid(),name,icon:$('#serverIcon').value||'✦',categories:[{id:uid(),name:'GENERAL',channels:[{id:uid(),name:'welcome',type:'text',messages:[]},{id:uid(),name:'voice',type:'voice',messages:[]}]}]};state.servers.push(s);state.serverId=s.id;state.channelId=s.categories[0].channels[0].id;state.space='server';closeModal();render();toast('サーバーを作成しました！')}
 function createCategory(){let name=$('#categoryName').value.trim();if(!name){toast('グループ名を入力してね');return}currentServer().categories.push({id:uid(),name:name.toUpperCase(),channels:[]});closeModal();render();toast('チャンネルグループを作成しました')}
 async function createEmoji(){try{const name=$('#emojiName').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_'),value=$('#emojiValue').value.trim(),file=$('#emojiFile')?.files?.[0];if(!name||(!value&&!file))throw Error('名前と絵文字または画像を指定してください');if(!onlineUser)throw Error('カスタム絵文字にはログインしてください');let url=null;if(file)url=await uploadKatucordAsset(file,'stickers');if(state.space==='server'&&currentServer()){if(url){const {error}=await sb.from('server_stickers').insert({server_id:currentServer().id,owner_id:onlineUser.id,name,image_path:url,mime_type:file.type});if(error)throw error;}else{const {error}=await sb.from('custom_emojis').insert({owner_id:onlineUser.id,server_id:currentServer().id,name,image_path:value});if(error)throw error;}}state.customEmoji=state.customEmoji||[];state.customEmoji.push(value||':'+name+':');closeModal();render();toast('カスタム絵文字/スタンプを登録しました')}catch(e){onlineError(e)}}
@@ -127,7 +129,7 @@ let enemyHP=100,turn=0;function openBattle(){state.space='games';renderRail();re
 function battleAct(act){if(enemyHP<=0){toast('ボスを倒しました！');return}turn++;let dmg=act==='attack'?18:act==='skill'?30:act==='heal'?0:0;if(act==='heal'){dmg=0}else enemyHP=Math.max(0,enemyHP-dmg);let msg=act==='attack'?`あなたの攻撃！ ${dmg} ダメージ。`:act==='skill'?`スキルを発動！ ${dmg} ダメージ！`:act==='guard'?'防御の構えをとった。':'HPを回復した。';if(enemyHP>0){let hit=act==='guard'?3:8;msg+=` ボスの反撃！ ${hit} ダメージ。`}else msg+=' ボスを撃破した！';$('#battleLog').textContent=msg;$('#enemyHP').style.width=enemyHP+'%';$('#enemyHPText').textContent=enemyHP+' / 100 HP';$('#enemyArt').textContent=enemyHP===0?'✧':'◈';if(enemyHP===0)toast('VICTORY!')}
 function shareYoutube(){let url=$('#ytUrl').value.trim(),id='';try{let u=new URL(url);if(u.hostname.includes('youtu.be'))id=u.pathname.slice(1);else id=u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).at(-1)}catch{}if(!/^[\w-]{11}$/.test(id)){toast('有効なYouTube URLを入力してください');return}closeModal();let c=currentChannel();if(!c||c.type!=='text'){toast('テキストチャンネルを開いてから共有してください');return}c.messages.push({id:uid(),user:state.profile.name,avatar:state.profile.avatar,time:now(),text:'▶ YouTube共有: https://www.youtube.com/watch?v='+id,reactions:[]});renderMain();let wrap=document.createElement('div');wrap.className='welcome';wrap.innerHTML=`<div class="eyebrow">WATCH TOGETHER · PREVIEW</div><h1>動画を共有しました</h1><iframe width="100%" height="315" src="https://www.youtube-nocookie.com/embed/${id}" title="YouTube video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="border-radius:10px;margin-top:12px"></iframe><p style="margin-top:8px">※動画の再生位置同期は未接続です。YouTubeの利用規約・埋め込み設定に従って再生されます。</p>`;$('#stage').prepend(wrap);save()}
 function toggleGroup(id){let el=$('#group-'+id);if(el)el.classList.toggle('hidden')}
-$('#globalSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){let q=e.target.value.toLowerCase();let found=currentServer().categories.flatMap(g=>g.channels).find(c=>c.name.includes(q));if(found)openChannel(found.id);else toast('該当するチャンネルが見つかりません')}});document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){$('#globalSearch').focus();e.preventDefault()}if(e.key==='Escape')closeModal()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){$('#globalSearch').focus();e.preventDefault()}if(e.key==='Escape')closeModal()});
 // Auto-connect the public Supabase project config. Authentication is still user-initiated.
 async function autoConnectKatucord(){
  const cfg=window.KATUCORD_CONFIG;
@@ -396,4 +398,164 @@ settingsTab=function(t,btn){
  p.innerHTML=`<div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase Publishable Key</label><input id="sbKey" placeholder="sb_publishable_..." autocomplete="off"></div><div class="modal-actions"><button class="primary" onclick="connectBackend()">接続する</button></div>`;
 };
 setGateMode('login');
+
+/* Katucord interaction, search and performance layer */
+let katucordPlayerSearchTimer=null;
+let katucordPlayerSearchSeq=0;
+let katucordPlayerSearchRows=[];
+let katucordPlayerSearchShown=40;
+const katucordPlayerCache=new Map();
+function focusKatucordSearch(){
+ const input=$('#globalSearch');
+ if(input){input.focus();input.placeholder='プレイヤー名・ユーザー名を入力…';}
+ const panel=$('#globalSearchResults');
+ if(panel){panel.classList.remove('hidden');panel.innerHTML='<div class="search-muted">表示名・ユーザー名の一部を入力すると、該当するプレイヤーを検索します。</div>';}
+}
+function hideKatucordSearch(){const panel=$('#globalSearchResults');if(panel)panel.classList.add('hidden');}
+function escapeIlikeValue(value){return String(value).replace(/[\\%_]/g,'\\$&');}
+async function fetchAllKatucordPlayers(query){
+ if(!onlineUser||!sb)return [];
+ const pattern='%'+escapeIlikeValue(query)+'%';
+ const fields=['username','display_name'];
+ const found=new Map();
+ await Promise.all(fields.map(async field=>{
+  let offset=0;
+  const pageSize=200;
+  while(true){
+   const {data,error}=await sb.from('profiles')
+    .select('id,username,display_name,avatar_url,status,about')
+    .neq('id',onlineUser.id)
+    .ilike(field,pattern)
+    .order('username',{ascending:true})
+    .range(offset,offset+pageSize-1);
+   if(error)throw error;
+   (data||[]).forEach(row=>found.set(row.id,row));
+   if(!data||data.length<pageSize)break;
+   offset+=pageSize;
+  }
+ }));
+ const q=query.toLocaleLowerCase();
+ return [...found.values()]
+  .filter(row=>(row.username||'').toLocaleLowerCase().includes(q)||(row.display_name||'').toLocaleLowerCase().includes(q))
+  .sort((a,b)=>(a.display_name||a.username||'').localeCompare(b.display_name||b.username||'','ja'));
+}
+function katucordSearchChannelMatches(query){
+ const q=query.toLocaleLowerCase();
+ return (state.servers||[]).flatMap(server=>(server.categories||[]).flatMap(group=>(group.channels||[]).filter(channel=>(channel.name||'').toLocaleLowerCase().includes(q)).map(channel=>({server,channel,group}))));
+}
+function renderKatucordSearchResults(query,channels,players){
+ const panel=$('#globalSearchResults');
+ if(!panel)return;
+ const channelHtml=channels.length?
+  '<div class="search-section-title"><span>チャンネル</span><small>'+channels.length+' 件</small></div>'+
+  channels.map(item=>'<div class="search-channel-row"><div class="search-player-meta"><b># '+esc(item.channel.name)+'</b><small>'+esc(item.server.name)+' / '+esc(item.group.name)+'</small></div><button type="button" class="secondary" data-search-channel="'+esc(item.channel.id)+'" data-search-server="'+esc(item.server.id)+'">開く</button></div>').join(''):
+  '';
+ const visible=players.slice(0,katucordPlayerSearchShown);
+ const playerHtml=players.length?
+  '<div class="search-section-title"><span>プレイヤー</span><small>'+players.length+' 人該当</small></div>'+
+  visible.map(person=>{
+   const isFriend=(state.friends||[]).some(friend=>friend.id===person.id);
+   const avatar=person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover">':esc((person.display_name||person.username||'?').slice(0,1).toUpperCase());
+   return '<div class="search-player-row"><div class="avatar">'+avatar+'</div><div class="search-player-meta"><b>'+esc(person.display_name||person.username)+'</b><small>@'+esc(person.username||'')+' · '+esc(person.status||'ステータス未設定')+'</small></div><button type="button" class="secondary" data-search-profile="'+esc(person.id)+'">プロフィール</button><button type="button" class="primary" data-search-add="'+esc(person.id)+'">'+(isFriend?'DMを開く':'追加')+'</button></div>';
+  }).join('')+
+  (visible.length<players.length?'<button type="button" class="search-more" data-search-more>さらに表示（'+visible.length+' / '+players.length+' 人）</button>':'<div class="search-muted">該当するプレイヤーをすべて表示しています。</div>'):
+  (onlineUser?'<div class="search-muted">該当するプレイヤーはいません。</div>':'<div class="search-muted">プレイヤー検索にはログインが必要です。</div>');
+ panel.innerHTML=(channelHtml?channelHtml:'')+playerHtml;
+ panel.classList.remove('hidden');
+ panel.querySelectorAll('[data-search-channel]').forEach(button=>button.addEventListener('click',()=>{
+  const server=state.servers.find(item=>item.id===button.dataset.searchServer);
+  if(server){state.serverId=server.id;state.channelId=button.dataset.searchChannel;state.space='server';state.dmId=null;render();}
+  hideKatucordSearch();
+ }));
+ panel.querySelectorAll('[data-search-profile]').forEach(button=>button.addEventListener('click',()=>openKatucordPlayerCard(button.dataset.searchProfile)));
+ panel.querySelectorAll('[data-search-add]').forEach(button=>button.addEventListener('click',()=>addKatucordFriendById(button.dataset.searchAdd)));
+ panel.querySelector('[data-search-more]')?.addEventListener('click',()=>{katucordPlayerSearchShown+=40;renderKatucordSearchResults(query,channels,players);});
+}
+async function performKatucordSearch(rawQuery){
+ const raw=String(rawQuery||'').trim();
+ const playersOnly=raw.startsWith('@');
+ const query=(playersOnly?raw.slice(1):raw).trim();
+ const panel=$('#globalSearchResults');
+ if(!panel)return;
+ const seq=++katucordPlayerSearchSeq;
+ if(!query){panel.classList.add('hidden');panel.innerHTML='';return;}
+ panel.classList.remove('hidden');
+ panel.innerHTML='<div class="search-muted">検索中…</div>';
+ const channels=playersOnly?[]:katucordSearchChannelMatches(query);
+ try{
+  let players=[];
+  if(onlineUser&&sb)players=await fetchAllKatucordPlayers(query);
+  if(seq!==katucordPlayerSearchSeq)return;
+  katucordPlayerSearchRows=players;
+  katucordPlayerSearchRows.forEach(person=>katucordPlayerCache.set(person.id,person));
+  katucordPlayerSearchShown=40;
+  renderKatucordSearchResults(query,channels,players);
+ }catch(error){
+  if(seq!==katucordPlayerSearchSeq)return;
+  console.error('Katucord player search failed',error);
+  panel.innerHTML='<div class="search-muted">プレイヤー検索に失敗しました。接続を確認して、もう一度検索してください。</div>';
+ }
+}
+function openKatucordPlayerCard(id){
+ const person=katucordPlayerCache.get(id);
+ if(!person)return;
+ const isFriend=(state.friends||[]).some(friend=>friend.id===id);
+ const avatar=person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:20px">':'<div class="avatar" style="width:64px;height:64px;font-size:24px">'+esc((person.display_name||person.username||'?').slice(0,1).toUpperCase())+'</div>';
+ const modal=$('#modal');
+ modal.innerHTML='<button type="button" class="modal-close" onclick="closeModal()">×</button><h3>プレイヤープロフィール</h3><div class="profile-preview" style="margin-top:15px">'+avatar+'<div style="min-width:0"><b>'+esc(person.display_name||person.username)+'</b><small style="display:block;color:#929bb9;margin-top:4px">@'+esc(person.username||'')+'</small><small style="display:block;color:#8edcb8;margin-top:4px">'+esc(person.status||'ステータス未設定')+'</small></div></div><p class="desc">'+esc(person.about||'自己紹介はまだありません。')+'</p><div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">閉じる</button><button type="button" class="primary" onclick="addKatucordFriendById(\''+esc(id)+'\')">'+(isFriend?'DMを開く':'フレンド申請')+'</button></div>';
+ $('#modalOverlay').classList.add('show');
+ modal.querySelectorAll('button:not([type])').forEach(button=>button.type='button');
+}
+async function addKatucordFriendById(targetId){
+ try{
+  if(!onlineUser||!sb)throw Error('フレンド申請にはログインが必要です。');
+  if(targetId===onlineUser.id)throw Error('自分自身には申請できません。');
+  const {data:existing,error:existingError}=await sb.from('friendships').select('*')
+   .or('and(user_id.eq.'+onlineUser.id+',friend_id.eq.'+targetId+'),and(user_id.eq.'+targetId+',friend_id.eq.'+onlineUser.id+')');
+  if(existingError)throw existingError;
+  const relations=existing||[];
+  const reverse=relations.find(row=>row.user_id===targetId&&row.friend_id===onlineUser.id&&row.status==='pending');
+  if(reverse){
+   const {error}=await sb.from('friendships').update({status:'accepted'}).eq('user_id',targetId).eq('friend_id',onlineUser.id);
+   if(error)throw error;
+   toast('フレンド申請を承認しました。');
+  }else if(relations.some(row=>row.status==='accepted')){
+   const friend=state.friends.find(row=>row.id===targetId);
+   if(friend){closeModal();state.dmId=state.dms.find(dm=>dm.friendUserId===targetId)?.id||null;state.space='friends';render();}
+   else toast('すでにフレンドです。');
+   return;
+  }else if(relations.some(row=>row.status==='pending')){
+   toast('フレンド申請はすでに送信済みです。');
+   return;
+  }else{
+   const {error}=await sb.from('friendships').insert({user_id:onlineUser.id,friend_id:targetId,status:'pending'});
+   if(error)throw error;
+   toast('フレンド申請を送信しました。');
+  }
+  closeModal();
+  await refreshKatucordOnline();
+  if($('#globalSearch')?.value)performKatucordSearch($('#globalSearch').value);
+ }catch(error){onlineError(error);}
+}
+function setupKatucordSearch(){
+ const input=$('#globalSearch');
+ const panel=$('#globalSearchResults');
+ if(!input||!panel)return;
+ input.addEventListener('input',()=>{
+  clearTimeout(katucordPlayerSearchTimer);
+  const query=input.value.trim();
+  if(!query){hideKatucordSearch();return;}
+  panel.classList.remove('hidden');
+  panel.innerHTML='<div class="search-muted">検索しています…</div>';
+  katucordPlayerSearchTimer=setTimeout(()=>performKatucordSearch(query),320);
+ });
+ input.addEventListener('focus',()=>{if(input.value.trim())performKatucordSearch(input.value);});
+ input.addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();clearTimeout(katucordPlayerSearchTimer);performKatucordSearch(input.value);}
+  if(event.key==='Escape')hideKatucordSearch();
+ });
+ document.addEventListener('click',event=>{if(!event.target.closest('.search'))hideKatucordSearch();});
+}
+setupKatucordSearch();
+
 </script></body></html>
