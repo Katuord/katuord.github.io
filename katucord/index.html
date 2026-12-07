@@ -25,6 +25,47 @@ body[data-theme="ocean"]{--bg:#071723;--panel:#0c2433;--panel2:#103044;--panel3:
 .auth-card-login{max-width:450px;width:min(450px,100%);padding:34px 36px}.gate-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:#0f1320;border:1px solid #303750;border-radius:11px;margin:0 0 18px}.gate-auth-tabs button{background:transparent;color:#9ba5c4;padding:10px;border-radius:8px;font-weight:700}.gate-auth-tabs button.active{background:linear-gradient(105deg,#617cff,#8b73e9);color:#fff}.auth-card-login .field{text-align:left;margin:12px 0}.auth-card-login .field label{display:block;color:#b4bdd7;font-size:11px;font-weight:700;margin:0 0 6px}.auth-card-login .field input{width:100%;background:#0e1220;border:1px solid #343c58;color:#f1f3ff;border-radius:10px;padding:12px;outline:none}.auth-card-login .field input:focus{border-color:#8193ff;box-shadow:0 0 0 3px #8193ff22}.gate-trust{display:flex;align-items:center;gap:8px;text-align:left;font-size:11px;color:#9fa9c5;margin:14px 0}.gate-trust input{accent-color:#788aff}.auth-card-login .wide{margin:5px 0}.passkey-button{display:flex;align-items:center;justify-content:center;gap:8px}.gate-note{font-size:11px;color:#7f8aa9;line-height:1.7;margin-top:12px}.account-security-block{padding:13px;background:#111625;border:1px solid #303750;border-radius:12px;margin:12px 0}.account-security-block .hint{margin:6px 0 0}.account-security-block .field{margin:8px 0}
 
 .search{position:relative;z-index:20}.global-search-results{position:absolute;top:calc(100% + 9px);left:0;width:min(570px,82vw);max-height:min(65vh,560px);overflow:auto;background:#171c2b;border:1px solid #394260;border-radius:14px;box-shadow:0 18px 55px #000a;padding:10px;z-index:80}.global-search-results.hidden{display:none}.search-section-title{display:flex;justify-content:space-between;align-items:center;color:#aeb9dd;font-size:10px;font-weight:800;letter-spacing:.6px;padding:8px 7px 6px}.search-section-title small{font-weight:500;color:#7783a4;letter-spacing:0}.search-player-row,.search-channel-row{display:flex;align-items:center;gap:9px;padding:8px;border-radius:10px;min-width:0}.search-player-row:hover,.search-channel-row:hover{background:#242b40}.search-player-meta{flex:1;min-width:0}.search-player-meta b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.search-player-meta small{display:block;color:#8792b1;font-size:9px;margin-top:2px}.search-player-row .avatar{width:30px;height:30px;border-radius:10px}.search-player-row button,.search-channel-row button{font-size:10px;padding:6px 9px;white-space:nowrap}.search-muted{padding:9px 8px;color:#7e89a8;font-size:10px;line-height:1.6}.search-more{width:100%;margin:7px 0 3px;background:#262d43;color:#cbd4f1;border:1px solid #3a4565;border-radius:9px;padding:8px;font-size:10px}.search-more:hover{background:#333d5a}.search-count{color:#818eaf;font-size:9px}.btn-icon-label{display:inline-flex;align-items:center;gap:7px}.modal button:disabled{opacity:.55;cursor:not-allowed;transform:none!important}@media(max-width:700px){.global-search-results{width:min(94vw,570px);left:-40px}.search{width:min(52vw,320px)}.search-player-row{flex-wrap:wrap}.search-player-row button{margin-left:36px}}
+
+<style id="katucord-ux-voice-css">
+.search-server-row{display:flex;align-items:center;gap:9px;padding:8px;border-radius:10px;min-width:0}
+.search-server-row:hover{background:#242b40}
+.search-server-icon{width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--panel3);display:grid;place-items:center;overflow:hidden;color:var(--text);font-weight:800}
+.search-server-row button{font-size:10px;padding:6px 10px;white-space:nowrap}
+.katucord-context-menu{position:fixed;display:none;min-width:180px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 44px #0009;z-index:10000}
+.katucord-context-menu .context-menu-title{padding:7px 9px 8px;color:var(--muted);font-size:10px;font-weight:800;border-bottom:1px solid var(--line);margin-bottom:4px}
+.katucord-context-menu button{display:block;width:100%;padding:9px 10px;text-align:left;border:0;border-radius:7px;background:transparent;color:var(--text);font-size:11px}
+.katucord-context-menu button:hover{background:var(--panel3)}
+.katucord-context-menu button.danger{color:#ff8394}
+.gif-search-line{display:flex;gap:8px;align-items:center}
+.gif-search-line input{min-width:0;flex:1}
+.gif-key-field{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.gif-key-field small{display:block;color:var(--muted);font-size:9px;margin-top:6px}
+.gif-results{max-height:390px;overflow:auto;margin-top:12px;min-height:110px}
+.gif-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.gif-card{min-width:0;border:1px solid var(--line);padding:5px;background:var(--panel2);border-radius:9px;color:var(--text);overflow:hidden}
+.gif-card img{width:100%;height:92px;display:block;object-fit:cover;border-radius:6px;background:var(--panel3)}
+.gif-card span{display:block;font-size:9px;font-weight:700;padding:6px 2px 2px}
+.giphy-attribution{text-align:right;color:var(--muted);font-size:9px;margin-top:8px}
+.giphy-attribution strong{color:var(--text);letter-spacing:.5px}
+.voice-panel{max-width:850px;margin:20px auto;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.voice-panel-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.voice-panel h2{font-size:22px;margin:8px 0}
+.voice-panel p{font-size:11px;color:var(--muted);margin:0}
+.voice-count{padding:8px 12px;border-radius:20px;background:var(--panel3);font-size:11px;font-weight:800;white-space:nowrap}
+.voice-participants{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:22px 0}
+.voice-person{display:flex;align-items:center;gap:10px;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-width:0}
+.voice-avatar{width:38px;height:38px;border-radius:13px;overflow:hidden;display:grid;place-items:center;background:var(--panel3);font-weight:800;flex:0 0 38px}
+.voice-avatar img{width:100%;height:100%;object-fit:cover}
+.voice-person-meta{min-width:0;flex:1}
+.voice-person-meta b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.voice-person-meta small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.voice-mic-state{font-size:15px}
+.voice-empty{grid-column:1/-1;padding:28px;text-align:center;background:var(--panel2);border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:11px}
+.voice-controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.voice-footnote{text-align:center;margin-top:15px;color:var(--muted);font-size:9px;line-height:1.6}
+@media(max-width:620px){.gif-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gif-search-line{flex-wrap:wrap}.voice-panel{margin:8px;padding:15px}.voice-panel-header{align-items:center}.voice-panel h2{font-size:17px}}
+</style>
+
 </style><script src="./config.js"></script></head>
 <body>
 <div id="authGate" class="auth-gate">
@@ -48,7 +89,7 @@ body[data-theme="ocean"]{--bg:#071723;--panel:#0c2433;--panel2:#103044;--panel3:
  </div>
 </div>
 <div class="app">
-<header class="top"><div class="brand"><div class="brandmark">K</div><span>Katucord</span></div><div class="search">⌕ <input id="globalSearch" placeholder="プレイヤー・チャンネルを検索…  Ctrl + K" autocomplete="off" aria-label="プレイヤー・チャンネル検索"><span style="font-size:9px;border:1px solid #414862;border-radius:5px;padding:2px 5px">Ctrl K</span><div id="globalSearchResults" class="global-search-results hidden"></div></div><div class="top-actions"><div class="connect-state"><i class="dot" id="connectionDot"></i><span id="connectionLabel">ローカルデモ</span></div><button class="icon-btn optional" title="招待" onclick="openModal('invite')">↗</button><button class="icon-btn" title="通知" onclick="toast('通知はここに表示されます')">♧</button><button class="icon-btn" title="設定" onclick="openModal('settings')">⚙</button><div class="avatar" id="topAvatar">K</div></div></header>
+<header class="top"><div class="brand"><div class="brandmark">K</div><span>Katucord</span></div><div class="search">⌕ <input id="globalSearch" placeholder="プレイヤー・サーバー・チャンネルを検索…  Ctrl + K" autocomplete="off" aria-label="プレイヤー・チャンネル検索"><span style="font-size:9px;border:1px solid #414862;border-radius:5px;padding:2px 5px">Ctrl K</span><div id="globalSearchResults" class="global-search-results hidden"></div></div><div class="top-actions"><div class="connect-state"><i class="dot" id="connectionDot"></i><span id="connectionLabel">ローカルデモ</span></div><button class="icon-btn optional" title="招待" onclick="openModal('invite')">↗</button><button class="icon-btn" title="通知" onclick="toast('通知はここに表示されます')">♧</button><button class="icon-btn" title="設定" onclick="openModal('settings')">⚙</button><div class="avatar" id="topAvatar">K</div></div></header>
 <nav class="rail" id="rail"><button class="railbtn active" data-space="home" title="ホーム" onclick="setSpace('home')">⌂</button><button class="railbtn" data-space="friends" title="フレンド" onclick="setSpace('friends')">♧</button><div class="railsep"></div><div id="serverRail"></div><button class="railbtn" title="サーバーを作成" onclick="openModal('server')">＋</button><div class="railbottom"><button class="railbtn" title="ゲーム" onclick="setSpace('games')">🎮</button></div></nav>
 <aside class="side"><div class="side-head"><strong id="sideTitle">ホーム</strong><button class="subtle" onclick="openModal(state.space==='server'?'category':'server')">＋</button></div><div class="side-content" id="sideContent"></div><div class="userbar"><div class="avatar" id="userAvatar">K</div><div class="user-meta"><strong id="userName">Katu</strong><small id="userTag">@katu · オンライン</small></div><div class="user-actions"><button class="subtle" title="マイク" onclick="toggleMicUI()">♬</button><button class="subtle" title="プロフィール" onclick="openModal('profile')">⚙</button></div></div></aside>
 <main class="main"><div class="main-head"><div style="font-size:19px;color:#8290c3" id="channelIcon">#</div><div class="heading"><h2 id="mainTitle">welcome</h2><p id="mainSubtitle">Katucordへようこそ。</p></div><div class="head-tools"><button class="icon-btn" title="メンバー" onclick="toggleMembers()">♙</button><button class="icon-btn" title="招待" onclick="openModal('invite')">↗</button><button class="icon-btn" title="通話" onclick="startVoice()">♬</button></div></div><div class="stage" id="stage"></div><div class="composer-wrap" id="composerWrap"><div class="composer" style="position:relative"><div class="emoji-pop" id="emojiPop"><div class="emoji-grid" id="emojiGrid"></div></div><div class="compose-top"><button class="subtle" onclick="openModal('upload')">＋</button><textarea id="composer" rows="1" placeholder="# welcome にメッセージを送信"></textarea><button class="subtle" onclick="toggleEmoji()">☺</button><button class="send" onclick="sendMessage()">送信 ↗</button></div><div class="compose-tools"><button title="絵文字" onclick="toggleEmoji()">☺</button><button title="カスタム絵文字を作成" onclick="openModal('emoji')">✧</button><button title="GIFを検索" onclick="openModal('gif')">GIF</button><button title="YouTubeを共有" onclick="openModal('youtube')">▶</button><button title="ゲームを招待" onclick="openModal('games')">🎮</button><span class="compose-hint">Enter で送信 · Shift + Enter で改行</span></div></div></div></main>
@@ -614,15 +655,17 @@ async function refreshKatucordOnline(){
   const memberSet=new Set((membershipResult.data||[]).map(row=>row.server_id));
   const visibleServers=serverRows.filter(server=>server.owner_id===user.id||memberSet.has(server.id));
   const serverIds=visibleServers.map(server=>server.id);
-  const [categoryResult,channelResult,roleResult]=serverIds.length?await Promise.all([
+  const [categoryResult,channelResult,roleResult,myRoleResult]=serverIds.length?await Promise.all([
    sb.from('categories').select('*').in('server_id',serverIds).order('position'),
    sb.from('channels').select('*').in('server_id',serverIds).order('position'),
-   sb.from('roles').select('*').in('server_id',serverIds).order('position')
-  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
-  for(const result of [categoryResult,channelResult,roleResult])if(result.error)throw result.error;
+   sb.from('roles').select('*').in('server_id',serverIds).order('position'),
+   sb.from('member_roles').select('server_id,role_id').eq('user_id',user.id).in('server_id',serverIds)
+  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+  for(const result of [categoryResult,channelResult,roleResult,myRoleResult])if(result.error)throw result.error;
   const categoryRows=categoryResult.data||[];
   const channelRows=channelResult.data||[];
   const roleRows=roleResult.data||[];
+  const myRoleRows=myRoleResult.data||[];
 
   const channelMessageSets=await Promise.all(channelRows.map(async channel=>{
    const {data,error}=await sb.from('messages').select('*').eq('channel_id',channel.id).order('created_at',{ascending:true}).limit(100);
@@ -673,9 +716,10 @@ async function refreshKatucordOnline(){
     }))
    }));
    return {
-    id:server.id,name:server.name,icon:server.icon||'✦',icon_url:server.icon_url||null,
+    id:server.id,ownerId:server.owner_id,name:server.name,icon:server.icon||'✦',icon_url:server.icon_url||null,
     join_code:server.join_code,visibility:server.visibility||'private',tags:server.tags||[],
     description:server.description||'',categories:serverCategories,
+    myRoleIds:myRoleRows.filter(row=>row.server_id===server.id).map(row=>row.role_id),
     roles:roleRows.filter(row=>row.server_id===server.id).map(role=>({id:role.id,name:role.name,from:role.color_from,to:role.color_to,permissions:role.permissions||{}}))
    };
   });
@@ -742,5 +786,714 @@ window.addEventListener('unhandledrejection',event=>{
 });
 const katucordOverlay=$('#modalOverlay');
 katucordOverlay?.addEventListener('click',event=>{if(event.target===katucordOverlay)closeModal();});
+
+
+/* Katucord in-app GIF picker, searchable server discovery, context management, and real voice rooms */
+const katucordBaseOpenModal = openModal;
+let katucordPublicSearchTimer = null;
+let katucordGifSearchSeq = 0;
+let katucordServerSearchCache = new Map();
+let katucordVoiceSession = null;
+let katucordVoiceChannel = null;
+let katucordVoiceStream = null;
+let katucordVoicePeers = new Map();
+let katucordVoicePendingIce = new Map();
+let katucordVoiceOfferStarted = new Set();
+let katucordVoicePresenceUsers = [];
+let katucordVoiceMuted = false;
+
+function katucordShowModal(html) {
+ const modal = $('#modal');
+ modal.innerHTML = html;
+ modal.querySelectorAll('button:not([type])').forEach(button => button.type = 'button');
+ $('#modalOverlay').classList.add('show');
+}
+function katucordCanManageChannels(serverId) {
+ const server = (state.servers || []).find(item => item.id === (serverId || state.serverId));
+ if (!server || !onlineUser) return false;
+ if (server.ownerId === onlineUser.id) return true;
+ const myRoles = new Set(server.myRoleIds || []);
+ return (server.roles || []).some(role => myRoles.has(role.id) &&
+  (role.permissions?.manage_channels === true || role.permissions?.administrator === true));
+}
+function katucordCanManageVoice(serverId) {
+ const server = (state.servers || []).find(item => item.id === (serverId || state.serverId));
+ if (!server || !onlineUser) return false;
+ if (server.ownerId === onlineUser.id) return true;
+ const myRoles = new Set(server.myRoleIds || []);
+ return (server.roles || []).some(role => myRoles.has(role.id) &&
+  (role.permissions?.manage_voice === true || role.permissions?.administrator === true));
+}
+
+/* Search: joined servers + public servers + channels + players. Every text field uses substring matching. */
+async function fetchKatucordMatchingServers(query) {
+ const q = String(query || '').trim().toLocaleLowerCase();
+ if (!q) return [];
+ const found = new Map();
+ (state.servers || []).forEach(server => {
+  if ((server.name || '').toLocaleLowerCase().includes(q)) found.set(server.id, server);
+ });
+ if (onlineUser && sb) {
+  const pattern = '%' + escapeIlikeValue(q) + '%';
+  let offset = 0;
+  const pageSize = 200;
+  while (true) {
+   const {data,error} = await sb.from('servers')
+    .select('id,name,icon,icon_url,description,tags,visibility,owner_id,join_code')
+    .eq('visibility','public')
+    .ilike('name', pattern)
+    .order('created_at',{ascending:false})
+    .range(offset, offset + pageSize - 1);
+   if (error) throw error;
+   (data || []).forEach(row => {
+    if ((row.name || '').toLocaleLowerCase().includes(q) && !found.has(row.id)) found.set(row.id,row);
+   });
+   if (!data || data.length < pageSize) break;
+   offset += pageSize;
+  }
+ }
+ return [...found.values()].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ja'));
+}
+function renderKatucordSearchResults(query, channels, players, servers) {
+ const panel = $('#globalSearchResults');
+ if (!panel) return;
+ const serverHtml = (servers || []).length ?
+  '<div class="search-section-title"><span>サーバー</span><small>' + servers.length + ' 件</small></div>' +
+  servers.map(server => {
+   const joined = (state.servers || []).some(item => item.id === server.id);
+   const icon = server.icon_url ? '<img src="' + esc(server.icon_url) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">' : esc(server.icon || (server.name || '✦').slice(0,1));
+   return '<div class="search-server-row"><div class="search-server-icon">' + icon + '</div><div class="search-player-meta"><b>' + esc(server.name) + '</b><small>' + esc(server.description || ((server.tags || []).map(tag => '#' + tag).join(' ') || (server.visibility === 'public' ? '公開サーバー' : '参加中'))) + '</small></div><button type="button" class="' + (joined ? 'secondary' : 'primary') + '" data-search-server="' + esc(server.id) + '" data-joined="' + (joined ? '1' : '0') + '">' + (joined ? '開く' : '参加') + '</button></div>';
+  }).join('') : '';
+ const channelHtml = channels.length ?
+  '<div class="search-section-title"><span>チャンネル</span><small>' + channels.length + ' 件</small></div>' +
+  channels.map(item => '<div class="search-channel-row"><div class="search-player-meta"><b>' + (item.channel.type === 'voice' ? '◖)) ' : '# ') + esc(item.channel.name) + '</b><small>' + esc(item.server.name) + ' / ' + esc(item.group.name) + '</small></div><button type="button" class="secondary" data-search-channel="' + esc(item.channel.id) + '" data-search-server="' + esc(item.server.id) + '">開く</button></div>').join('') : '';
+ const visible = players.slice(0, katucordPlayerSearchShown);
+ const playerHtml = players.length ?
+  '<div class="search-section-title"><span>プレイヤー</span><small>' + players.length + ' 人該当</small></div>' +
+  visible.map(person => {
+   const isFriend = (state.friends || []).some(friend => friend.id === person.id);
+   const avatar = person.avatar_url ? '<img src="' + esc(person.avatar_url) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : esc((person.display_name || person.username || '?').slice(0,1).toUpperCase());
+   return '<div class="search-player-row"><div class="avatar">' + avatar + '</div><div class="search-player-meta"><b>' + esc(person.display_name || person.username) + '</b><small>@' + esc(person.username || '') + ' · ' + esc(person.status || 'ステータス未設定') + '</small></div><button type="button" class="secondary" data-search-profile="' + esc(person.id) + '">プロフィール</button><button type="button" class="primary" data-search-add="' + esc(person.id) + '">' + (isFriend ? 'DMを開く' : '追加') + '</button></div>';
+  }).join('') +
+  (visible.length < players.length ? '<button type="button" class="search-more" data-search-more>さらに表示（' + visible.length + ' / ' + players.length + ' 人）</button>' : '<div class="search-muted">該当するプレイヤーをすべて表示しています。</div>') :
+  (onlineUser ? '' : '<div class="search-muted">プレイヤー検索にはログインが必要です。</div>');
+ if (!serverHtml && !channelHtml && !playerHtml) panel.innerHTML = '<div class="search-muted">一致するサーバー・チャンネル・プレイヤーが見つかりませんでした。</div>';
+ else panel.innerHTML = serverHtml + channelHtml + playerHtml;
+ panel.classList.remove('hidden');
+ panel.querySelectorAll('[data-search-server]').forEach(button => button.addEventListener('click', async () => {
+  const server = (state.servers || []).find(item => item.id === button.dataset.searchServer);
+  if (server) {
+   state.serverId = server.id;
+   state.channelId = server.categories?.flatMap(group => group.channels || [])[0]?.id || null;
+   state.space = 'server'; state.dmId = null; render();
+  } else {
+   await joinPublicServer(button.dataset.searchServer);
+  }
+  hideKatucordSearch();
+ }));
+ panel.querySelectorAll('[data-search-channel]').forEach(button => button.addEventListener('click', () => {
+  const server = state.servers.find(item => item.id === button.dataset.searchServer);
+  if (server) { state.serverId = server.id; state.channelId = button.dataset.searchChannel; state.space = 'server'; state.dmId = null; render(); }
+  hideKatucordSearch();
+ }));
+ panel.querySelectorAll('[data-search-profile]').forEach(button => button.addEventListener('click', () => openKatucordPlayerCard(button.dataset.searchProfile)));
+ panel.querySelectorAll('[data-search-add]').forEach(button => button.addEventListener('click', () => addKatucordFriendById(button.dataset.searchAdd)));
+ panel.querySelector('[data-search-more]')?.addEventListener('click', () => { katucordPlayerSearchShown += 40; renderKatucordSearchResults(query, channels, players, servers); });
+}
+async function performKatucordSearch(rawQuery) {
+ const raw = String(rawQuery || '').trim();
+ const playersOnly = raw.startsWith('@');
+ const query = (playersOnly ? raw.slice(1) : raw).trim();
+ const panel = $('#globalSearchResults');
+ if (!panel) return;
+ const seq = ++katucordPlayerSearchSeq;
+ if (!query) { panel.classList.add('hidden'); panel.innerHTML = ''; return; }
+ panel.classList.remove('hidden');
+ panel.innerHTML = '<div class="search-muted">サーバー・チャンネル・プレイヤーを検索中…</div>';
+ const channels = playersOnly ? [] : katucordSearchChannelMatches(query);
+ try {
+  const results = await Promise.all([
+   onlineUser && sb ? fetchAllKatucordPlayers(query) : Promise.resolve([]),
+   !playersOnly ? fetchKatucordMatchingServers(query) : Promise.resolve([])
+  ]);
+  if (seq !== katucordPlayerSearchSeq) return;
+  const players = results[0], servers = results[1];
+  katucordPlayerSearchRows = players;
+  players.forEach(person => katucordPlayerCache.set(person.id,person));
+  katucordServerSearchCache = new Map(servers.map(server => [server.id,server]));
+  katucordPlayerSearchShown = 40;
+  renderKatucordSearchResults(query, channels, players, servers);
+ } catch (error) {
+  if (seq !== katucordPlayerSearchSeq) return;
+  console.error('Katucord global search failed', error);
+  panel.innerHTML = '<div class="search-muted">検索に失敗しました。接続を確認して、もう一度検索してください。</div>';
+ }
+}
+
+/* Public server discovery: the server name itself is searched with ilike %term%. */
+async function searchPublicServers() {
+ const input = $('#discoverQuery');
+ const output = $('#discoverResults');
+ if (!output) return;
+ const q = (input?.value || '').trim().toLocaleLowerCase();
+ if (!onlineUser || !sb) { output.innerHTML = '<div class="search-muted">サーバー検索にはログインが必要です。</div>'; return; }
+ output.innerHTML = '<div class="search-muted">公開サーバーを検索中…</div>';
+ try {
+  let rows = [];
+  let offset = 0;
+  const pageSize = 200;
+  while (true) {
+   let query = sb.from('servers')
+    .select('id,name,icon,icon_url,tags,description,visibility,owner_id,join_code,created_at')
+    .eq('visibility','public')
+    .order('created_at',{ascending:false});
+   if (q) query = query.ilike('name','%' + escapeIlikeValue(q) + '%');
+   const {data,error} = await query.range(offset,offset + pageSize - 1);
+   if (error) throw error;
+   rows = rows.concat(data || []);
+   if (!data || data.length < pageSize) break;
+   offset += pageSize;
+  }
+  rows = rows.filter(row => !q || (row.name || '').toLocaleLowerCase().includes(q));
+  const joinedIds = new Set((state.servers || []).map(server => server.id));
+  output.innerHTML = rows.length ? rows.map(server => {
+   const joined = joinedIds.has(server.id);
+   const icon = server.icon_url ? '<img src="' + esc(server.icon_url) + '" alt="">' : esc(server.icon || '✦');
+   const tags = (server.tags || []).map(tag => '#' + tag).join(' · ');
+   return '<div class="discover-row"><div class="discover-icon">' + icon + '</div><div class="discover-info"><b>' + esc(server.name) + '</b><small>' + esc(server.description || tags || '公開サーバー') + '</small>' + (tags ? '<small>' + esc(tags) + '</small>' : '') + '</div><button type="button" class="' + (joined ? 'secondary' : 'primary') + '" data-discover-server="' + esc(server.id) + '">' + (joined ? '開く' : '参加') + '</button></div>';
+  }).join('') : '<div class="search-muted">' + (q ? '「' + esc(q) + '」を名前に含む公開サーバーは見つかりませんでした。' : '公開サーバーはまだありません。') + '</div>';
+  output.querySelectorAll('[data-discover-server]').forEach(button => button.addEventListener('click', async () => {
+   const server = (state.servers || []).find(item => item.id === button.dataset.discoverServer);
+   if (server) { state.serverId = server.id; state.channelId = server.categories?.flatMap(group => group.channels || [])[0]?.id || null; state.space = 'server'; state.dmId = null; closeModal(); render(); }
+   else await joinPublicServer(button.dataset.discoverServer);
+  }));
+ } catch (error) {
+  console.error('Public server search failed',error);
+  output.innerHTML = '<div class="search-muted">サーバー検索に失敗しました。時間をおいて再度お試しください。</div>';
+ }
+}
+
+/* In-app GIPHY picker. A GIPHY API key is required by GIPHY's official Search API. */
+function openKatucordGifPicker() {
+ const key = localStorage.getItem('katucord_giphy_api_key') || window.KATUCORD_CONFIG?.giphyApiKey || '';
+ katucordShowModal(
+  '<button type="button" class="modal-close" id="katucordGifClose">×</button>' +
+  '<h3>GIFを検索して送信</h3><p class="desc">検索結果からGIFを選ぶと、そのまま今のDM／チャンネルに送信します。</p>' +
+  '<div class="gif-search-line"><input id="katucordGifQuery" placeholder="例：happy、cat、congratulations" maxlength="50"><button type="button" class="primary" id="katucordGifSearch">検索</button><button type="button" class="secondary" id="katucordGifTrending">トレンド</button></div>' +
+  '<div class="field gif-key-field"><label for="katucordGifKey">GIPHY API Key（初回のみ）</label><div class="gif-search-line"><input id="katucordGifKey" type="password" autocomplete="off" placeholder="GIPHY API Key" value="' + esc(key) + '"><button type="button" class="secondary" id="katucordGifSaveKey">保存</button></div><small>APIキーはこのブラウザ内に保存します。パスワードではありません。</small></div>' +
+  '<div id="katucordGifResults" class="gif-results"><div class="search-muted">APIキーを設定して検索するか、トレンドを表示してください。</div></div>' +
+  '<div class="giphy-attribution">Powered by <strong>GIPHY</strong> · GIFを選択すると送信されます</div>'
+ );
+ $('#katucordGifClose').addEventListener('click',closeModal);
+ $('#katucordGifSaveKey').addEventListener('click',() => {
+  const value = $('#katucordGifKey').value.trim();
+  if (!value) { toast('GIPHY API Keyを入力してください'); return; }
+  localStorage.setItem('katucord_giphy_api_key',value);
+  toast('GIPHY API Keyを保存しました');
+ });
+ $('#katucordGifSearch').addEventListener('click',() => searchKatucordGifs($('#katucordGifQuery').value.trim()));
+ $('#katucordGifTrending').addEventListener('click',() => searchKatucordGifs(''));
+ $('#katucordGifQuery').addEventListener('keydown',event => { if (event.key === 'Enter') { event.preventDefault(); searchKatucordGifs($('#katucordGifQuery').value.trim()); } });
+ $('#katucordGifQuery').focus();
+}
+async function searchKatucordGifs(term) {
+ const result = $('#katucordGifResults');
+ if (!result) return;
+ const key = ($('#katucordGifKey')?.value || localStorage.getItem('katucord_giphy_api_key') || window.KATUCORD_CONFIG?.giphyApiKey || '').trim();
+ if (!key) {
+  result.innerHTML = '<div class="search-muted">GIPHY API Keyが必要です。<a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noopener">GIPHY Developer Dashboard</a>でAPIキーを作成し、上の欄に保存してください。</div>';
+  return;
+ }
+ const seq = ++katucordGifSearchSeq;
+ result.innerHTML = '<div class="search-muted">GIFを検索中…</div>';
+ try {
+  const endpoint = term ? 'search' : 'trending';
+  const url = 'https://api.giphy.com/v1/gifs/' + endpoint + '?api_key=' + encodeURIComponent(key) + '&q=' + encodeURIComponent(term || '') + '&limit=24&rating=pg-13&lang=ja';
+  const response = await fetch(url);
+  const json = await response.json();
+  if (seq !== katucordGifSearchSeq) return;
+  if (!response.ok || json.meta?.status >= 400) throw new Error(json.meta?.msg || 'GIPHY APIエラー');
+  const gifs = json.data || [];
+  result.innerHTML = gifs.length ? '<div class="gif-grid">' + gifs.map(gif => {
+   const preview = gif.images?.fixed_width_small?.url || gif.images?.preview_gif?.url || gif.images?.downsized?.url || '';
+   const original = gif.images?.original?.url || gif.images?.downsized_medium?.url || '';
+   if (!preview || !original) return '';
+   return '<button type="button" class="gif-card" data-gif-url="' + esc(original) + '" title="このGIFを送信"><img loading="lazy" src="' + esc(preview) + '" alt="' + esc(gif.title || 'GIF') + '"><span>このGIFを送信</span></button>';
+  }).join('') + '</div>' : '<div class="search-muted">GIFが見つかりませんでした。別のキーワードで検索してください。</div>';
+  result.querySelectorAll('[data-gif-url]').forEach(button => button.addEventListener('click',() => sendKatucordGif(button.dataset.gifUrl)));
+ } catch (error) {
+  console.error('GIPHY search failed',error);
+  result.innerHTML = '<div class="search-muted">GIFを取得できませんでした。APIキーが有効か確認してください。<br>' + esc(error.message || '') + '</div>';
+ }
+}
+async function sendKatucordGif(url) {
+ if (!/^https:\/\/media\d*\.giphy\.com\/media\//i.test(url)) { toast('このGIF URLは送信できません'); return; }
+ const target = state.dmId ? state.dms.find(item => item.id === state.dmId) : currentChannel();
+ if (!target) { toast('先にDMまたはテキストチャンネルを開いてください'); return; }
+ if (!state.dmId && target.type === 'voice') { toast('VCではGIFを送信できません'); return; }
+ const attachment = {url,type:'image/gif',name:'GIPHY'};
+ if (!onlineUser) {
+  target.messages = target.messages || [];
+  target.messages.push({id:uid(),user:state.profile.name,avatar:state.profile.avatar,time:now(),text:'',reactions:[],attachments:[attachment]});
+  closeModal(); renderMain(); save(); return;
+ }
+ try {
+  const table = state.dmId ? 'dm_messages' : 'messages';
+  const payload = state.dmId ?
+   {conversation_id:target.id,author_id:onlineUser.id,content:'',attachments:[attachment]} :
+   {channel_id:target.id,author_id:onlineUser.id,content:'',attachments:[attachment]};
+  const {data,error} = await sb.from(table).insert(payload).select().single();
+  if (error) throw error;
+  if (!target.messages) target.messages = [];
+  if (!target.messages.some(message => message.id === data.id)) target.messages.push(toChatMessage(data,state.profile));
+  closeModal(); renderMain(); toast('GIFを送信しました');
+ } catch (error) { onlineError(error); }
+}
+function searchGif() { searchKatucordGifs($('#katucordGifQuery')?.value.trim() || ''); }
+
+/* Admin context menu and persistent server category/channel management. */
+let katucordContextTarget = null;
+function katucordSyncSideContextTargets() {
+ const root = $('#sideContent');
+ const server = currentServer();
+ if (!root || state.space !== 'server' || !server) return;
+ const groups = [...root.querySelectorAll('.group-label')];
+ groups.forEach((element,index) => {
+  const group = server.categories[index];
+  if (!group) return;
+  element.dataset.katucordGroupId = group.id;
+  element.title = '右クリックでグループを管理';
+  const block = root.querySelector('[id="group-' + group.id + '"]');
+  if (block) [...block.querySelectorAll('.chan')].forEach((channelElement,channelIndex) => {
+   const channel = group.channels[channelIndex];
+   if (!channel) return;
+   channelElement.dataset.katucordChannelId = channel.id;
+   channelElement.title = '右クリックでチャンネルを管理';
+  });
+ });
+}
+const katucordRenderSideBase = renderSide;
+renderSide = function() {
+ katucordRenderSideBase();
+ katucordSyncSideContextTargets();
+};
+function katucordHideContextMenu() {
+ const menu = $('#katucordContextMenu');
+ if (menu) menu.style.display = 'none';
+ katucordContextTarget = null;
+}
+function katucordShowContextMenu(event,kind,id) {
+ let menu = $('#katucordContextMenu');
+ if (!menu) {
+  menu = document.createElement('div');
+  menu.id = 'katucordContextMenu';
+  menu.className = 'katucord-context-menu';
+  document.body.appendChild(menu);
+  menu.addEventListener('click',event => {
+   const button = event.target.closest('[data-context-action]');
+   if (!button || !katucordContextTarget) return;
+   const target = {...katucordContextTarget};
+   const action = button.dataset.contextAction;
+   katucordHideContextMenu();
+   if (action === 'rename') openModal(target.kind === 'group' ? 'katucord-edit-group' : 'katucord-edit-channel',target.id);
+   if (action === 'delete') openModal(target.kind === 'group' ? 'katucord-delete-group' : 'katucord-delete-channel',target.id);
+   if (action === 'add-channel') openModal('channel',target.id);
+  });
+ }
+ katucordContextTarget = {kind,id};
+ menu.innerHTML = '<div class="context-menu-title">' + (kind === 'group' ? 'グループ管理' : 'チャンネル管理') + '</div>' +
+  (kind === 'group' ? '<button type="button" data-context-action="add-channel">＋ チャンネルを追加</button>' : '') +
+  '<button type="button" data-context-action="rename">✎ 名前を変更</button>' +
+  '<button type="button" class="danger" data-context-action="delete">削除</button>';
+ menu.style.display = 'block';
+ const width = 190, height = kind === 'group' ? 145 : 118;
+ menu.style.left = Math.max(8,Math.min(event.clientX,window.innerWidth-width-8)) + 'px';
+ menu.style.top = Math.max(8,Math.min(event.clientY,window.innerHeight-height-8)) + 'px';
+}
+document.addEventListener('contextmenu',event => {
+ const group = event.target.closest('.group-label[data-katucord-group-id]');
+ const channel = event.target.closest('.chan[data-katucord-channel-id]');
+ if (!group && !channel) return;
+ if (!katucordCanManageChannels()) return;
+ event.preventDefault();
+ katucordShowContextMenu(event,group ? 'group' : 'channel',group ? group.dataset.katucordGroupId : channel.dataset.katucordChannelId);
+});
+document.addEventListener('click',event => {
+ if (!event.target.closest('#katucordContextMenu')) katucordHideContextMenu();
+});
+document.addEventListener('keydown',event => { if (event.key === 'Escape') katucordHideContextMenu(); });
+
+function katucordGetGroup(id) {
+ return currentServer()?.categories?.find(group => group.id === id) || null;
+}
+function katucordGetChannel(id) {
+ return currentServer()?.categories?.flatMap(group => group.channels || []).find(channel => channel.id === id) || null;
+}
+function openModal(type,arg) {
+ if (type === 'gif') { openKatucordGifPicker(); return; }
+ if (type === 'discover') {
+  katucordBaseOpenModal(type,arg);
+  const input = $('#discoverQuery');
+  if (input) {
+   input.placeholder = 'サーバー名の一部を入力（例：game）';
+   input.removeAttribute('oninput');
+   input.addEventListener('input',() => {
+    clearTimeout(katucordPublicSearchTimer);
+    katucordPublicSearchTimer = setTimeout(searchPublicServers,220);
+   });
+   input.addEventListener('keydown',event => { if (event.key === 'Enter') { event.preventDefault(); clearTimeout(katucordPublicSearchTimer); searchPublicServers(); } });
+  }
+  const help = document.createElement('p');
+  help.className = 'hint';
+  help.textContent = 'サーバー名に検索語が含まれていれば表示されます。';
+  $('#discoverResults')?.before(help);
+  searchPublicServers();
+  return;
+ }
+ if (type === 'katucord-edit-group') {
+  const group = katucordGetGroup(arg);
+  if (!group) { toast('グループが見つかりません'); return; }
+  katucordShowModal('<button type="button" class="modal-close" onclick="closeModal()">×</button><h3>グループ名を変更</h3><div class="field"><label>新しいグループ名</label><input id="katucordRenameValue" maxlength="40" value="' + esc(group.name) + '"></div><div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">キャンセル</button><button type="button" class="primary" id="katucordRenameSave">保存</button></div>');
+  $('#katucordRenameSave').addEventListener('click',() => renameKatucordGroup(arg));
+  $('#katucordRenameValue').focus(); $('#katucordRenameValue').select();
+  return;
+ }
+ if (type === 'katucord-edit-channel') {
+  const channel = katucordGetChannel(arg);
+  if (!channel) { toast('チャンネルが見つかりません'); return; }
+  katucordShowModal('<button type="button" class="modal-close" onclick="closeModal()">×</button><h3>チャンネル名を変更</h3><div class="field"><label>新しいチャンネル名</label><input id="katucordRenameValue" maxlength="40" value="' + esc(channel.name) + '"></div><div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">キャンセル</button><button type="button" class="primary" id="katucordRenameSave">保存</button></div>');
+  $('#katucordRenameSave').addEventListener('click',() => renameKatucordChannel(arg));
+  $('#katucordRenameValue').focus(); $('#katucordRenameValue').select();
+  return;
+ }
+ if (type === 'katucord-delete-group') {
+  const group = katucordGetGroup(arg);
+  if (!group) { toast('グループが見つかりません'); return; }
+  katucordShowModal('<button type="button" class="modal-close" onclick="closeModal()">×</button><h3>グループを削除</h3><p class="desc">「' + esc(group.name) + '」を削除します。中のチャンネルは別のグループへ移動し、メッセージは残ります。</p><div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">キャンセル</button><button type="button" class="danger" id="katucordDeleteConfirm">削除する</button></div>');
+  $('#katucordDeleteConfirm').addEventListener('click',() => deleteKatucordGroup(arg));
+  return;
+ }
+ if (type === 'katucord-delete-channel') {
+  const channel = katucordGetChannel(arg);
+  if (!channel) { toast('チャンネルが見つかりません'); return; }
+  katucordShowModal('<button type="button" class="modal-close" onclick="closeModal()">×</button><h3>チャンネルを削除</h3><p class="desc">「' + esc(channel.name) + '」と、そのチャンネル内のメッセージ・添付ファイル情報を削除します。この操作は元に戻せません。</p><div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">キャンセル</button><button type="button" class="danger" id="katucordDeleteConfirm">削除する</button></div>');
+  $('#katucordDeleteConfirm').addEventListener('click',() => deleteKatucordChannel(arg));
+  return;
+ }
+ katucordBaseOpenModal(type,arg);
+}
+async function renameKatucordGroup(id) {
+ try {
+  if (!katucordCanManageChannels()) throw new Error('チャンネル管理権限が必要です');
+  const name = $('#katucordRenameValue').value.trim();
+  if (!name) throw new Error('名前を入力してください');
+  if (onlineUser) {
+   const {data,error} = await sb.from('categories').update({name:name.toUpperCase()}).eq('id',id).eq('server_id',currentServer().id).select('id').maybeSingle();
+   if (error) throw error; if (!data) throw new Error('変更できませんでした。管理権限を確認してください。');
+   closeModal(); await refreshKatucordOnline();
+  } else {
+   const group = katucordGetGroup(id); group.name = name.toUpperCase(); closeModal(); render();
+  }
+  toast('グループ名を変更しました');
+ } catch (error) { onlineError(error); }
+}
+async function renameKatucordChannel(id) {
+ try {
+  if (!katucordCanManageChannels()) throw new Error('チャンネル管理権限が必要です');
+  let name = $('#katucordRenameValue').value.trim().toLowerCase().replace(/\s+/g,'-');
+  if (!name) throw new Error('名前を入力してください');
+  if (onlineUser) {
+   const {data,error} = await sb.from('channels').update({name}).eq('id',id).eq('server_id',currentServer().id).select('id').maybeSingle();
+   if (error) throw error; if (!data) throw new Error('変更できませんでした。管理権限を確認してください。');
+   closeModal(); await refreshKatucordOnline();
+  } else {
+   const channel = katucordGetChannel(id); channel.name = name; closeModal(); render();
+  }
+  toast('チャンネル名を変更しました');
+ } catch (error) { onlineError(error); }
+}
+async function deleteKatucordGroup(id) {
+ try {
+  if (!katucordCanManageChannels()) throw new Error('チャンネル管理権限が必要です');
+  const server = currentServer();
+  const group = katucordGetGroup(id);
+  if (!group) throw new Error('グループが見つかりません');
+  if (onlineUser) {
+   const {data:channelRows,error:readError} = await sb.from('channels').select('id').eq('category_id',id);
+   if (readError) throw readError;
+   let fallback = server.categories.find(item => item.id !== id);
+   if ((channelRows || []).length && !fallback) {
+    const {data,error} = await sb.from('categories').insert({server_id:server.id,name:'GENERAL',position:0}).select().single();
+    if (error) throw error;
+    fallback = data;
+   }
+   if ((channelRows || []).length && fallback) {
+    const {error} = await sb.from('channels').update({category_id:fallback.id}).eq('category_id',id);
+    if (error) throw error;
+   }
+   const {data,error} = await sb.from('categories').delete().eq('id',id).eq('server_id',server.id).select('id').maybeSingle();
+   if (error) throw error; if (!data) throw new Error('削除できませんでした。管理権限を確認してください。');
+   closeModal(); await refreshKatucordOnline();
+  } else {
+   const fallback = server.categories.find(item => item.id !== id);
+   if (fallback) fallback.channels.push(...group.channels);
+   server.categories = server.categories.filter(item => item.id !== id);
+   closeModal(); render();
+  }
+  toast('グループを削除しました。チャンネルは保持されています。');
+ } catch (error) { onlineError(error); }
+}
+async function deleteKatucordChannel(id) {
+ try {
+  if (!katucordCanManageChannels()) throw new Error('チャンネル管理権限が必要です');
+  const server = currentServer();
+  const group = server.categories.find(item => item.channels.some(channel => channel.id === id));
+  if (!group) throw new Error('チャンネルが見つかりません');
+  if (onlineUser) {
+   const {data,error} = await sb.from('channels').delete().eq('id',id).eq('server_id',server.id).select('id').maybeSingle();
+   if (error) throw error; if (!data) throw new Error('削除できませんでした。管理権限を確認してください。');
+  }
+  group.channels = group.channels.filter(channel => channel.id !== id);
+  if (state.channelId === id) state.channelId = server.categories.flatMap(item => item.channels).find(channel => channel.type !== 'voice')?.id || server.categories.flatMap(item => item.channels)[0]?.id || null;
+  closeModal();
+  if (onlineUser) await refreshKatucordOnline(); else render();
+  toast('チャンネルを削除しました');
+ } catch (error) { onlineError(error); }
+}
+
+/* Actual WebRTC voice rooms using private Supabase Realtime Broadcast + Presence. */
+function katucordVoiceRoomForCurrentView() {
+ if (state.dmId) {
+  const dm = state.dms.find(item => item.id === state.dmId);
+  return {id:state.dmId,kind:'dm',label:(dm?.friend || 'DM') + ' の通話'};
+ }
+ const channel = currentChannel();
+ if (state.space === 'server' && channel?.type === 'voice') {
+  return {id:channel.id,kind:'channel',label:(currentServer()?.name || 'サーバー') + ' / ' + channel.name};
+ }
+ return null;
+}
+function katucordEnsureVoiceAudioDock() {
+ let dock = $('#katucordVoiceAudioDock');
+ if (!dock) {
+  dock = document.createElement('div');
+  dock.id = 'katucordVoiceAudioDock';
+  dock.setAttribute('aria-hidden','true');
+  dock.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:-10px;top:-10px';
+  document.body.appendChild(dock);
+ }
+ return dock;
+}
+async function katucordSendVoiceSignal(to,type,extra) {
+ if (!katucordVoiceChannel || !onlineUser) return;
+ const {error} = await katucordVoiceChannel.send({type:'broadcast',event:'signal',payload:Object.assign({from:onlineUser.id,to,type},extra || {})});
+ if (error) console.warn('Voice signal send failed',error);
+}
+function katucordCreateVoicePeer(remoteId) {
+ if (katucordVoicePeers.has(remoteId)) return katucordVoicePeers.get(remoteId);
+ const pc = new RTCPeerConnection({iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'}
+ ]});
+ (katucordVoiceStream?.getAudioTracks() || []).forEach(track => pc.addTrack(track,katucordVoiceStream));
+ pc.onicecandidate = event => { if (event.candidate) katucordSendVoiceSignal(remoteId,'ice',{candidate:event.candidate.toJSON ? event.candidate.toJSON() : event.candidate}); };
+ pc.ontrack = event => {
+  const dock = katucordEnsureVoiceAudioDock();
+  const audioId = 'katucord-remote-audio-' + remoteId;
+  let audio = document.getElementById(audioId);
+  if (!audio) { audio = document.createElement('audio'); audio.id = audioId; audio.autoplay = true; audio.playsInline = true; dock.appendChild(audio); }
+  if (event.streams && event.streams[0]) audio.srcObject = event.streams[0];
+  audio.play().catch(() => toast('相手の音声を再生するには、ページ上で一度クリックしてください'));
+ };
+ pc.onconnectionstatechange = () => {
+  if (pc.connectionState === 'failed') console.warn('Voice peer connection failed:',remoteId);
+  katucordUpdateVoiceParticipants();
+ };
+ katucordVoicePeers.set(remoteId,pc);
+ return pc;
+}
+async function katucordFlushVoiceIce(remoteId,pc) {
+ const queued = katucordVoicePendingIce.get(remoteId) || [];
+ katucordVoicePendingIce.delete(remoteId);
+ for (const candidate of queued) {
+  try { await pc.addIceCandidate(candidate); } catch (error) { console.warn('ICE candidate could not be added',error); }
+ }
+}
+async function katucordHandleVoiceSignal(payload) {
+ if (!payload || !onlineUser || payload.to !== onlineUser.id || !payload.from || payload.from === onlineUser.id) return;
+ const pc = katucordCreateVoicePeer(payload.from);
+ try {
+  if (payload.type === 'offer') {
+   await pc.setRemoteDescription(payload.description);
+   await katucordFlushVoiceIce(payload.from,pc);
+   const answer = await pc.createAnswer();
+   await pc.setLocalDescription(answer);
+   await katucordSendVoiceSignal(payload.from,'answer',{description:pc.localDescription});
+  } else if (payload.type === 'answer') {
+   await pc.setRemoteDescription(payload.description);
+   await katucordFlushVoiceIce(payload.from,pc);
+  } else if (payload.type === 'ice' && payload.candidate) {
+   if (pc.remoteDescription) await pc.addIceCandidate(payload.candidate);
+   else {
+    const queue = katucordVoicePendingIce.get(payload.from) || [];
+    queue.push(payload.candidate); katucordVoicePendingIce.set(payload.from,queue);
+   }
+  }
+ } catch (error) { console.warn('Voice signaling error',error); }
+}
+async function katucordSyncVoicePeers() {
+ if (!katucordVoiceChannel || !onlineUser) return;
+ const raw = katucordVoiceChannel.presenceState();
+ const byId = new Map();
+ Object.entries(raw || {}).forEach(([key,metas]) => (metas || []).forEach(meta => {
+  const userId = meta.userId || key;
+  if (userId && userId !== onlineUser.id && !byId.has(userId)) byId.set(userId,meta);
+ }));
+ katucordVoicePresenceUsers = [{userId:onlineUser.id,name:state.profile.name,avatarUrl:state.profile.avatarUrl||null,muted:katucordVoiceMuted},...byId.values()];
+ for (const [remoteId,pc] of [...katucordVoicePeers.entries()]) {
+  if (!byId.has(remoteId)) {
+   pc.close(); katucordVoicePeers.delete(remoteId); katucordVoicePendingIce.delete(remoteId);
+   document.getElementById('katucord-remote-audio-' + remoteId)?.remove();
+   katucordVoiceOfferStarted.delete(remoteId);
+  }
+ }
+ katucordUpdateVoiceParticipants();
+ for (const remoteId of byId.keys()) {
+  if (onlineUser.id.localeCompare(remoteId) < 0 && !katucordVoiceOfferStarted.has(remoteId)) {
+   katucordVoiceOfferStarted.add(remoteId);
+   try {
+    const pc = katucordCreateVoicePeer(remoteId);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await katucordSendVoiceSignal(remoteId,'offer',{description:pc.localDescription});
+   } catch (error) { console.warn('Voice offer failed',error); }
+  }
+ }
+}
+function katucordUpdateVoiceParticipants() {
+ const list = $('#katucordVoiceParticipants');
+ if (!list) return;
+ if (!katucordVoiceSession || !katucordVoicePresenceUsers.length) {
+  list.innerHTML = '<div class="voice-empty">まだ参加者はいません。</div>'; return;
+ }
+ list.innerHTML = katucordVoicePresenceUsers.map(person => {
+  const isSelf = person.userId === onlineUser?.id;
+  const avatar = person.avatarUrl ? '<img src="' + esc(person.avatarUrl) + '" alt="">' : esc((person.name || '?').slice(0,1).toUpperCase());
+  return '<div class="voice-person"><div class="voice-avatar">' + avatar + '</div><div class="voice-person-meta"><b>' + esc(person.name || 'Katucord User') + (isSelf ? '（あなた）' : '') + '</b><small>' + (isSelf ? (katucordVoiceMuted ? 'ミュート中' : 'マイク接続中') : '通話に参加中') + '</small></div><span class="voice-mic-state">' + ((isSelf && katucordVoiceMuted) || person.muted ? '🔇' : '🎙️') + '</span></div>';
+ }).join('');
+ const count = $('#katucordVoiceCount');
+ if (count) count.textContent = katucordVoicePresenceUsers.length + ' 人';
+}
+function renderKatucordVoicePanel(room) {
+ const stage = $('#stage');
+ const active = katucordVoiceSession && katucordVoiceSession.id === room.id && katucordVoiceSession.kind === room.kind;
+ $('#channelIcon').textContent = '◖))';
+ $('#mainTitle').textContent = room.kind === 'dm' ? 'DM通話' : room.label.split(' / ').pop();
+ $('#mainSubtitle').textContent = active ? room.label + ' · 接続中' : room.label + ' · ボイスチャンネル';
+ $('#composerWrap').classList.add('hidden');
+ stage.innerHTML = '<div class="voice-panel"><div class="voice-panel-header"><div><div class="eyebrow">KATUCORD VOICE</div><h2>' + esc(room.label) + '</h2><p>' + (active ? 'マイクと音声が接続されています。' : '参加ボタンを押すと、同じVCのメンバーと通話できます。') + '</p></div><div class="voice-count" id="katucordVoiceCount">0 人</div></div>' +
+  '<div class="voice-participants" id="katucordVoiceParticipants"></div>' +
+  '<div class="voice-controls">' + (active ?
+   '<button type="button" class="secondary" id="katucordVoiceMute">' + (katucordVoiceMuted ? '🔇 ミュート解除' : '🎙️ ミュート') + '</button><button type="button" class="danger" id="katucordVoiceLeave">退出する</button>' :
+   '<button type="button" class="primary" id="katucordVoiceJoin">🎙️ このVCに参加</button>') + '</div>' +
+  '<div class="voice-footnote">音声はWebRTCで参加者間に直接接続します。マイクの許可が必要です。</div></div>';
+ if (active) {
+  katucordUpdateVoiceParticipants();
+  $('#katucordVoiceMute').addEventListener('click',toggleKatucordVoiceMute);
+  $('#katucordVoiceLeave').addEventListener('click',() => stopVoice());
+ } else {
+  $('#katucordVoiceParticipants').innerHTML = '<div class="voice-empty">まだ参加者はいません。最初の参加者になろう。</div>';
+  $('#katucordVoiceJoin').addEventListener('click',startVoice);
+ }
+}
+async function startVoice() {
+ if (!onlineUser || !sb) { toast('VCを利用するにはログインしてください'); return; }
+ if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) { toast('このブラウザはWebRTC音声通話に対応していません'); return; }
+ const room = katucordVoiceRoomForCurrentView();
+ if (!room) { toast('サーバーのVC、またはフレンドとのDMを開いてから通話を開始してください'); return; }
+ if (katucordVoiceSession?.id === room.id && katucordVoiceSession?.kind === room.kind) { toast('すでにこのVCに参加しています'); return; }
+ try {
+  if (katucordVoiceSession) await stopVoice(true);
+  katucordVoiceStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  localStream = katucordVoiceStream; isVoice = true; micOn = true; katucordVoiceMuted = false;
+  katucordVoiceSession = room;
+  const topic = 'katucord-voice:' + room.id;
+  katucordVoiceChannel = sb.channel(topic,{config:{private:true,presence:{key:onlineUser.id},broadcast:{self:false}}});
+  katucordVoiceChannel
+   .on('broadcast',{event:'signal'},event => { katucordHandleVoiceSignal(event.payload).catch(error => console.warn(error)); })
+   .on('presence',{event:'sync'},() => { katucordSyncVoicePeers().catch(error => console.warn(error)); })
+   .on('presence',{event:'join'},() => { katucordSyncVoicePeers().catch(error => console.warn(error)); })
+   .on('presence',{event:'leave'},() => { katucordSyncVoicePeers().catch(error => console.warn(error)); });
+  const channel = katucordVoiceChannel;
+  await new Promise((resolve,reject) => {
+   const timeout = setTimeout(() => reject(new Error('VCへの接続がタイムアウトしました。Realtimeのプライベートチャンネル設定を確認してください。')),15000);
+   channel.subscribe((status,error) => {
+    if (status === 'SUBSCRIBED') { clearTimeout(timeout); resolve(); }
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { clearTimeout(timeout); reject(error || new Error('VCのRealtime接続に失敗しました: ' + status)); }
+   });
+  });
+  await channel.track({userId:onlineUser.id,name:state.profile.name,avatarUrl:state.profile.avatarUrl||null,muted:false,joinedAt:new Date().toISOString()});
+  await katucordSyncVoicePeers();
+  renderMain();
+  toast('VCに参加しました。ほかのメンバーが参加すると音声がつながります。');
+ } catch (error) {
+  console.error('Katucord voice join failed',error);
+  await stopVoice(true);
+  const message = error?.message || 'VCに接続できませんでした';
+  if (/permission|policy|private|authorization|Realtime/i.test(message)) {
+   toast('VCの接続権限エラーです。Supabase Realtimeの「Allow public access」をOFFにして、プライベートチャンネルを有効にしてください。');
+  } else if (/NotAllowedError|Permission denied/i.test(message)) toast('マイクの使用を許可してください');
+  else toast(message);
+ }
+}
+async function toggleKatucordVoiceMute() {
+ if (!katucordVoiceStream) return;
+ katucordVoiceMuted = !katucordVoiceMuted;
+ katucordVoiceStream.getAudioTracks().forEach(track => track.enabled = !katucordVoiceMuted);
+ try { await katucordVoiceChannel?.track({userId:onlineUser.id,name:state.profile.name,avatarUrl:state.profile.avatarUrl||null,muted:katucordVoiceMuted}); } catch (error) { console.warn(error); }
+ renderMain();
+}
+async function stopVoice(silent) {
+ const channel = katucordVoiceChannel;
+ katucordVoiceChannel = null;
+ for (const pc of katucordVoicePeers.values()) pc.close();
+ katucordVoicePeers.clear(); katucordVoicePendingIce.clear(); katucordVoiceOfferStarted.clear();
+ $('#katucordVoiceAudioDock')?.querySelectorAll('audio').forEach(audio => { audio.pause(); audio.srcObject = null; audio.remove(); });
+ if (channel && sb) { try { await channel.untrack(); } catch (_) {} try { await sb.removeChannel(channel); } catch (_) {} }
+ katucordVoiceStream?.getTracks().forEach(track => track.stop());
+ katucordVoiceStream = null; localStream = null; katucordVoiceSession = null;
+ isVoice = false; micOn = false; katucordVoiceMuted = false; katucordVoicePresenceUsers = [];
+ renderMain();
+ if (!silent) toast('VCから退出しました');
+}
+function toggleMicUI() {
+ if (!katucordVoiceSession) { toast('マイク操作はVCに参加すると使えます'); return; }
+ toggleKatucordVoiceMute();
+}
+const katucordBaseRenderMain = renderMain;
+renderMain = function() {
+ const channel = currentChannel();
+ const currentVoiceChannel = state.space === 'server' && channel?.type === 'voice';
+ const currentDmVoice = state.dmId && katucordVoiceSession?.kind === 'dm' && katucordVoiceSession.id === state.dmId;
+ if (currentVoiceChannel || currentDmVoice) {
+  const room = currentVoiceChannel ?
+   {id:channel.id,kind:'channel',label:(currentServer()?.name || 'サーバー') + ' / ' + channel.name} :
+   {id:state.dmId,kind:'dm',label:(state.dms.find(item => item.id === state.dmId)?.friend || 'DM') + ' の通話'};
+  renderKatucordVoicePanel(room);
+  return;
+ }
+ katucordBaseRenderMain();
+};
+
+/* Improve discovery dialog clarity and add a clear VC entry point. */
+const katucordOriginalRenderMainForHome = renderMain;
+renderMain = function() {
+ katucordOriginalRenderMainForHome();
+ const placeholder = $('#globalSearch');
+ if (placeholder) placeholder.placeholder = 'プレイヤー・サーバー・チャンネルを検索…  Ctrl + K';
+};
+
+/* Context menu data attributes are re-applied after every app render. */
+katucordSyncSideContextTargets();
 
 </script></body></html>
