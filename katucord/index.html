@@ -558,4 +558,189 @@ function setupKatucordSearch(){
 }
 setupKatucordSearch();
 
+
+/* Batch and deduplicate account hydration to avoid UI stalls on login and refresh. */
+let katucordOnlineRefreshPromise=null;
+async function getOnlineProfiles(ids){
+ const requested=[...new Set((ids||[]).filter(Boolean))];
+ const missing=requested.filter(id=>!onlineProfileCache.has(id));
+ for(let offset=0;offset<missing.length;offset+=100){
+  const batch=missing.slice(offset,offset+100);
+  const {data,error}=await sb.from('profiles')
+   .select('id,username,display_name,avatar_url,about,status')
+   .in('id',batch);
+  if(error)throw error;
+  (data||[]).forEach(profile=>onlineProfileCache.set(profile.id,profile));
+ }
+ return requested.map(id=>onlineProfileCache.get(id)).filter(Boolean);
+}
+async function refreshKatucordOnline(){
+ if(!sb)return;
+ if(katucordOnlineRefreshPromise)return katucordOnlineRefreshPromise;
+ katucordOnlineRefreshPromise=(async()=>{
+  const {data:{user},error:userError}=await sb.auth.getUser();
+  if(userError)throw userError;
+  if(!user){
+   onlineUser=null;state.servers=[];state.friends=[];state.dms=[];state.friendRequests=[];state.dmId=null;state.space='home';render();return;
+  }
+  onlineUser=user;
+  const [
+   profileResult,serverResult,membershipResult,friendResult,dmMemberResult,emojiResult
+  ]=await Promise.all([
+   sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),
+   sb.from('servers').select('*').order('created_at'),
+   sb.from('server_members').select('server_id').eq('user_id',user.id),
+   sb.from('friendships').select('*').or('user_id.eq.'+user.id+',friend_id.eq.'+user.id),
+   sb.from('dm_members').select('conversation_id,user_id').eq('user_id',user.id),
+   sb.from('custom_emojis').select('id,name,image_path').eq('owner_id',user.id)
+  ]);
+  for(const result of [profileResult,serverResult,membershipResult,friendResult,dmMemberResult]){
+   if(result.error)throw result.error;
+  }
+  const profile=profileResult.data;
+  const authMeta=user.user_metadata||{};
+  const userName=profile?.username||authMeta.username||('user_'+user.id.slice(0,8));
+  state.profile={
+   name:profile?.display_name||authMeta.display_name||userName,
+   tag:userName,
+   about:profile?.about||'',
+   avatar:(profile?.display_name||authMeta.display_name||userName||'K').slice(0,1),
+   avatarUrl:profile?.avatar_url||null,
+   status:profile?.status||'オンライン'
+  };
+  if(profile)onlineProfileCache.set(profile.id,profile);
+
+  const serverRows=serverResult.data||[];
+  const memberSet=new Set((membershipResult.data||[]).map(row=>row.server_id));
+  const visibleServers=serverRows.filter(server=>server.owner_id===user.id||memberSet.has(server.id));
+  const serverIds=visibleServers.map(server=>server.id);
+  const [categoryResult,channelResult,roleResult]=serverIds.length?await Promise.all([
+   sb.from('categories').select('*').in('server_id',serverIds).order('position'),
+   sb.from('channels').select('*').in('server_id',serverIds).order('position'),
+   sb.from('roles').select('*').in('server_id',serverIds).order('position')
+  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+  for(const result of [categoryResult,channelResult,roleResult])if(result.error)throw result.error;
+  const categoryRows=categoryResult.data||[];
+  const channelRows=channelResult.data||[];
+  const roleRows=roleResult.data||[];
+
+  const channelMessageSets=await Promise.all(channelRows.map(async channel=>{
+   const {data,error}=await sb.from('messages').select('*').eq('channel_id',channel.id).order('created_at',{ascending:true}).limit(100);
+   if(error)throw error;
+   return {channelId:channel.id,rows:data||[]};
+  }));
+
+  const dmIds=[...new Set((dmMemberResult.data||[]).map(row=>row.conversation_id))];
+  let conversations=[],allDmMembers=[],dmMessageSets=[];
+  if(dmIds.length){
+   const [conversationResult,membersResult]=await Promise.all([
+    sb.from('dm_conversations').select('*').in('id',dmIds),
+    sb.from('dm_members').select('conversation_id,user_id').in('conversation_id',dmIds)
+   ]);
+   if(conversationResult.error)throw conversationResult.error;
+   if(membersResult.error)throw membersResult.error;
+   conversations=conversationResult.data||[];
+   allDmMembers=membersResult.data||[];
+   dmMessageSets=await Promise.all(conversations.map(async conversation=>{
+    const {data,error}=await sb.from('dm_messages').select('*').eq('conversation_id',conversation.id).order('created_at',{ascending:true}).limit(100);
+    if(error)throw error;
+    return {conversationId:conversation.id,rows:data||[]};
+   }));
+  }
+
+  const friendshipRows=friendResult.data||[];
+  const accepted=friendshipRows.filter(row=>row.status==='accepted');
+  const friendIds=accepted.map(row=>row.user_id===user.id?row.friend_id:row.user_id);
+  const incomingRows=friendshipRows.filter(row=>row.status==='pending'&&row.friend_id===user.id);
+  const allMessageRows=channelMessageSets.flatMap(set=>set.rows).concat(dmMessageSets.flatMap(set=>set.rows));
+  const allAuthorIds=allMessageRows.map(row=>row.author_id);
+  const otherDmIds=allDmMembers.filter(row=>row.user_id!==user.id).map(row=>row.user_id);
+  const allProfileIds=[...friendIds,...incomingRows.map(row=>row.user_id),...otherDmIds,...allAuthorIds];
+  const profiles=await getOnlineProfiles(allProfileIds);
+  const profilesById=new Map(profiles.map(item=>[item.id,item]));
+  const messagesByChannel=new Map(channelMessageSets.map(set=>[set.channelId,set.rows]));
+  const messagesByDm=new Map(dmMessageSets.map(set=>[set.conversationId,set.rows]));
+
+  state.servers=visibleServers.map(server=>{
+   const serverCategories=categoryRows.filter(row=>row.server_id===server.id).map(category=>({
+    id:category.id,
+    name:category.name,
+    channels:channelRows.filter(channel=>channel.server_id===server.id&&channel.category_id===category.id).map(channel=>({
+     id:channel.id,
+     name:channel.name,
+     type:channel.channel_type==='activity'?'game':channel.channel_type,
+     messages:(messagesByChannel.get(channel.id)||[]).map(message=>toChatMessage(message,profilesById.get(message.author_id)))
+    }))
+   }));
+   return {
+    id:server.id,name:server.name,icon:server.icon||'✦',icon_url:server.icon_url||null,
+    join_code:server.join_code,visibility:server.visibility||'private',tags:server.tags||[],
+    description:server.description||'',categories:serverCategories,
+    roles:roleRows.filter(row=>row.server_id===server.id).map(role=>({id:role.id,name:role.name,from:role.color_from,to:role.color_to,permissions:role.permissions||{}}))
+   };
+  });
+  if(!state.servers.some(server=>server.id===state.serverId)){
+   state.serverId=state.servers[0]?.id||null;
+   state.channelId=state.servers[0]?.categories[0]?.channels[0]?.id||null;
+  }else{
+   const selected=state.servers.find(server=>server.id===state.serverId);
+   const selectedChannels=selected?.categories.flatMap(group=>group.channels)||[];
+   if(!selectedChannels.some(channel=>channel.id===state.channelId))state.channelId=selectedChannels[0]?.id||null;
+  }
+  state.friends=friendIds.map(id=>profilesById.get(id)).filter(Boolean).map(person=>({
+   id:person.id,name:person.display_name||person.username,tag:person.username,
+   avatar:(person.display_name||person.username||'?').slice(0,1),avatarUrl:person.avatar_url||null,
+   status:person.status||'オンライン'
+  }));
+  state.friendRequests=incomingRows.map(row=>profilesById.get(row.user_id)).filter(Boolean).map(person=>({
+   id:person.id,name:person.display_name||person.username,tag:person.username,
+   avatar:(person.display_name||person.username||'?').slice(0,1)
+  }));
+  state.dms=conversations.map(conversation=>{
+   const members=allDmMembers.filter(member=>member.conversation_id===conversation.id);
+   const otherId=members.find(member=>member.user_id!==user.id)?.user_id;
+   const otherProfile=profilesById.get(otherId);
+   return {
+    id:conversation.id,
+    friend:otherProfile?.display_name||otherProfile?.username||'DM',
+    friendUserId:otherId,
+    messages:(messagesByDm.get(conversation.id)||[]).map(message=>toChatMessage(message,profilesById.get(message.author_id)))
+   };
+  });
+  state.customEmoji=(emojiResult.data||[]).map(row=>row.image_path||row.name);
+  const memberServerIds=state.servers.map(server=>server.id);
+  if(memberServerIds.length){
+   const {data:stickers,error}=await sb.from('server_stickers').select('id,name,image_path,mime_type').in('server_id',memberServerIds);
+   if(error)console.warn('Katucord stickers load failed',error);
+   state.customEmoji=state.customEmoji.concat((stickers||[]).map(row=>({token:':'+row.name+':',url:row.image_path,type:row.mime_type})));
+  }
+  state.space=state.servers.length?(state.space==='server'?'server':state.space):'home';
+  if(state.dmId&&!state.dms.some(dm=>dm.id===state.dmId))state.dmId=null;
+  $('#connectionLabel').textContent='オンライン・ログイン中';
+  $('#connectionDot').style.background='#52d6a0';
+  render();
+ })();
+ try{return await katucordOnlineRefreshPromise;}
+ finally{katucordOnlineRefreshPromise=null;}
+}
+/* Persist less often: rendering and realtime bursts no longer serialize the whole app every time. */
+const katucordImmediateSave=save;
+let katucordSaveTimer=null;
+save=function(){
+ clearTimeout(katucordSaveTimer);
+ katucordSaveTimer=setTimeout(()=>{try{katucordImmediateSave();}catch(error){console.warn('Katucord save failed',error);}},250);
+};
+window.addEventListener('beforeunload',()=>{clearTimeout(katucordSaveTimer);try{katucordImmediateSave();}catch{}});
+/* Make runtime failures visible as a compact in-app notice instead of silent dead clicks. */
+window.addEventListener('error',event=>{
+ console.error('Katucord runtime error',event.error||event.message);
+ if(typeof toast==='function')toast('操作中にエラーが発生しました。もう一度お試しください。');
+});
+window.addEventListener('unhandledrejection',event=>{
+ console.error('Katucord async error',event.reason);
+ if(typeof toast==='function')toast(event.reason?.message||'処理に失敗しました。');
+});
+const katucordOverlay=$('#modalOverlay');
+katucordOverlay?.addEventListener('click',event=>{if(event.target===katucordOverlay)closeModal();});
+
 </script></body></html>
