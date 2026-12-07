@@ -23,81 +23,7 @@
 body[data-theme="ocean"]{--bg:#071723;--panel:#0c2433;--panel2:#103044;--panel3:#174158;--line:#245064;--blue:#31aee8;--violet:#4b8dff}body[data-theme="aurora"]{--bg:#0a1419;--panel:#102126;--panel2:#172d31;--panel3:#203c3c;--line:#31524e;--blue:#53d9c0;--violet:#a77cff}body[data-theme="sakura"]{--bg:#1b111a;--panel:#281925;--panel2:#352235;--panel3:#452c42;--line:#5c3d58;--blue:#f17bb4;--violet:#b78cff}body[data-theme="lavender"]{--bg:#151122;--panel:#201a32;--panel2:#2b2342;--panel3:#3a2d55;--line:#51416e;--blue:#aa8cff;--violet:#d18cff}body[data-theme="forest"]{--bg:#0c1712;--panel:#14231a;--panel2:#1c3023;--panel3:#294231;--line:#3c5b42;--blue:#7bcf8b;--violet:#b4d77c}body[data-theme="sunset"]{--bg:#1d1210;--panel:#2a1b18;--panel2:#39231d;--panel3:#4a3026;--line:#684333;--blue:#ff9a62;--violet:#ff6f91}body[data-theme="mono"]{--bg:#101010;--panel:#191919;--panel2:#242424;--panel3:#303030;--line:#454545;--blue:#d4d4d4;--violet:#999}body[data-theme="cyber"]{--bg:#080b18;--panel:#10142a;--panel2:#171d3c;--panel3:#202954;--line:#34447b;--blue:#00e5ff;--violet:#ff4be1}body[data-theme="light"]{--bg:#eef1f8;--panel:#fff;--panel2:#f5f6fb;--panel3:#e9ecf5;--line:#d8ddeb;--text:#20243a;--muted:#69718b;--blue:#586fe6;--violet:#9562d8;--shadow:0 18px 60px #2b37601a}body[data-theme="ocean"]{}body[data-font="noto"]{font-family:'Noto Sans JP',sans-serif}body[data-font="rounded"]{font-family:'Arial Rounded MT Bold','Noto Sans JP',sans-serif}body[data-font="serif"]{font-family:Georgia,'Noto Serif JP',serif}body[data-font="mono"]{font-family:ui-monospace,monospace}body[data-font="gothic"]{font-family:'Noto Sans JP',sans-serif;font-weight:600}body[data-font="pixel"]{font-family:monospace;letter-spacing:.2px}body[data-font="comic"]{font-family:'Comic Sans MS','Noto Sans JP',sans-serif}body[data-font="modern"]{font-family:Inter,'DM Sans',sans-serif}body[data-font="elegant"]{font-family:Georgia,'Noto Sans JP',serif}
 /* Katucord account-first gate */
 .auth-card-login{max-width:450px;width:min(450px,100%);padding:34px 36px}.gate-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:#0f1320;border:1px solid #303750;border-radius:11px;margin:0 0 18px}.gate-auth-tabs button{background:transparent;color:#9ba5c4;padding:10px;border-radius:8px;font-weight:700}.gate-auth-tabs button.active{background:linear-gradient(105deg,#617cff,#8b73e9);color:#fff}.auth-card-login .field{text-align:left;margin:12px 0}.auth-card-login .field label{display:block;color:#b4bdd7;font-size:11px;font-weight:700;margin:0 0 6px}.auth-card-login .field input{width:100%;background:#0e1220;border:1px solid #343c58;color:#f1f3ff;border-radius:10px;padding:12px;outline:none}.auth-card-login .field input:focus{border-color:#8193ff;box-shadow:0 0 0 3px #8193ff22}.gate-trust{display:flex;align-items:center;gap:8px;text-align:left;font-size:11px;color:#9fa9c5;margin:14px 0}.gate-trust input{accent-color:#788aff}.auth-card-login .wide{margin:5px 0}.passkey-button{display:flex;align-items:center;justify-content:center;gap:8px}.gate-note{font-size:11px;color:#7f8aa9;line-height:1.7;margin-top:12px}.account-security-block{padding:13px;background:#111625;border:1px solid #303750;border-radius:12px;margin:12px 0}.account-security-block .hint{margin:6px 0 0}.account-security-block .field{margin:8px 0}
-</style><script src="./config.js">
-window.katucordGateMode='login';
-function setGateMode(mode){
- window.katucordGateMode=mode==='signup'?'signup':'login';
- const login=$('#gateLoginTab'),signup=$('#gateSignupTab'),passkey=$('#gatePasskeyButton'),submit=$('#gateAuthSubmit'),password=$('#authPassword');
- login?.classList.toggle('active',window.katucordGateMode==='login');
- signup?.classList.toggle('active',window.katucordGateMode==='signup');
- if(submit)submit.textContent=window.katucordGateMode==='signup'?'アカウントを作成':'ログイン';
- if(password)password.autocomplete=window.katucordGateMode==='signup'?'new-password':'current-password';
- if(passkey)passkey.style.display=window.katucordGateMode==='signup'?'none':'flex';
- const note=$('#gateAuthNote');
- if(note)note.textContent=window.katucordGateMode==='signup'?'メールアドレス不要。ユーザー名とパスワードだけで登録できます。':'ユーザー名とパスワードでログインできます。登録済みならパスキーでもログインできます。';
-}
-async function signInWithKatucordPasskey(){
- try{
-  if(!window.PublicKeyCredential)throw Error('このブラウザはパスキーに対応していません。');
-  if(!sb){
-   const cfg=window.KATUCORD_CONFIG;
-   if(!cfg?.url||!cfg?.publishableKey)throw Error('オンライン接続を確認できません。');
-   await loadSupabase();
-   sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});
-  }
-  const trusted=$('#trustDevice')?.checked!==false;
-  localStorage.setItem('katucord_trust_choice',trusted?'yes':'no');
-  const {data,error}=await sb.auth.signInWithPasskey();
-  if(error)throw error;
-  if(trusted)localStorage.setItem('katucord_trusted_device',crypto.randomUUID());
-  await refreshKatucordOnline();
-  hideAuthGate();
-  toast('パスキーでログインしました！');
- }catch(e){console.error('Katucord passkey sign-in failed',e);toast(e?.message||'パスキーでログインできませんでした。');}
-}
-async function registerKatucordPasskey(){
- try{
-  if(!onlineUser||!sb)throw Error('先にログインしてください。');
-  if(!window.PublicKeyCredential)throw Error('このブラウザはパスキーに対応していません。');
-  const {data,error}=await sb.auth.registerPasskey();
-  if(error)throw error;
-  toast('パスキーを登録しました！この端末から次回はパスキーでログインできます。');
-  settingsTab('account',$('.tabs button')[1]);
- }catch(e){console.error('Katucord passkey registration failed',e);toast(e?.message||'パスキーを登録できませんでした。');}
-}
-async function addKatucordEmail(){
- try{
-  if(!onlineUser||!sb)throw Error('先にログインしてください。');
-  const email=$('#accountEmailInput')?.value.trim().toLowerCase();
-  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('有効なメールアドレスを入力してください。');
-  if(email.endsWith('.invalid'))throw Error('普段使用しているメールアドレスを入力してください。');
-  const {error}=await sb.auth.updateUser({email});
-  if(error)throw error;
-  toast('確認メールを送信しました。メール内のリンクから追加を完了してください。');
- }catch(e){console.error('Katucord email link failed',e);toast(e?.message||'メールアドレスを追加できませんでした。');}
-}
-settingsTab=function(t,btn){
- $('.tabs button').forEach(b=>b.classList.remove('active'));
- btn?.classList.add('active');
- const p=$('#settingsPane');
- if(!p)return;
- if(t==='appearance'){p.innerHTML=appearanceSettingsHTML();return;}
- if(t==='account'){
-  if(onlineUser){
-   const email=onlineUser.email&&!onlineUser.email.endsWith('@users.katucord.invalid')?onlineUser.email:'';
-   p.innerHTML=`<div class="profile-preview"><div class="avatar">${esc((state.profile?.name||'K').slice(0,1))}</div><div><b>${esc(state.profile?.name||'Katucord User')}</b><small style="display:block;color:#8e99b6">@${esc(state.profile?.tag||'')}</small></div></div>
-    <div class="account-security-block"><b>パスキー</b><p class="hint">Windows Hello、指紋認証、顔認証、スマートフォン、パスワードマネージャーなどでログインできます。</p><button class="primary" onclick="registerKatucordPasskey()">このアカウントにパスキーを登録</button></div>
-    <div class="account-security-block"><b>メールアドレス（任意）</b><p class="hint">最初の登録では不要です。後から追加する場合はメール確認が必要です。Supabase設定で「Secure email change」を無効にし、新しいメールアドレスだけを確認する設定にしてください。</p><div class="field"><label>メールアドレス</label><input id="accountEmailInput" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(email)}"></div><button class="secondary" onclick="addKatucordEmail()">確認メールを送信</button></div>
-    <div class="modal-actions"><button class="secondary" onclick="authAction('logout')">ログアウト</button></div>`;
-  }else{
-   p.innerHTML=`<form onsubmit="event.preventDefault();authAction('login')"><div class="field"><label>ユーザー名</label><input id="authUsername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="your_username"></div><div class="field"><label>パスワード</label><input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="8文字以上"></div><div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="trustDevice" checked style="width:auto">この端末を信頼する</label></div><div class="modal-actions"><button type="button" class="secondary" onclick="signInWithKatucordPasskey()">パスキーでログイン</button><button type="submit" class="primary">ログイン</button></div></form><p class="hint">新規登録は最初のログイン画面から行えます。メールアドレスは必要ありません。</p>`;
-  }
-  return;
- }
- p.innerHTML=`<div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase Publishable Key</label><input id="sbKey" placeholder="sb_publishable_..." autocomplete="off"></div><div class="modal-actions"><button class="primary" onclick="connectBackend()">接続する</button></div>`;
-};
-setGateMode('login');
-</script></head>
+</style><script src="./config.js"></script></head>
 <body>
 <div id="authGate" class="auth-gate">
  <div class="auth-card auth-card-login">
@@ -396,4 +322,78 @@ render=function(){
 async function uploadAndSend(){try{if(!onlineUser)throw Error('アップロードにはログインしてください');const file=$('#fileInput')?.files?.[0];if(!file)throw Error('ファイルを選択してください');const url=await uploadKatucordAsset(file,'messages');const target=state.dmId?state.dms.find(x=>x.id===state.dmId):currentChannel();if(!target)throw Error('送信先がありません');const table=state.dmId?'dm_messages':'messages';const payload=state.dmId?{conversation_id:target.id,author_id:onlineUser.id,content:'',attachments:[{url,type:file.type,name:file.name}]}:{channel_id:target.id,author_id:onlineUser.id,content:'',attachments:[{url,type:file.type,name:file.name}]};const {data,error}=await sb.from(table).insert(payload).select().single();if(error)throw error;target.messages.push(toChatMessage(data,state.profile));closeModal();renderMain();toast('メディアを送信しました')}catch(e){onlineError(e)}}
 async function createEmoji(){try{const name=$('#emojiName').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_'),value=$('#emojiValue').value.trim(),file=$('#emojiFile')?.files?.[0];if(!name||(!value&&!file))throw Error('名前と絵文字または画像を指定してください');if(!onlineUser)throw Error('カスタム絵文字にはログインしてください');let url=null;if(file)url=await uploadKatucordAsset(file,'stickers');if(state.space==='server'&&currentServer()){if(url){const {error}=await sb.from('server_stickers').insert({server_id:currentServer().id,owner_id:onlineUser.id,name,image_path:url,mime_type:file.type});if(error)throw error;}else{const {error}=await sb.from('custom_emojis').insert({owner_id:onlineUser.id,server_id:currentServer().id,name,image_path:value});if(error)throw error;}}state.customEmoji=state.customEmoji||[];state.customEmoji.push(value||':'+name+':');closeModal();render();toast('カスタム絵文字/スタンプを登録しました')}catch(e){onlineError(e)}}
 function renderChatText(value){let out=esc(value||'');(state.customEmoji||[]).filter(x=>x&&typeof x==='object').forEach(x=>{out=out.split(x.token).join('<img src="'+esc(x.url)+'" alt="'+esc(x.token)+'" style="width:28px;height:28px;object-fit:contain;vertical-align:middle">')});return out}
+
+window.katucordGateMode='login';
+function setGateMode(mode){
+ window.katucordGateMode=mode==='signup'?'signup':'login';
+ const login=$('#gateLoginTab'),signup=$('#gateSignupTab'),passkey=$('#gatePasskeyButton'),submit=$('#gateAuthSubmit'),password=$('#authPassword');
+ login?.classList.toggle('active',window.katucordGateMode==='login');
+ signup?.classList.toggle('active',window.katucordGateMode==='signup');
+ if(submit)submit.textContent=window.katucordGateMode==='signup'?'アカウントを作成':'ログイン';
+ if(password)password.autocomplete=window.katucordGateMode==='signup'?'new-password':'current-password';
+ if(passkey)passkey.style.display=window.katucordGateMode==='signup'?'none':'flex';
+ const note=$('#gateAuthNote');
+ if(note)note.textContent=window.katucordGateMode==='signup'?'メールアドレス不要。ユーザー名とパスワードだけで登録できます。':'ユーザー名とパスワードでログインできます。登録済みならパスキーでもログインできます。';
+}
+async function signInWithKatucordPasskey(){
+ try{
+  if(!window.PublicKeyCredential)throw Error('このブラウザはパスキーに対応していません。');
+  if(!sb){
+   const cfg=window.KATUCORD_CONFIG;
+   if(!cfg?.url||!cfg?.publishableKey)throw Error('オンライン接続を確認できません。');
+   await loadSupabase();
+   sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});
+  }
+  const trusted=$('#trustDevice')?.checked!==false;
+  localStorage.setItem('katucord_trust_choice',trusted?'yes':'no');
+  const {data,error}=await sb.auth.signInWithPasskey();
+  if(error)throw error;
+  if(trusted)localStorage.setItem('katucord_trusted_device',crypto.randomUUID());
+  await refreshKatucordOnline();
+  hideAuthGate();
+  toast('パスキーでログインしました！');
+ }catch(e){console.error('Katucord passkey sign-in failed',e);toast(e?.message||'パスキーでログインできませんでした。');}
+}
+async function registerKatucordPasskey(){
+ try{
+  if(!onlineUser||!sb)throw Error('先にログインしてください。');
+  if(!window.PublicKeyCredential)throw Error('このブラウザはパスキーに対応していません。');
+  const {data,error}=await sb.auth.registerPasskey();
+  if(error)throw error;
+  toast('パスキーを登録しました！この端末から次回はパスキーでログインできます。');
+  settingsTab('account',$('.tabs button')[1]);
+ }catch(e){console.error('Katucord passkey registration failed',e);toast(e?.message||'パスキーを登録できませんでした。');}
+}
+async function addKatucordEmail(){
+ try{
+  if(!onlineUser||!sb)throw Error('先にログインしてください。');
+  const email=$('#accountEmailInput')?.value.trim().toLowerCase();
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('有効なメールアドレスを入力してください。');
+  if(email.endsWith('.invalid'))throw Error('普段使用しているメールアドレスを入力してください。');
+  const {error}=await sb.auth.updateUser({email});
+  if(error)throw error;
+  toast('確認メールを送信しました。メール内のリンクから追加を完了してください。');
+ }catch(e){console.error('Katucord email link failed',e);toast(e?.message||'メールアドレスを追加できませんでした。');}
+}
+settingsTab=function(t,btn){
+ $('.tabs button').forEach(b=>b.classList.remove('active'));
+ btn?.classList.add('active');
+ const p=$('#settingsPane');
+ if(!p)return;
+ if(t==='appearance'){p.innerHTML=appearanceSettingsHTML();return;}
+ if(t==='account'){
+  if(onlineUser){
+   const email=onlineUser.email&&!onlineUser.email.endsWith('@users.katucord.invalid')?onlineUser.email:'';
+   p.innerHTML=`<div class="profile-preview"><div class="avatar">${esc((state.profile?.name||'K').slice(0,1))}</div><div><b>${esc(state.profile?.name||'Katucord User')}</b><small style="display:block;color:#8e99b6">@${esc(state.profile?.tag||'')}</small></div></div>
+    <div class="account-security-block"><b>パスキー</b><p class="hint">Windows Hello、指紋認証、顔認証、スマートフォン、パスワードマネージャーなどでログインできます。</p><button class="primary" onclick="registerKatucordPasskey()">このアカウントにパスキーを登録</button></div>
+    <div class="account-security-block"><b>メールアドレス（任意）</b><p class="hint">最初の登録では不要です。後から追加する場合はメール確認が必要です。Supabase設定で「Secure email change」を無効にし、新しいメールアドレスだけを確認する設定にしてください。</p><div class="field"><label>メールアドレス</label><input id="accountEmailInput" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(email)}"></div><button class="secondary" onclick="addKatucordEmail()">確認メールを送信</button></div>
+    <div class="modal-actions"><button class="secondary" onclick="authAction('logout')">ログアウト</button></div>`;
+  }else{
+   p.innerHTML=`<form onsubmit="event.preventDefault();authAction('login')"><div class="field"><label>ユーザー名</label><input id="authUsername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="your_username"></div><div class="field"><label>パスワード</label><input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" placeholder="8文字以上"></div><div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="trustDevice" checked style="width:auto">この端末を信頼する</label></div><div class="modal-actions"><button type="button" class="secondary" onclick="signInWithKatucordPasskey()">パスキーでログイン</button><button type="submit" class="primary">ログイン</button></div></form><p class="hint">新規登録は最初のログイン画面から行えます。メールアドレスは必要ありません。</p>`;
+  }
+  return;
+ }
+ p.innerHTML=`<div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase Publishable Key</label><input id="sbKey" placeholder="sb_publishable_..." autocomplete="off"></div><div class="modal-actions"><button class="primary" onclick="connectBackend()">接続する</button></div>`;
+};
+setGateMode('login');
 </script></body></html>
