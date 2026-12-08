@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10100f">
+<meta name="description" content="BACKROOMS: LOST SIGNAL — online 3D escape horror game">
+<title>BACKROOMS : LOST SIGNAL</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 42%,#25231d 0,#11110f 48%,#070707 100%);color:#e8e4d7;font:14px/1.6 system-ui,sans-serif;display:grid;place-items:center}.loader{width:min(560px,calc(100vw - 36px));padding:32px;border:1px solid #ffffff20;background:#0d0d0cdd;box-shadow:0 28px 90px #000b}.eyebrow{letter-spacing:.24em;color:#b7a777;font-size:10px}.title{font-size:clamp(27px,7vw,44px);font-weight:900;letter-spacing:.03em;line-height:1.05;margin:12px 0}.title span{color:#c8b27b}.status{color:#bdb8a9;margin-top:18px}.bar{height:3px;background:#343128;margin-top:22px;overflow:hidden}.bar:after{content:"";display:block;height:100%;width:35%;background:#d4bd7e;animation:load 1.2s ease-in-out infinite alternate}@keyframes load{from{transform:translateX(-5%)}to{transform:translateX(195%)}}.error{color:#ffb5a8;white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<main class="loader" id="loader" aria-live="polite">
+<div class="eyebrow">AN UNKNOWN PLACE • NO WAY OUT</div>
+<div class="title">BACKROOMS<span>:</span><br>LOST SIGNAL</div>
+<div class="status" id="status">ゲームデータを読み込んでいます...</div>
+<div class="bar" id="bar"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+(async()=>{
+ const status=document.getElementById('status'),bar=document.getElementById('bar');
+ try{
+  if(!window.JSZip) throw new Error('ZIP展開ライブラリを読み込めませんでした。通信を確認してください。');
+  const response=await fetch('./backrooms-source.zip.b64',{cache:'no-store'});
+  if(!response.ok) throw new Error('ゲームデータを取得できませんでした (HTTP '+response.status+')');
+  const encoded=(await response.text()).replace(/\s+/g,'');
+  const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  const archive=await JSZip.loadAsync(bytes),prefix='backrooms_escape/';
+  const htmlFile=archive.file(prefix+'index.html'),moduleFile=archive.file(prefix+'backrooms-three.js');
+  if(!htmlFile||!moduleFile) throw new Error('ゲームファイルが見つかりません。');
+  const html=await htmlFile.async('string'),moduleSource=await moduleFile.async('string');
+  const target='<script type="module" src="./backrooms-three.js"><\/script>';
+  if(!html.includes(target)) throw new Error('ゲームモジュールの読み込み位置が見つかりません。');
+  const moduleUrl=URL.createObjectURL(new Blob([moduleSource],{type:'text/javascript'}));
+  document.open();document.write(html.replace(target,'<script type="module" src="'+moduleUrl+'"><\/script>'));document.close();
+ }catch(error){
+  bar.style.display='none';status.className='status error';
+  status.textContent='起動できませんでした。ページを再読み込みしてください。\n'+(error?.message||String(error));
+ }
+})();
+</script>
+</body>
+</html>
