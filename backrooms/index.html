@@ -32,10 +32,12 @@
   const htmlFile=archive.file(prefix+'index.html'),moduleFile=archive.file(prefix+'backrooms-three.js');
   if(!htmlFile||!moduleFile) throw new Error('ゲームファイルが見つかりません。');
   const html=await htmlFile.async('string'),moduleSource=await moduleFile.async('string');
-  const target='<script type="module" src="./backrooms-three.js"><\/script>';
+  const endTag='<'+ '/script>';
+  const target='<script type="module" src="./backrooms-three.js">'+endTag;
   if(!html.includes(target)) throw new Error('ゲームモジュールの読み込み位置が見つかりません。');
   const moduleUrl=URL.createObjectURL(new Blob([moduleSource],{type:'text/javascript'}));
-  document.open();document.write(html.replace(target,'<script type="module" src="'+moduleUrl+'"><\/script>'));document.close();
+  const replacement='<script type="module" src="'+moduleUrl+'">'+endTag;
+  document.open();document.write(html.replace(target,replacement));document.close();
  }catch(error){
   bar.style.display='none';status.className='status error';
   status.textContent='起動できませんでした。ページを再読み込みしてください。\n'+(error?.message||String(error));
