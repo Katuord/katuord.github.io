@@ -814,7 +814,7 @@ function katucordCanManageChannels(serverId) {
  if (server.ownerId === onlineUser.id) return true;
  const myRoles = new Set(server.myRoleIds || []);
  return (server.roles || []).some(role => myRoles.has(role.id) &&
-  (role.permissions?.manage_channels === true || role.permissions?.administrator === true));
+  (role.permissions?.manage_channels === true || role.permissions?.manage_server === true || role.permissions?.administrator === true));
 }
 function katucordCanManageVoice(serverId) {
  const server = (state.servers || []).find(item => item.id === (serverId || state.serverId));
