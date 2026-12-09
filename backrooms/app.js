@@ -597,18 +597,18 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
   toggleFlashlight(true);
   $("hud-level").textContent=stageNames[stage]||stage.toUpperCase();
-  $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERBURN",ren:"SIXTH SENSE",yui:"LIFELINE"}[selectedCharacter]);
+  $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
   updateHUD();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
   if(multiplayer)loadSharedMission();
-  toast("N：マウス固定 / F：ライト / Q："+({mika:"AFTERBURN",ren:"SIXTH SENSE",yui:"LIFELINE"}[selectedCharacter]),3800);
+  toast("N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
 }
 function blocked(x,z){
   if(!game)return true;
@@ -702,17 +702,34 @@ function interact(){
     else toast("出口はロックされている。現在の目標を完了しろ。");
   }else toast("調べられるものが近くにない。");
 }
+function clearScanMarkers(){
+  if(!game?.scanMarkers)return;
+  game.scanMarkers.forEach(marker=>{scene.remove(marker);marker.material?.map?.dispose();marker.material?.dispose();});
+  game.scanMarkers=[];
+}
+function addScanMarker(x,z,label,color="#c6e9a8"){
+  const canvas=document.createElement("canvas");canvas.width=256;canvas.height=88;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="rgba(5,12,9,.86)";ctx.fillRect(4,4,248,80);
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.strokeRect(5,5,246,78);
+  ctx.fillStyle=color;ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText(label,128,57);
+  const texture=new THREE.CanvasTexture(canvas);
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,opacity:.94});
+  const sprite=new THREE.Sprite(material);sprite.position.set(x,2.75,z);sprite.scale.set(1.45,.5,1);sprite.renderOrder=20;scene.add(sprite);
+  game.scanMarkers.push(sprite);
+}
 function useAbility(){
   if(!game||!gameActive)return;
   if(game.abilityCooldown>0){toast("ABILITY RECHARGING // "+Math.ceil(game.abilityCooldown)+"s");return;}
-  if(selectedCharacter==="mika"){game.abilityTime=5.2;game.abilityCooldown=27;game.stamina=Math.min(100,game.stamina+38);toast("AFTERBURN // VELOCITY UNBOUND");playTone(265,.24,"sawtooth");}
+  if(selectedCharacter==="mika"){game.abilityTime=5.2;game.abilityCooldown=27;game.stamina=Math.min(100,game.stamina+38);toast("AFTERIMAGE // VELOCITY UNBOUND");playTone(265,.24,"sawtooth");}
   else if(selectedCharacter==="ren"){
-    game.scanTime=7.5;game.abilityCooldown=31;
-    game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;}));
-    game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;}));
-    if(game.monster)game.monster.traverse(o=>{if(o.material?.emissive){o.material.emissive.set(0xff1717);o.material.emissiveIntensity=2;}});
-    toast("SIXTH SENSE // ECHO REVEALED");playTone(690,.28);
-  }else if(selectedCharacter==="yui"){game.hp=Math.min(100,game.hp+42);game.stamina=Math.min(100,game.stamina+28);game.abilityCooldown=39;toast("LIFELINE // VITALITY RESTORED");playTone(455,.32);}
+    clearScanMarkers();game.scanTime=7.5;game.abilityCooldown=31;
+    game.pickups.filter(p=>!p.collected).forEach(p=>{p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;});addScanMarker(p.group.position.x,p.group.position.z,"SIGNAL");});
+    game.relays.filter(r=>!r.activated).forEach(r=>{r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;});addScanMarker(r.group.position.x,r.group.position.z,"RELAY","#92d9bc");});
+    if(game.keyItem&&!game.keyItem.collected)addScanMarker(game.keyItem.group.position.x,game.keyItem.group.position.z,"MASTER KEY","#f3d58a");
+    if(game.monster){game.monster.traverse(o=>{if(o.material?.emissive){o.material.emissive.set(0xff1717);o.material.emissiveIntensity=2;}});addScanMarker(game.monster.position.x,game.monster.position.z,"ENTITY","#ff756a");}
+    toast("CLAIRVOYANCE // ECHO REVEALED");playTone(690,.28);
+  }else if(selectedCharacter==="yui"){game.hp=Math.min(100,game.hp+42);game.stamina=Math.min(100,game.stamina+28);game.abilityCooldown=39;toast("SANCTUARY // VITALITY RESTORED");playTone(455,.32);}
   updateHUD();
 }
 function playTone(freq=300,duration=.1,type="sine"){
@@ -770,7 +787,7 @@ function updateGame(dt){
   const sprint=(keys.ShiftLeft||keys.ShiftRight)&&game.stamina>0,crouch=keys.ControlLeft||keys.ControlRight;
   let speed=crouch?2.35:sprint?9.25:5.25;
   if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
-  if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
+  if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.flashlight?.visible&&game.battery>0){
     game.battery=Math.max(0,game.battery-.24*dt);
     const beamScale=.35+.65*(game.battery/100);
