@@ -502,8 +502,8 @@ function addMazeSetDressing(grid,openCells,n,tile,rng,stage){
     const indicator=new THREE.Mesh(new THREE.BoxGeometry(.025,.08,.24),indicatorMat);
     indicator.position.set(dc===0?.096:-dc*.096,.12,dc===0?dr*.096:0);
     group.add(shell,face,indicator);
-    if(dc!==0)group.position.set(p.x+dc*(tile/2-.065),2.18,p.z);
-    else{group.position.set(p.x,2.18,p.z+dr*(tile/2-.065));group.rotation.y=Math.PI/2;}
+    if(dc!==0)group.position.set(p.x+dc*tile/2-dc*.19,2.18,p.z);
+    else{group.position.set(p.x,2.18,p.z+dr*tile/2-dr*.19);group.rotation.y=dr*Math.PI/2;}
     scene.add(group);placed++;if(placed>=panelCount)break;
   }
   const cableMat=new THREE.MeshStandardMaterial({color:0x090d0f,metalness:.38,roughness:.72});
@@ -523,14 +523,8 @@ function addMazeSetDressing(grid,openCells,n,tile,rng,stage){
     const stain=new THREE.Mesh(new THREE.CircleGeometry(radius,20),material);
     stain.rotation.x=-Math.PI/2;stain.rotation.z=rng()*Math.PI;stain.position.set(p.x,-.047,p.z);scene.add(stain);
   }
-  const stripCount=quality==="low"?1:Math.min(5,2+Math.floor(n/12));
-  const stripMat=new THREE.MeshStandardMaterial({color:stage==="level-0"?0x81764f:0x333936,roughness:1,side:THREE.DoubleSide});
-  for(let i=0;i<stripCount;i++){
-    const cell=cells[(i*17+8)%Math.max(1,cells.length)]||[4,4],p=gridWorld(cell[0],cell[1],n,tile);
-    const strip=new THREE.Mesh(new THREE.PlaneGeometry(.38,1.35+rng()*.7),stripMat);
-    strip.position.set(p.x+(rng()-.5)*1.4,2.95,p.z+(rng()-.5)*1.4);
-    strip.rotation.y=rng()*Math.PI;strip.rotation.z=(rng()-.5)*.12;scene.add(strip);
-  }
+  // The room's wallpaper texture supplies age and peeling; avoid loose floating planes.
+
 }
 function buildMonster(kind="stalker"){
   const profiles={
