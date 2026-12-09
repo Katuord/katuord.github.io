@@ -807,7 +807,10 @@ function stopAmbient(){
 }
 function finishGame(success){
   if(!game||!gameActive)return;
-  gameActive=false;gamePaused=false;if(game.flashlight)game.flashlight.visible=false;
+  gameActive=false;gamePaused=false;
+  if(game.flashlight)game.flashlight.visible=false;
+  if(game.flashlightBeam)game.flashlightBeam.visible=false;
+  if(game.flashlightFill)game.flashlightFill.visible=false;
   if(document.pointerLockElement)document.exitPointerLock();
   stopAmbient();$("game-ui").classList.add("hidden");$("game-result").classList.remove("hidden");
   $("result-eyebrow").textContent=success?"SIGNAL RESTORED":"SIGNAL LOST";
