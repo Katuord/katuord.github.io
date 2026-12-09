@@ -490,22 +490,49 @@ function buildMazeStage(stage){
   const grid=buildMaze(n,rng),pal=stagePalettes[stage]||stagePalettes["level-0"],targets=missionTargets(stage,players);
   game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.required=targets.items;game.relayRequired=targets.relays;
   game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
-  const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",n,n);
+  const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",3,3);
   const wallMat=new THREE.MeshStandardMaterial({color:pal.wall,roughness:.91,metalness:0.015});
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:stage==="level-37"?.22:.97,metalness:stage==="level-37"?.13:0});
   const ceilMat=new THREE.MeshStandardMaterial({color:stage==="level-0"?0xd1c991:pal.wall,roughness:1});
   const span=n*tile+.35;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;scene.add(ceiling);
-  const cube=new THREE.BoxGeometry(tile+.12,4.08,tile+.12),wallCells=[];
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-    const p=gridWorld(r,c,n,tile);
-    if(grid[r][c]===1)wallCells.push(p);
-    else if((r+c)%5===0)addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
+  const wallRuns=new Map();
+  for(let r=0;r<n;r++){
+    let c=0;
+    while(c<n){
+      if(grid[r][c]===1){
+        const begin=c;
+        while(c+1<n&&grid[r][c+1]===1)c++;
+        const length=c-begin+1;
+        if(!wallRuns.has(length))wallRuns.set(length,[]);
+        const centerC=(begin+c)/2;
+        wallRuns.get(length).push({x:(centerC-(n-1)/2)*tile,z:(r-(n-1)/2)*tile});
+      }else if((r+c)%5===0){
+        const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
+      }
+      c++;
+    }
   }
-  const wallInstances=new THREE.InstancedMesh(cube,wallMat,wallCells.length),dummy=new THREE.Object3D();
-  wallCells.forEach((p,i)=>{dummy.position.set(p.x,1.97,p.z);dummy.updateMatrix();wallInstances.setMatrixAt(i,dummy.matrix);});
-  wallInstances.instanceMatrix.needsUpdate=true;wallInstances.computeBoundingSphere();scene.add(wallInstances);
+  const dummy=new THREE.Object3D();
+  for(const [length,positions] of wallRuns){
+    const geometry=new THREE.BoxGeometry(length*tile+.16,4.08,tile+.16);
+    const instances=new THREE.InstancedMesh(geometry,wallMat,positions.length);
+    positions.forEach((p,i)=>{dummy.position.set(p.x,1.97,p.z);dummy.updateMatrix();instances.setMatrixAt(i,dummy.matrix);});
+    instances.instanceMatrix.needsUpdate=true;instances.computeBoundingSphere();scene.add(instances);
+  }
+  const dustCount=quality==="low"?80:quality==="medium"?150:240;
+  const dustPositions=new Float32Array(dustCount*3);
+  for(let i=0;i<dustCount;i++){
+    const cell=open[Math.floor(Math.random()*Math.max(1,open.length))]||[1,1];
+    const p=gridWorld(cell[0],cell[1],n,tile);
+    dustPositions[i*3]=p.x+(Math.random()-.5)*tile*.85;
+    dustPositions[i*3+1]=.35+Math.random()*2.7;
+    dustPositions[i*3+2]=p.z+(Math.random()-.5)*tile*.85;
+  }
+  const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute("position",new THREE.BufferAttribute(dustPositions,3));
+  const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:stage==="level-37"?0xb4f1f2:0xe0d8b1,size:quality==="low"?.022:.035,transparent:true,opacity:.23,depthWrite:false}));
+  scene.add(dust);game.dust=dust;
   if(stage==="level-1"||stage==="level-2"){
     const pipeMat=new THREE.MeshStandardMaterial({color:stage==="level-1"?0x7e8781:0x8c5741,metalness:.7,roughness:.4});
     for(let i=0;i<9;i++){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,span*.82,8),pipeMat);pipe.rotation.z=Math.PI/2;pipe.position.set(0,3.28,(i-4)*tile*2);scene.add(pipe);}
@@ -806,6 +833,7 @@ function updateGame(dt){
   let speed=crouch?2.35:sprint?9.25:5.25;
   if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
+  if(game.dust)game.dust.rotation.y+=dt*.004;
   if(game.flashlight?.visible&&game.battery>0){
     game.battery=Math.max(0,game.battery-.24*dt);
     const beamScale=.35+.65*(game.battery/100);
