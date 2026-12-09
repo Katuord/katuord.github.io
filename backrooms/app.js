@@ -816,7 +816,7 @@ function buildRunStage(){
     }
     scene.add(group);
     const warning=new THREE.Mesh(new THREE.RingGeometry(.75,1.15,24),new THREE.MeshBasicMaterial({color:0xff3a26,transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));
-    warning.rotation.x=-Math.PI/2;warning.position.set(group.position.x,.025,z);scene.add(warning);
+    warning.rotation.x=-Math.PI/2;warning.position.set(group.position.x,.025,z);warning.visible=false;scene.add(warning);
     game.hazards.push({kind,group,warning,phase:"idle",timer:0,progress:0,originX:group.position.x,
       hx:kind==="falling-beam"?1.95:1.0,hz:kind==="falling-beam"?.48:.9,active:false,hitbox:false,seed:rng()*10});
   }
@@ -1083,7 +1083,7 @@ function updateRunHazards(dt){
         hazard.progress=Math.min(1,hazard.progress+dt*.78);
         const t=hazard.progress,ease=t*t*(3-2*t);
         hazard.group.position.y=3.48-2.58*ease;
-        hazard.group.rotation.z=(hazard.originX>0?-1:1)*.08*ease;
+        hazard.group.rotation.z=(hazard.originX>0?-1:1)*.56*ease;
         if(t>=1){hazard.phase="settled";hazard.timer=3.5;}
       }else{
         hazard.progress=Math.min(1,hazard.progress+dt*.72);
@@ -1105,7 +1105,7 @@ function updateGame(dt){
   const sprintInput=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight;
   if(game.levelBang){
     if(game.stamina<=0)game.exhausted=true;
-    else if(game.stamina>=28)game.exhausted=false;
+    else if(game.stamina>=36)game.exhausted=false;
   }
   const sprint=sprintInput&&game.stamina>0&&!(game.levelBang&&game.exhausted);
   let speed=game.levelBang?(crouch?2.0:sprint?8.55:game.exhausted?3.35:4.15):(crouch?2.35:sprint?9.25:5.25);
