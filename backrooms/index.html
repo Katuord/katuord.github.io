@@ -40,6 +40,20 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 #touch-controls{position:fixed;z-index:12;left:14px;bottom:120px;display:none;pointer-events:auto;gap:5px}.touch-row{display:flex;gap:5px;justify-content:center}.touch-controls button{width:46px;height:42px;border:1px solid #ffffff44;background:#09100bbd;color:white;border-radius:6px;touch-action:none}
 #toast{position:fixed;z-index:50;left:50%;top:82px;transform:translateX(-50%);padding:11px 16px;background:#101713;border:1px solid #7f8d68;color:#dfe8d1;font-size:11px;box-shadow:0 10px 40px #0009;max-width:min(90vw,520px);text-align:center}
 @media(max-width:800px){.title-layout,.lobby-layout{grid-template-columns:1fr}.side-index{display:none}.character-grid{grid-template-columns:1fr}.character-card{min-height:150px}.page{align-items:flex-start;padding-top:30px}.page-content{padding-bottom:50px}.bottom-note{display:none}.topbar{height:56px}.page{top:56px}.title-actions{width:100%}.choice-grid{grid-template-columns:1fr}.auth-wrap{background:rgba(3,7,6,.72)}.hud-help{display:none}.hud-objective{top:66px;bottom:auto;width:min(350px,calc(100vw - 28px));padding:12px 14px}#touch-controls{display:grid;left:14px;right:14px;bottom:16px;width:calc(100vw - 28px)}.hud-top{top:10px;left:10px;right:10px}.hud-alert{display:none}}
+
+/* LOST SIGNAL / flashlight post-process */
+#game-ui{isolation:isolate}
+#game-ui::before{
+  content:"";position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;
+  transition:opacity .18s ease;
+  background:
+    radial-gradient(ellipse 13% 21% at 50% 49%,rgba(255,235,194,.105) 0%,rgba(255,231,184,.025) 38%,transparent 68%),
+    radial-gradient(ellipse 26% 40% at 50% 49%,transparent 22%,rgba(0,0,0,.22) 62%,rgba(0,0,0,.78) 100%);
+}
+#game-ui.light-active::before{opacity:1}
+#game-ui .hud-top,#game-ui .hud-objective,#game-ui .hud-help,#game-ui #crosshair{z-index:2}
+#game-ui.light-active .hud-lamp{border-color:rgba(255,224,171,.75);box-shadow:0 0 16px rgba(255,218,153,.13);color:#fff0cf}
+#game-ui .hud-lamp{transition:background .2s,border-color .2s,box-shadow .2s}
 </style>
 </head>
 <body>
