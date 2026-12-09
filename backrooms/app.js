@@ -61,7 +61,7 @@ function setAuthMode(mode){
 }
 document.querySelectorAll("[data-auth-tab]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.authTab)));
 async function authRequest(action, name, password){
-  const res=await fetch(SUPABASE_URL+"/functions/v1/username-auth",{
+  const res=await fetch(SUPABASE_URL+"/functions/v1/backrooms-auth",{
     method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},
     body:JSON.stringify({action:action==="register"?"signup":"login",username:name,password})
   });
