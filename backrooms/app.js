@@ -1027,9 +1027,19 @@ function refreshRunTrackMeta(){
 function receiveRunMusicSync(payload){
   if(!game?.levelBang||!game.multiplayer||isHost||!payload)return;
   const sync=game.trackSync||(game.trackSync={});
+  const oldRemotePosition=sync.remoteAuthoritative&&sync.playing
+    ?sync.remotePositionMs+Math.max(0,performance.now()-(sync.remoteReceivedAt||performance.now()))
+    :sync.remotePositionMs||0;
   sync.remoteAuthoritative=true;
   sync.remotePositionMs=Math.max(0,Number(payload.positionMs)||0);
   sync.remoteReceivedAt=performance.now();
+  if(sync.localAudioPlaying&&runTrackWidget&&Math.abs(sync.remotePositionMs-oldRemotePosition)>1350){
+    try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
+  }
+  if(!payload.playing&&sync.localAudioPlaying&&runTrackWidget){
+    try{runTrackWidget.pause();}catch(e){}
+    sync.localAudioPlaying=false;
+  }
   sync.durationMs=Math.max(0,Number(payload.durationMs)||sync.durationMs||199000);
   sync.progress=Math.max(0,Math.min(1,Number(payload.progress)||0));
   sync.started=!!payload.started;sync.playing=!!payload.playing;sync.finished=!!payload.finished;
@@ -1099,7 +1109,7 @@ function updateRunMusicSync(dt){
     fireRunMusicCue(RUN_MUSIC_CUES[sync.cueIndex],sync.cueIndex);sync.cueIndex++;
   }
   if(sync.manual)setRunTrackStatus("MANUAL CLOCK // "+RUN_SONG_BPM+" BPM");
-  else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"SYNCED TO HOST // "+RUN_SONG_BPM+" BPM");
+  else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":sync.localAudioPlaying?"HOST SYNC // LOCAL AUDIO PLAYING":"HOST SYNC // CLICK PLAY FOR AUDIO");
   else if(sync.audioFinished)setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
   sync.uiTimer=(sync.uiTimer||0)-dt;
   if(sync.uiTimer<=0){sync.uiTimer=.18;refreshRunTrackMeta();}
@@ -1129,7 +1139,9 @@ function initRunTrackWidget(){
         if(!game?.levelBang||!game.trackSync)return;
         const state=game.trackSync;
         if(game.multiplayer&&!isHost){
+          state.localAudioPlaying=true;
           if(!state.remoteAuthoritative)setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST SYNC");
+          else setRunTrackStatus("HOST SYNC // LOCAL AUDIO PLAYING");
           return;
         }
         state.manual=false;state.remoteAuthoritative=false;state.audioFinished=false;
@@ -1139,7 +1151,10 @@ function initRunTrackWidget(){
       });
       runTrackWidget.bind(E.PAUSE,()=>{
         if(!game?.levelBang||!game.trackSync)return;
-        if(game.multiplayer&&!isHost)return;
+        if(game.multiplayer&&!isHost){
+          if(game.trackSync)game.trackSync.localAudioPlaying=false;
+          return;
+        }
         game.trackSync.playing=false;
         setRunTrackStatus("TRACK PAUSED // RUN PAUSED");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
@@ -1681,6 +1696,7 @@ function stopAmbient(){
 function finishGame(success){
   if(!game||!gameActive)return;
   gameActive=false;gamePaused=false;
+  if(game.levelBang){$("run-track-panel")?.classList.add("hidden");try{runTrackWidget?.pause();}catch(e){}}
   if(game.multiplayer&&!success){game.eliminated=true;persistMemberState({hp:0,alive:false,downed:false,downed_at:null});}
   $("downed-overlay")?.classList.add("hidden");$("revive-hud")?.classList.add("hidden");
   if(game.flashlight)game.flashlight.visible=false;
