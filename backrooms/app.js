@@ -886,8 +886,9 @@ function updateGame(dt){
     if(game.stepTimer<=0){game.stepTimer=sprint?.31:.5;if(settings.audio)playTone(42+Math.random()*20,.035,"triangle");}
   }
   game.bobPhase+=dt*(sprint?14:crouch?6:9);
-  const targetFov=sprint?80:crouch?70:75;
-  camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);camera.updateProjectionMatrix();
+  const targetFov=sprint?80:crouch?70:75,previousFov=camera.fov;
+  camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);
+  if(Math.abs(camera.fov-previousFov)>.08)camera.updateProjectionMatrix();
   camera.position.y=(crouch?1.18:1.65)+(move.lengthSq()>0?Math.sin(game.bobPhase)*(sprint ? .055 : crouch ? .012 : .025):0);
   const player2=new THREE.Vector2(camera.position.x,camera.position.z);
   if(game.mission?.phase==="collect"){
