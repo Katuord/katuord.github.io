@@ -398,6 +398,23 @@ function makePickup(x,z,index){
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.42,.035,8,24),new THREE.MeshBasicMaterial({color:0xc8e8a0}));ring.rotation.x=Math.PI/2;
   group.add(core,ring);group.position.set(x,.85,z);scene.add(group);return {group,index,baseY:.85};
 }
+function makeRelay(x,z,id){
+  const group=new THREE.Group();
+  const base=new THREE.Mesh(new THREE.BoxGeometry(.85,.18,.85),new THREE.MeshStandardMaterial({color:0x303933,metalness:.7,roughness:.35}));base.position.y=.12;group.add(base);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,1.25,8),new THREE.MeshStandardMaterial({color:0x6b786b,metalness:.55,roughness:.35}));stem.position.y=.82;group.add(stem);
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(.29,1),new THREE.MeshStandardMaterial({color:0xc9e5aa,emissive:0x8cf2a3,emissiveIntensity:1.3,metalness:.4,roughness:.25}));core.position.y=1.55;group.add(core);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,8,24),new THREE.MeshBasicMaterial({color:0x9ee8b2}));ring.position.y=1.55;group.add(ring);
+  const light=new THREE.PointLight(0x7cf0a6,.8,5,2);light.position.y=1.5;group.add(light);
+  group.position.set(x,0,z);scene.add(group);return {id,group,activated:false};
+}
+function makeKey(x,z){
+  const group=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.TorusGeometry(.23,.055,8,18),new THREE.MeshStandardMaterial({color:0xf3d58a,metalness:.8,roughness:.22,emissive:0x8b6423,emissiveIntensity:.6}));
+  body.rotation.y=Math.PI/2;group.add(body);
+  const shaft=new THREE.Mesh(new THREE.BoxGeometry(.08,.48,.09),new THREE.MeshStandardMaterial({color:0xf2d48a,metalness:.85,roughness:.25}));shaft.position.set(.25,-.1,0);group.add(shaft);
+  const light=new THREE.PointLight(0xffd98c,.7,4,2);group.add(light);
+  group.position.set(x,.95,z);scene.add(group);return {group,collected:false};
+}
 const stagePalettes={
  "level-0":{wall:0xb1a66d,floor:0x6b6242,accent:0xe7dfa7,fog:0x5d583b},
  "level-1":{wall:0x565b56,floor:0x353b38,accent:0xc8d6b5,fog:0x303b37},
@@ -462,28 +479,52 @@ function buildMazeStage(stage){
   const fill=new THREE.DirectionalLight(stage==="level-37"?0x8acbd3:0xbcb58a,.12);fill.position.set(8,4,-6);scene.add(fill);
 }
 function buildRunStage(){
-  game.levelBang=true;game.fuses=0;game.required=0;game.pickups=[];game.flickers=[];game.obstacles=[];
-  scene.background=new THREE.Color(0x180706);scene.fog=new THREE.Fog(0x2b0908,10,65);
-  const floorMat=new THREE.MeshStandardMaterial({map:makeTexture("#4b3530","#d65a43",2,20),roughness:.9});
-  const wallMat=new THREE.MeshStandardMaterial({map:makeTexture("#5b3330","#ff4437",1,18),color:0xaaa0a0,roughness:.92});
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,230),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,0,-62);scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(12,230),new THREE.MeshStandardMaterial({color:0x190e0c,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.4,-62);scene.add(ceiling);
-  for(const x of [-5.9,5.9]){const w=new THREE.Mesh(new THREE.BoxGeometry(.5,4.4,230),wallMat);w.position.set(x,2.2,-62);scene.add(w);}
-  for(let z=22;z>-170;z-=10){
-    const bar=new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,.42),new THREE.MeshStandardMaterial({color:0xe6a8a0,emissive:0xff180b,emissiveIntensity:2.2}));bar.position.set(0,4.15,z);scene.add(bar);
-    if(game.flickers.length<(quality==="low"?2:quality==="medium"?5:8)){const l=new THREE.PointLight(0xff261b,quality==="low"?.65:1.2,15,2);l.position.set(0,3.75,z);scene.add(l);game.flickers.push({light:l,base:l.intensity,seed:Math.random()*10});}
+  const players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
+  const targets=missionTargets("level-!",players),runLength=460,runEnd=-410;
+  game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;
+  game.pickups=[];game.relays=[];game.flickers=[];game.obstacles=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
+  scene.background=new THREE.Color(0x100504);scene.fog=new THREE.Fog(0x1c0706,13,82);
+  const floorMat=new THREE.MeshStandardMaterial({map:makeTexture("#49332f","#d65a43",3,46),roughness:.95});
+  const wallMat=new THREE.MeshStandardMaterial({map:makeTexture("#57312f","#ff4437",2,42),color:0xb8aaa3,roughness:.94});
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,-.05,-181);scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),new THREE.MeshStandardMaterial({color:0x160b0a,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.5,-181);scene.add(ceiling);
+  for(const x of [-6,6]){const wall=new THREE.Mesh(new THREE.BoxGeometry(.55,4.55,runLength+.5),wallMat);wall.position.set(x,2.25,-181);scene.add(wall);}
+  const stripMat=new THREE.MeshStandardMaterial({color:0xdca8a0,emissive:0xff1b12,emissiveIntensity:2.2,roughness:.35});
+  for(let z=22;z>runEnd;z-=9){
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(2.4,.075,.5),stripMat);bar.position.set(0,4.18,z);scene.add(bar);
+    if(game.flickers.length<(quality==="low"?5:quality==="medium"?10:17)){
+      const l=new THREE.PointLight(0xff261b,quality==="low"?.5:quality==="medium"?.8:1.1,17,2);
+      l.position.set(0,3.7,z);scene.add(l);game.flickers.push({light:l,base:l.intensity,seed:rng()*10});
+    }
   }
-  const obstacleMat=new THREE.MeshStandardMaterial({color:0x35302a,roughness:.96});
-  for(let i=0;i<12;i++){
-    const z=8-i*13,side=i%2===0?-1:1,w=1.2+Math.random()*1.5;
-    const box=new THREE.Mesh(new THREE.BoxGeometry(w,1.6,1.2),obstacleMat);box.position.set(side*(2.5+Math.random()*.7),.8,z);scene.add(box);
-    game.obstacles.push({x:box.position.x,z:box.position.z,hx:w/2+.35,hz:.95});
+  const obstacleMat=new THREE.MeshStandardMaterial({color:0x282522,roughness:.97});
+  for(let i=0;i<23;i++){
+    const z=8-i*17,side=i%2===0?-1:1,w=1.05+rng()*1.5,h=1.15+rng()*.7;
+    const box=new THREE.Mesh(new THREE.BoxGeometry(w,h,1.05),obstacleMat);box.position.set(side*(2.7+rng()*.45),h/2,z);scene.add(box);
+    game.obstacles.push({x:box.position.x,z:box.position.z,hx:w/2+.26,hz:.86});
   }
   camera.position.set(0,1.65,28);yaw=0;pitch=0;camera.rotation.set(0,0,0,"YXZ");
-  game.exit=createExit(0,-164,0xff6154);
-  game.monster=buildMonster();game.monster.scale.set(1.25,1.3,1.25);game.monster.position.set(0,0,44);
-  scene.add(new THREE.HemisphereLight(0xff9a8b,0x160403,.34));
-  const red=new THREE.PointLight(0xff120a,2.1,24,2);red.position.set(0,3,-45);scene.add(red);
+  for(let i=0;i<targets.items;i++){
+    const z=10-(i+1)*(365/(targets.items+1)),side=i%2===0?-1:1;
+    const item=makePickup(side*4.15,z,i);item.id="run-signal-"+i;game.pickups.push(item);
+  }
+  for(let i=0;i<targets.relays;i++){
+    const z=-62-i*(280/Math.max(1,targets.relays-1)),side=i%2===0?-1:1;
+    const relay=makeRelay(side*4.05,z,"run-relay-"+i);game.relays.push(relay);
+    const gate=new THREE.Group();
+    const postMat=new THREE.MeshStandardMaterial({color:0x34201d,metalness:.45,roughness:.6});
+    for(const x of [-5,5]){const post=new THREE.Mesh(new THREE.BoxGeometry(.2,3.6,.3),postMat);post.position.set(x,1.8,0);gate.add(post);}
+    const top=new THREE.Mesh(new THREE.BoxGeometry(10,.18,.4),postMat);top.position.y=3.55;gate.add(top);
+    const laser=new THREE.Mesh(new THREE.BoxGeometry(9.7,2.8,.035),new THREE.MeshBasicMaterial({color:0xff3327,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));laser.position.set(0,1.8,0);gate.add(laser);
+    gate.position.z=z-5;scene.add(gate);relay.gate=gate;
+  }
+  game.keyItem=makeKey(0,-378);
+  game.exit=createExit(0,runEnd,0xff6154);
+  game.monster=buildMonster();game.monster.scale.set(1.3,1.35,1.3);game.monster.position.set(0,0,47);
+  game.monsterPathTimer=0;game.monsterPath=[];
+  scene.add(new THREE.HemisphereLight(0xff9a8b,0x120403,.28));
+  const red=new THREE.PointLight(0xff120a,1.7,45,2);red.position.set(0,3,-205);scene.add(red);
+  const back=new THREE.PointLight(0xff392b,1.8,20,2);back.position.set(0,2,35);scene.add(back);
 }
 function startGame(stage, multiplayer){
   if(!renderer||!scene)return toast("3Dエンジンがまだ準備できていません。");
