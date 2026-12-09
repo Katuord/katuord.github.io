@@ -435,15 +435,14 @@ function buildMazeStage(stage){
   const grid=buildMaze(n,rng),pal=stagePalettes[stage]||stagePalettes["level-0"],targets=missionTargets(stage,players);
   game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.flickers=[];game.required=targets.items;game.relayRequired=targets.relays;
   game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
-  const wallTex=makeTexture("#"+pal.wall.toString(16).padStart(6,"0"),"#ded6ae",1,1);
   const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",n,n);
-  const wallMat=new THREE.MeshStandardMaterial({map:wallTex,color:0xffffff,roughness:.94});
+  const wallMat=new THREE.MeshStandardMaterial({color:pal.wall,roughness:.91,metalness:0.015});
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:stage==="level-37"?.22:.97,metalness:stage==="level-37"?.13:0});
   const ceilMat=new THREE.MeshStandardMaterial({color:stage==="level-0"?0xd1c991:pal.wall,roughness:1});
   const span=n*tile+.35;
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(span,span),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.045;scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span,span),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.9;scene.add(ceiling);
-  const cube=new THREE.BoxGeometry(tile+.075,3.92,tile+.075),wallCells=[];
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;scene.add(ceiling);
+  const cube=new THREE.BoxGeometry(tile+.12,3.96,tile+.12),wallCells=[];
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
     const p=gridWorld(r,c,n,tile);
     if(grid[r][c]===1)wallCells.push(p);
@@ -818,7 +817,18 @@ document.addEventListener("keydown",e=>{
 });
 document.addEventListener("keyup",e=>{keys[e.code]=false;});
 document.querySelectorAll("#touch-controls button").forEach(b=>{
+  const action=b.dataset.action;
+  if(action){
+    b.addEventListener("click",e=>{
+      e.preventDefault();
+      if(action==="ability")useAbility();
+      if(action==="interact")interact();
+      if(action==="flashlight")toggleFlashlight();
+    });
+    return;
+  }
   const code=b.dataset.key;
+  if(!code)return;
   b.addEventListener("pointerdown",e=>{e.preventDefault();keys[code]=true;b.setPointerCapture?.(e.pointerId);});
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>{keys[code]=false;}));
 });
