@@ -1063,7 +1063,7 @@ function refreshRunTrackMeta(){
   const panel=$("run-track-panel");if(panel)panel.classList.toggle("is-playing",!!sync.playing);
 }
 function receiveRunMusicSync(payload){
-  if(!game?.levelBang||!game.multiplayer||isHost||!payload)return;
+  if(!game?.levelBang||!game.multiplayer||isHost||!gameActive||!payload)return;
   const sync=game.trackSync||(game.trackSync={});
   const wasRemote=!!sync.remoteAuthoritative;
   const oldRemotePosition=sync.remoteAuthoritative&&sync.playing
@@ -2128,7 +2128,7 @@ function updateGame(dt){
   camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);
   if(Math.abs(camera.fov-previousFov)>.08)camera.updateProjectionMatrix();
   camera.position.y=game.downed?.72:(crouch?1.18:1.65)+(move.lengthSq()>0?Math.sin(game.bobPhase)*(sprint ? .055 : crouch ? .012 : .025):0);
-  if(runMode&&camera.position.z<=game.runEnd+3.2){finishGame(true);return;}
+  if(runMode&&!game.downed&&camera.position.z<=game.runEnd+3.2){finishGame(true);return;}
   const player2=new THREE.Vector2(camera.position.x,camera.position.z);
   if(!game.downed&&game.mission?.phase==="collect"){
     game.pickups.forEach(item=>{
