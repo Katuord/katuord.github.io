@@ -85,5 +85,34 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 <div id="touch-controls" class="touch-controls"><div class="touch-row"><button data-key="KeyW">▲</button></div><div class="touch-row"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div><div class="touch-row"><button data-key="ShiftLeft">RUN</button></div></div>
 <div id="game-result" class="hidden"><div class="result-card"><div class="eyebrow" id="result-eyebrow">SIGNAL RESTORED</div><h2 id="result-title">ESCAPED.</h2><p id="result-text">あなたはこの場所から脱出した。</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button id="result-retry" class="btn">もう一度挑戦</button><button id="result-exit" class="btn primary">メニューへ戻る →</button></div></div></div>
 <div id="toast" class="hidden" role="status"></div>
+<script>
+window.__BACKROOMS_MODULE_READY__=false;
+window.addEventListener("error",function(e){
+ if(!window.__BACKROOMS_MODULE_READY__){
+  const box=document.getElementById("auth-error");
+  if(box)box.textContent="ゲームスクリプトを読み込めませんでした。ページを再読み込みしてください。";
+ }
+});
+document.addEventListener("click",function(e){
+ if(window.__BACKROOMS_MODULE_READY__)return;
+ const tab=e.target.closest("[data-auth-tab]");
+ if(tab){
+  document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x===tab));
+  const submit=document.getElementById("auth-submit");
+  if(submit)submit.textContent=tab.dataset.authTab==="register"?"アカウントを作成 →":"ログイン →";
+ }
+ if(e.target.closest("button")){
+  const box=document.getElementById("auth-error");
+  if(box)box.textContent="ゲームエンジンを読み込んでいます。反応しない場合はページを再読み込みしてください。";
+ }
+},true);
+document.addEventListener("submit",function(e){
+ if(!window.__BACKROOMS_MODULE_READY__&&e.target.id==="auth-form"){
+  e.preventDefault();
+  const box=document.getElementById("auth-error");
+  if(box)box.textContent="ゲームエンジンの読み込みが完了していません。ページを再読み込みしてください。";
+ }
+},true);
+</script>
 <script type="module" src="./app.js"></script>
 </body></html>
