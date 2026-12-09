@@ -333,11 +333,26 @@ function buildMenuWorld(){
   const ambient=new THREE.HemisphereLight(0xc6c3a5,0x211b12,.68);scene.add(ambient);
   camera.position.set(0,1.72,10);camera.lookAt(0,1.8,-8);
 }
-function buildMaze(n=15){
+function seededRandom(seedText){
+  let seed=2166136261;
+  for(const ch of String(seedText)){seed^=ch.charCodeAt(0);seed=Math.imul(seed,16777619);}
+  return function(){seed+=0x6D2B79F5;let t=seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
+}
+function shuffleWith(list,rng){
+  for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
+  return list;
+}
+function missionTargets(stage,players=1){
+  const extra=Math.max(0,Math.min(7,players)-1);
+  const base=stage==="level-0"?5:stage==="level-1"?6:stage==="level-2"?7:stage==="level-37"?6:3;
+  return {items:base+extra*2,relays:3+Math.min(3,Math.ceil(extra/2))};
+}
+function buildMaze(n=21,rng=Math.random){
   const grid=Array.from({length:n},()=>Array(n).fill(1)),stack=[[1,1]];
   grid[1][1]=0;
   while(stack.length){
-    const [r,c]=stack[stack.length-1],dirs=[[2,0],[-2,0],[0,2],[0,-2]].sort(()=>Math.random()-.5);
+    const [r,c]=stack[stack.length-1];
+    const dirs=shuffleWith([[2,0],[-2,0],[0,2],[0,-2]],rng);
     let carved=false;
     for(const [dr,dc] of dirs){const nr=r+dr,nc=c+dc;if(nr>0&&nc>0&&nr<n-1&&nc<n-1&&grid[nr][nc]===1){grid[r+dr/2][c+dc/2]=0;grid[nr][nc]=0;stack.push([nr,nc]);carved=true;break;}}
     if(!carved)stack.pop();
@@ -390,45 +405,61 @@ const stagePalettes={
  "level-37":{wall:0x9ebcc0,floor:0x8daeb4,accent:0xb9f3ed,fog:0x668c95}
 };
 function buildMazeStage(stage){
-  const n=15,tile=4.1,grid=buildMaze(n),pal=stagePalettes[stage]||stagePalettes["level-0"];
-  game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.flickers=[];
+  const n=21,tile=3.8,players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-"+Date.now())+"|"+stage);
+  const grid=buildMaze(n,rng),pal=stagePalettes[stage]||stagePalettes["level-0"],targets=missionTargets(stage,players);
+  game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.flickers=[];game.required=targets.items;game.relayRequired=targets.relays;
+  game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   const wallTex=makeTexture("#"+pal.wall.toString(16).padStart(6,"0"),"#ded6ae",1,1);
-  const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",1,1);
-  const wallMat=new THREE.MeshStandardMaterial({map:wallTex,color:0xffffff,roughness:.93});
+  const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",n,n);
+  const wallMat=new THREE.MeshStandardMaterial({map:wallTex,color:0xffffff,roughness:.94});
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:stage==="level-37"?.22:.97,metalness:stage==="level-37"?.13:0});
   const ceilMat=new THREE.MeshStandardMaterial({color:stage==="level-0"?0xd1c991:pal.wall,roughness:1});
-  const cube=new THREE.BoxGeometry(tile,3.8,tile);
-  const floorGeo=new THREE.PlaneGeometry(tile,tile);
-  const wallCells=[];
+  const span=n*tile+.35;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(span,span),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.045;scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span,span),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.9;scene.add(ceiling);
+  const cube=new THREE.BoxGeometry(tile+.075,3.92,tile+.075),wallCells=[];
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
     const p=gridWorld(r,c,n,tile);
-    if(grid[r][c]===0){
-      const f=new THREE.Mesh(floorGeo,floorMat);f.rotation.x=-Math.PI/2;f.position.set(p.x,0,p.z);scene.add(f);
-      if((r+c)%4===0)addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
-    }else wallCells.push(p);
+    if(grid[r][c]===1)wallCells.push(p);
+    else if((r+c)%5===0)addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
   }
-  wallCells.forEach(p=>{const w=new THREE.Mesh(cube,wallMat);w.position.set(p.x,1.9,p.z);scene.add(w);});
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(n*tile,n*tile),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.82;scene.add(ceiling);
+  const wallInstances=new THREE.InstancedMesh(cube,wallMat,wallCells.length),dummy=new THREE.Object3D();
+  wallCells.forEach((p,i)=>{dummy.position.set(p.x,1.94,p.z);dummy.updateMatrix();wallInstances.setMatrixAt(i,dummy.matrix);});
+  wallInstances.instanceMatrix.needsUpdate=true;wallInstances.computeBoundingSphere();scene.add(wallInstances);
   if(stage==="level-1"||stage==="level-2"){
     const pipeMat=new THREE.MeshStandardMaterial({color:stage==="level-1"?0x7e8781:0x8c5741,metalness:.7,roughness:.4});
-    for(let i=0;i<8;i++){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,n*tile*.45,8),pipeMat);pipe.rotation.z=Math.PI/2;pipe.position.set(0,3.28,(i-3.5)*tile*1.8);scene.add(pipe);}
+    for(let i=0;i<9;i++){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,span*.82,8),pipeMat);pipe.rotation.z=Math.PI/2;pipe.position.set(0,3.28,(i-4)*tile*2);scene.add(pipe);}
   }
   if(stage==="level-37"){
-    for(let i=0;i<14;i++){const col=i%7,row=Math.floor(i/7)*4+3;if(grid[row]?.[col*2+1]===0){const p=gridWorld(row,col*2+1,n,tile);const lamp=new THREE.PointLight(0x8de4ed,.7,16,2);lamp.position.set(p.x,2.9,p.z);scene.add(lamp);}}
+    const water=new THREE.Mesh(new THREE.PlaneGeometry(span,span),new THREE.MeshPhysicalMaterial({color:0x6ea6ad,roughness:.16,metalness:.1,transparent:true,opacity:.15,clearcoat:.8}));water.rotation.x=-Math.PI/2;water.position.y=.014;scene.add(water);
+    for(let i=0;i<Math.min(20,players*3+8);i++){const p=gridWorld(2+Math.floor(rng()*16),2+Math.floor(rng()*16),n,tile);const lamp=new THREE.PointLight(0x8de4ed,.65,13,2);lamp.position.set(p.x,2.9,p.z);scene.add(lamp);}
   }
   const open=[];for(let r=1;r<n-1;r++)for(let c=1;c<n-1;c++)if(grid[r][c]===0)open.push([r,c]);
-  const start=gridWorld(1,1,n,tile),exit=gridWorld(n-2,n-2,n,tile);
-  camera.position.set(start.x,1.65,start.z);
-  yaw=Math.atan2(-(exit.x-start.x),-(exit.z-start.z));pitch=0;camera.rotation.set(pitch,yaw,0,"YXZ");
-  game.exit=createExit(exit.x,exit.z,stage==="level-37"?0x91f4ef:0xb6d99c);
-  const candidates=open.filter(([r,c])=>!(r===1&&c===1)&&!(r===n-2&&c===n-2)).map(([r,c])=>({r,c,...gridWorld(r,c,n,tile)})).sort((a,b)=>((b.r-1)**2+(b.c-1)**2)-((a.r-1)**2+(a.c-1)**2));
-  for(let i=0;i<3;i++){const pick=candidates[Math.min(candidates.length-1,Math.floor((i+1)*candidates.length/4)+Math.floor(Math.random()*3))]||candidates[candidates.length-1];if(pick)game.pickups.push(makePickup(pick.x,pick.z,i));}
-  const spawn=candidates[Math.floor(candidates.length*.38)]||candidates[0];game.monster=buildMonster();game.monster.position.set(spawn?.x||0,0,spawn?.z||0);
-  game.fuses=0;game.required=3;
-  scene.fog=new THREE.Fog(pal.fog,8,stage==="level-37"?36:31);
+  const startPos=gridWorld(1,1,n,tile),exitPos=gridWorld(n-2,n-2,n,tile);
+  camera.position.set(startPos.x,1.65,startPos.z);
+  yaw=Math.atan2(-(exitPos.x-startPos.x),-(exitPos.z-startPos.z));pitch=0;camera.rotation.set(pitch,yaw,0,"YXZ");
+  game.exit=createExit(exitPos.x,exitPos.z,stage==="level-37"?0x91f4ef:0xb6d99c);
+  let candidates=open.filter(([r,c])=>!(r===1&&c===1)&&!(r===n-2&&c===n-2))
+    .map(([r,c])=>({r,c,...gridWorld(r,c,n,tile)}));
+  shuffleWith(candidates,rng);
+  for(let i=0;i<targets.items;i++){
+    const p=candidates[i];
+    if(p){const item=makePickup(p.x,p.z,i);item.id="data-"+i;game.pickups.push(item);}
+  }
+  for(let i=0;i<targets.relays;i++){
+    const p=candidates[targets.items+i+2]||candidates[candidates.length-1-i];
+    if(p){const relay=makeRelay(p.x,p.z,"relay-"+i);game.relays.push(relay);}
+  }
+  const kp=candidates[targets.items+targets.relays+4]||candidates[candidates.length-1];
+  if(kp)game.keyItem=makeKey(kp.x,kp.z);
+  const spawn=candidates[candidates.length-2]||candidates[0];
+  game.monster=buildMonster();game.monster.position.set(spawn?.x||0,0,spawn?.z||0);
+  game.monsterPathTimer=0;game.monsterPath=[];
+  scene.fog=new THREE.Fog(pal.fog,10,stage==="level-37"?52:58);
   scene.background=new THREE.Color(pal.fog);
-  scene.add(new THREE.HemisphereLight(stage==="level-37"?0xc9faff:0xd4d1ab,0x171914,stage==="level-37"?.55:.42));
-  const keyLight=new THREE.DirectionalLight(0xffe8c0,stage==="level-0"?.25:.42);keyLight.position.set(-8,12,5);scene.add(keyLight);
+  scene.add(new THREE.HemisphereLight(stage==="level-37"?0xc9faff:0xd4d1ab,0x171914,stage==="level-37"?.48:.36));
+  const keyLight=new THREE.DirectionalLight(0xffe8c0,stage==="level-0"?.2:.32);keyLight.position.set(-8,12,5);scene.add(keyLight);
+  const fill=new THREE.DirectionalLight(stage==="level-37"?0x8acbd3:0xbcb58a,.12);fill.position.set(8,4,-6);scene.add(fill);
 }
 function buildRunStage(){
   game.levelBang=true;game.fuses=0;game.required=0;game.pickups=[];game.flickers=[];game.obstacles=[];
