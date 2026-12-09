@@ -383,15 +383,48 @@ function buildMaze(n=21,rng=Math.random){
 function gridWorld(r,c,n,tile){return {x:(c-(n-1)/2)*tile,z:(r-(n-1)/2)*tile};}
 function buildMonster(){
   const g=new THREE.Group();
-  const dark=new THREE.MeshStandardMaterial({color:0x080a09,roughness:.96});
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.85,4,8),dark);body.position.y=1.05;g.add(body);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,10,10),dark);head.position.set(0,1.75,-.03);g.add(head);
-  for(const side of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.8,3,6),dark);arm.position.set(side*.39,1.05,-.08);arm.rotation.z=side*.12;g.add(arm);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.85,3,6),dark);leg.position.set(side*.16,.32,.02);g.add(leg);
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),new THREE.MeshBasicMaterial({color:0xff2920}));eye.position.set(side*.11,1.78,-.25);g.add(eye);
+  const hide=new THREE.MeshStandardMaterial({color:0x070908,roughness:.98,metalness:.02});
+  const hide2=new THREE.MeshStandardMaterial({color:0x171311,roughness:.94});
+  const bone=new THREE.MeshStandardMaterial({color:0x82776b,roughness:.94});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.92,5,10),hide);
+  torso.position.set(0,1.12,.02);torso.rotation.x=-.12;g.add(torso);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.56,8),hide);neck.position.set(0,1.78,-.03);neck.rotation.x=-.2;g.add(neck);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(.235,12,10),hide);skull.scale.set(.76,1.28,.83);skull.position.set(0,2.07,-.1);g.add(skull);
+  const jaw=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.22),hide2);jaw.position.set(0,1.88,-.24);g.add(jaw);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,.018),new THREE.MeshBasicMaterial({color:0x060202}));mouth.position.set(0,1.92,-.355);g.add(mouth);
+  for(let side of [-1,1]){
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.048,10,8),new THREE.MeshBasicMaterial({color:0xff281e}));
+    eye.position.set(side*.105,2.13,-.287);g.add(eye);
+    const eyeGlow=new THREE.PointLight(0xff2115,.42,3.2,2);eyeGlow.position.copy(eye.position);g.add(eyeGlow);
+    const shoulder=new THREE.Group();shoulder.position.set(side*.32,1.45,0);g.add(shoulder);
+    const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.72,4,7),hide);upper.position.set(side*.08,-.43,-.02);upper.rotation.z=side*.1;shoulder.add(upper);
+    const elbow=new THREE.Mesh(new THREE.SphereGeometry(.09,8,7),hide2);elbow.position.set(side*.12,-.83,-.03);shoulder.add(elbow);
+    const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.68,4,7),hide);forearm.position.set(side*.17,-1.16,-.09);forearm.rotation.z=-side*.13;shoulder.add(forearm);
+    for(let claw=0;claw<3;claw++){
+      const finger=new THREE.Mesh(new THREE.ConeGeometry(.035,.28,5),bone);
+      finger.position.set(side*(.16+(claw-1)*.09),-1.58,-.16);finger.rotation.x=-.5;finger.rotation.z=side*.18;shoulder.add(finger);
+    }
+    shoulder.userData.side=side;
+    if(!g.userData.arms)g.userData.arms=[];
+    g.userData.arms.push(shoulder);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.72,4,7),hide);leg.position.set(side*.16,.37,.02);leg.rotation.z=side*.08;g.add(leg);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.19,.12,.36),hide2);foot.position.set(side*.16,.05,-.09);g.add(foot);
   }
-  g.scale.set(1.08,1.12,1.08);scene.add(g);return g;
+  for(let i=0;i<5;i++){
+    const spike=new THREE.Mesh(new THREE.ConeGeometry(.085,.42,5),hide2);
+    spike.position.set((i%2===0?-.14:.14),1.22+i*.19,.31);spike.rotation.x=Math.PI/2.7;spike.rotation.z=(i%2===0?-.3:.3);g.add(spike);
+  }
+  const tendrilMat=new THREE.MeshStandardMaterial({color:0x0b0d0b,roughness:1});
+  for(let side of [-1,1]){
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*.2,1.4,.24),
+      new THREE.Vector3(side*.38,1.2,.58),
+      new THREE.Vector3(side*.23,.78,.8),
+      new THREE.Vector3(side*.5,.52,.92)
+    ]);
+    const tendril=new THREE.Mesh(new THREE.TubeGeometry(curve,12,.035,5,false),tendrilMat);g.add(tendril);
+  }
+  g.scale.set(1.12,1.1,1.12);scene.add(g);return g;
 }
 function addFixture(x,z,color=0xe4dfb7){
   const fixture=new THREE.Mesh(new THREE.BoxGeometry(1.65,.07,.42),new THREE.MeshStandardMaterial({color:0xdedbc4,emissive:color,emissiveIntensity:1.45}));
