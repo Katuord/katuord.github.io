@@ -293,7 +293,7 @@ async function startHostedGame(){
   activeServer.status="playing";startGame(activeServer.stage_id,true);
 }
 function restoreMenuScene(){
-  if(camera)camera.children.slice().filter(o=>o.name==="playerTorch"||o.name==="playerTorchTarget").forEach(o=>camera.remove(o));
+  if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();buildMenuWorld();
 }
 async function leaveRoom(returnToDirectory=true){
@@ -736,7 +736,13 @@ function updateGame(dt){
   let speed=crouch?2.35:sprint?9.25:5.25;
   if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
-  if(game.flashlight?.visible&&game.battery>0){game.battery=Math.max(0,game.battery-.13*dt);if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}}
+  if(game.flashlight?.visible&&game.battery>0){
+    game.battery=Math.max(0,game.battery-.24*dt);
+    const beamScale=.35+.65*(game.battery/100);
+    game.flashlight.intensity=(quality==="low"?48:82)*beamScale;
+    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=.018+.047*(game.battery/100);
+    if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
+  }
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
   if(sprint)game.stamina=Math.max(0,game.stamina-30*dt);else game.stamina=Math.min(100,game.stamina+23*dt);
   const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
