@@ -100,6 +100,7 @@ document.addEventListener("click",function(e){
   document.querySelectorAll("[data-auth-tab]").forEach(x=>x.classList.toggle("active",x===tab));
   const submit=document.getElementById("auth-submit");
   if(submit)submit.textContent=tab.dataset.authTab==="register"?"アカウントを作成 →":"ログイン →";
+  return;
  }
  if(e.target.closest("button")){
   e.preventDefault();
