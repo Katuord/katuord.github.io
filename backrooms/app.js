@@ -1435,20 +1435,6 @@ function resetRunTrackForNonRunStage(){
   $("run-track-panel")?.classList.add("hidden");
   if(runTrackWidget){try{runTrackWidget.pause();}catch(e){}}
 }
-$("run-track-collapse")?.addEventListener("click",()=>{
-  $("run-track-panel")?.classList.toggle("collapsed");
-  const btn=$("run-track-collapse");if(btn)btn.textContent=$("run-track-panel")?.classList.contains("collapsed")?"+":"−";
-});
-$("run-track-manual")?.addEventListener("click",()=>{
-  if(!game?.levelBang||!game.trackSync)return;
-  if(game.multiplayer&&!isHost){toast("ホストのサウンドトラック同期を待っています。");return;}
-  const sync=game.trackSync;
-  sync.manual=true;sync.remoteAuthoritative=false;sync.audioFinished=false;sync.started=true;sync.playing=true;sync.finished=false;
-  sync.positionMs=0;sync.progress=0;sync.durationMs=199000;sync.cueIndex=0;sync.beatIndex=-1;sync.beatPulse=0;
-  gamePaused=false;setRunTrackStatus("MANUAL CLOCK // NO AUDIO PLAYBACK");
-  toast("MANUAL RUN SYNC // NO AUDIO PLAYBACK",2500);
-  broadcastRunMusicSync(true);refreshRunTrackMeta();
-});
 function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
   const runLength=1080+extra*18,runEnd=28-runLength,runWidth=9.0+extra*.55;
