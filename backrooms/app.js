@@ -601,6 +601,21 @@ function buildRunStage(){
       l.position.set(0,3.7,z);scene.add(l);game.flickers.push({light:l,base:l.intensity,seed:rng()*10});
     }
   }
+  const archMat=new THREE.MeshStandardMaterial({color:0x211817,metalness:.62,roughness:.48});
+  const warningMat=new THREE.MeshStandardMaterial({color:0x521b18,emissive:0x82120d,emissiveIntensity:.38,roughness:.7});
+  for(let z=2;z>runEnd;z-=46){
+    const arch=new THREE.Group();
+    for(const x of [-5.45,5.45]){
+      const post=new THREE.Mesh(new THREE.BoxGeometry(.24,4.35,.34),archMat);post.position.set(x,2.18,0);arch.add(post);
+      const beacon=new THREE.Mesh(new THREE.BoxGeometry(.32,.22,.42),warningMat);beacon.position.set(x,3.65,-.02);arch.add(beacon);
+    }
+    const beam=new THREE.Mesh(new THREE.BoxGeometry(11.05,.24,.38),archMat);beam.position.y=4.18;arch.add(beam);
+    const label=new THREE.Mesh(new THREE.BoxGeometry(1.65,.34,.12),warningMat);label.position.set(0,3.82,-.08);arch.add(label);
+    arch.position.z=z;scene.add(arch);
+  }
+  const floorMarkMat=new THREE.MeshStandardMaterial({color:0x6b3a32,emissive:0x60130f,emissiveIntensity:.24,roughness:.86});
+  for(let z=-14;z>runEnd;z-=27){const mark=new THREE.Mesh(new THREE.BoxGeometry(1.35,.016,.32),floorMarkMat);mark.position.set(0,.012,z);scene.add(mark);}
+
   const obstacleMat=new THREE.MeshStandardMaterial({color:0x282522,roughness:.97});
   for(let i=0;i<23;i++){
     const z=8-i*17,side=i%2===0?-1:1,w=1.05+rng()*1.5,h=1.15+rng()*.7;
@@ -639,7 +654,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -870,6 +885,10 @@ function updateGame(dt){
     game.stepTimer-=dt;
     if(game.stepTimer<=0){game.stepTimer=sprint?.31:.5;if(settings.audio)playTone(42+Math.random()*20,.035,"triangle");}
   }
+  game.bobPhase+=dt*(sprint?14:crouch?6:9);
+  const targetFov=sprint?80:crouch?70:75;
+  camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);camera.updateProjectionMatrix();
+  camera.position.y=(crouch?1.18:1.65)+(move.lengthSq()>0?Math.sin(game.bobPhase)*(sprint ? .055 : crouch ? .012 : .025):0);
   const player2=new THREE.Vector2(camera.position.x,camera.position.z);
   if(game.mission?.phase==="collect"){
     game.pickups.forEach(item=>{
