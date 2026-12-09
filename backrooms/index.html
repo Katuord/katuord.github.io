@@ -190,6 +190,16 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 #touch-controls.run-mode [data-action="ability"]{display:none!important}
 #result-next{border-color:rgba(212,105,86,.6);background:linear-gradient(135deg,rgba(110,31,26,.72),rgba(48,17,16,.9));color:#ffe4dc}
 #result-next:hover{border-color:#f29a87;box-shadow:0 0 22px rgba(212,77,58,.18)}
+/* Full-screen pause gate for the soundtrack-driven escape sequence */
+.run-pause-screen{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at center,rgba(47,8,8,.78),rgba(4,3,4,.96) 72%);backdrop-filter:blur(9px);color:#f4e8e2}
+.run-pause-screen.hidden{display:none!important}
+.run-pause-card{width:min(460px,100%);padding:38px 30px 30px;text-align:center;border:1px solid rgba(255,115,95,.42);border-top:3px solid #d94b3d;background:linear-gradient(145deg,rgba(24,12,13,.98),rgba(7,7,9,.98));box-shadow:0 28px 100px rgba(0,0,0,.72),0 0 55px rgba(166,25,20,.13)}
+.run-pause-kicker{font:10px var(--mono);letter-spacing:.24em;color:#d98779}
+.run-pause-title{margin:20px 0 12px;font:clamp(27px,6vw,42px) var(--mono);font-weight:800;letter-spacing:.12em;color:#fff1eb;text-shadow:0 0 25px rgba(255,61,43,.38)}
+.run-pause-card p{margin:0 auto 26px;max-width:330px;color:#c9b7b1;font-size:13px;line-height:1.9}
+#run-pause-resume{width:100%;padding:15px 18px;border:1px solid rgba(255,139,116,.8);background:linear-gradient(110deg,#8e211e,#c53a30);color:#fff8f4;font:700 13px var(--mono);letter-spacing:.08em;cursor:pointer;box-shadow:0 8px 28px rgba(160,30,25,.24);transition:filter .15s,transform .15s}
+#run-pause-resume:hover{filter:brightness(1.2);transform:translateY(-1px)}
+.run-pause-card small{display:block;margin-top:16px;color:#826d68;font:9px var(--mono);letter-spacing:.18em}
 </style>
 </head>
 <body>
@@ -248,6 +258,15 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
   <div class="run-track-meta"><span id="run-track-status">SOUNDCLOUD // WAITING FOR PLAYBACK</span><span id="run-track-clock">00:00 / --:--</span></div>
   <div class="run-track-meter"><i id="run-track-progress-fill"></i></div>
   <button id="run-track-manual" type="button">SYNC WITHOUT AUDIO</button>
+ </div>
+</div>
+<div id="run-pause-screen" class="run-pause-screen hidden" aria-live="polite">
+ <div class="run-pause-card">
+  <span class="run-pause-kicker">LEVEL ! // RUN FOR YOUR LIFE</span>
+  <div class="run-pause-title">TRACK PAUSED</div>
+  <p id="run-pause-message">音楽が停止しています。再生して逃走を再開してください。</p>
+  <button id="run-pause-resume" type="button">▶　再生して再開</button>
+  <small>SPACE KEY ALSO RESUMES</small>
  </div>
 </div>
 <div id="game-ui" class="hidden"><div class="hud-top"><div class="hud-chip hud-level" id="hud-level">LEVEL 0 / THE LOBBY</div><div class="hud-chip hud-alert" id="hud-alert">SIGNAL // UNSTABLE</div><div class="hud-chip" id="hud-character">MIKA / AFTERIMAGE</div><div class="hud-chip hud-counts">PARTY <b id="hud-party-count">01</b><i></i> ENTITIES <b id="hud-enemy-count">02</b></div><button id="hud-performance-toggle" class="hud-mode" type="button">通常モードへ</button></div><div id="crosshair"></div><div class="hud-objective">
