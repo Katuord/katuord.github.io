@@ -219,6 +219,7 @@ async function openRoomChannel(){
   });
   realtimeChannel
     .on("broadcast",{event:"position"},({payload})=>receiveRemotePosition(payload))
+    .on("broadcast",{event:"run_music_sync"},({payload})=>receiveRunMusicSync(payload))
     .on("broadcast",{event:"player_state"},({payload})=>handleRemotePlayerState(payload))
     .on("broadcast",{event:"revive_progress"},({payload})=>handleReviveProgress(payload))
     .on("broadcast",{event:"revive_cancel"},({payload})=>handleReviveCancel(payload))
@@ -311,9 +312,11 @@ async function updateLobby(){
 async function startHostedGame(){
   if(!activeServer||!isHost)return;
   await updateLobby();
-  const {data:mission,error:missionError}=await supabase.rpc("backrooms_init_mission",{p_server:activeServer.id,p_stage:activeServer.stage_id});
-  if(missionError){toast("MISSION INIT ERROR // "+missionError.message,4500);return;}
-  if(mission)applyMissionSnapshot(mission);
+  if(activeServer.stage_id!=="level-!"){
+    const {data:mission,error:missionError}=await supabase.rpc("backrooms_init_mission",{p_server:activeServer.id,p_stage:activeServer.stage_id});
+    if(missionError){toast("MISSION INIT ERROR // "+missionError.message,4500);return;}
+    if(mission)applyMissionSnapshot(mission);
+  }
   const {error}=await supabase.rpc("backrooms_start_server",{p_server:activeServer.id});
   if(error){toast("開始できませんでした: "+error.message);return;}
   activeServer.status="playing";if(!gameActive)startGame(activeServer.stage_id,true);
@@ -1203,10 +1206,12 @@ $("run-track-manual")?.addEventListener("click",()=>{
 });
 function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
-  const targets=missionTargets("level-!",players),runLength=460+extra*52,runEnd=-410-extra*52,runWidth=12.2+extra*1.2;
+  const targets=missionTargets("level-!",players),runLength=1080+extra*18,runEnd=49-runLength,runWidth=12.2+extra*1.2;
   game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
-  game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;game.runLightCount=0;
-  game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
+  game.levelBang=true;game.fuses=0;game.required=0;game.relayRequired=0;game.runLightCount=0;
+  game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];
+  game.mission={phase:"escape",item_count:0,item_target:0,relay_count:0,relay_target:0,activated_relays:[],collected_items:[],key_found:true};
+  game.trackSync={positionMs:0,durationMs:199000,progress:0,playing:false,started:false,manual:false,remoteAuthoritative:false,cueIndex:0,beatIndex:-1,beatPulse:0,lastBroadcastAt:0,uiTimer:0,finished:false,audioFinished:false};
   scene.background=new THREE.Color(0x100506);scene.fog=new THREE.Fog(0x210708,18,112);
   const floorTex=makeRunCarpetTexture();
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:.98,metalness:0});
@@ -1289,27 +1294,11 @@ function buildRunStage(){
     const warning=new THREE.Mesh(new THREE.RingGeometry(.75,1.15,24),new THREE.MeshBasicMaterial({color:0xff3a26,transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));
     warning.rotation.x=-Math.PI/2;warning.position.set(group.position.x,.025,z);warning.visible=false;scene.add(warning);
     game.hazards.push({kind,group,warning,phase:"idle",timer:0,progress:0,originX:group.position.x,
+      musicAt:.105+(i/Math.max(1,hazardCount-1))*.76,
       hx:kind==="falling-beam"?1.95:1.0,hz:kind==="falling-beam"?.48:.9,active:false,hitbox:false,seed:rng()*10});
   }
   camera.position.set(0,1.65,28);yaw=0;pitch=0;camera.rotation.set(0,0,0,"YXZ");
-  for(let i=0;i<targets.items;i++){
-    const z=10-(i+1)*((runLength-85)/(targets.items+1)),side=i%2===0?-1:1;
-    const item=makePickup(side*4.15,z,i);item.id="run-signal-"+i;game.pickups.push(item);
-  }
-  for(let i=0;i<targets.relays;i++){
-    const relaySpan=Math.max(0,-62-(runEnd+70));
-    const z=-62-i*(relaySpan/Math.max(1,targets.relays-1)),side=i%2===0?-1:1;
-    const relay=makeRelay(side*4.05,z,"run-relay-"+i);game.relays.push(relay);
-    const gate=new THREE.Group(),postMat=new THREE.MeshStandardMaterial({color:0x34201d,metalness:.45,roughness:.6});
-    for(const x of [-5,5]){const post=new THREE.Mesh(new THREE.BoxGeometry(.2,3.6,.3),postMat);post.position.set(x,1.8,0);gate.add(post);}
-    const top=new THREE.Mesh(new THREE.BoxGeometry(10,.18,.4),postMat);top.position.y=3.55;gate.add(top);
-    const laser=new THREE.Mesh(new THREE.BoxGeometry(9.7,2.8,.035),new THREE.MeshBasicMaterial({color:0xff3327,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));laser.position.set(0,1.8,0);gate.add(laser);
-    gate.position.z=z-5;scene.add(gate);relay.gate=gate;
-  }
-  game.keyItem=makeKey(0,runEnd+32);game.keyItem.group.visible=false;
-  game.relays.forEach(r=>r.group.visible=false);
-  const cellSpan=Math.max(0,-42-(runEnd+70));
-  for(let i=0;i<4;i++)game.batteryCells.push(makeBatteryCell(i%2===0?-3.8:3.8,-42-i*(cellSpan/3),"run-cell-"+i));
+  // Level ! is a pure survival sprint. There are no signal fragments, relays, keys or battery pickups.
   game.exit=createExit(0,runEnd,0xff6154);
   spawnRunEnemies();
   scene.add(new THREE.HemisphereLight(0x8e4a46,0x090405,.16));
@@ -1326,6 +1315,7 @@ function startGame(stage,multiplayer){
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
+  if(stage==="level-!")initRunTrackWidget();else resetRunTrackForNonRunStage();
   toggleFlashlight(true);
   $("hud-level").textContent=stageNames[stage]||stage.toUpperCase();
   $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
@@ -1355,6 +1345,10 @@ function blocked(x,z){
 }
 function applyMissionSnapshot(row){
   if(!game||!row)return;
+  if(game.levelBang){
+    game.mission={phase:"escape",item_count:0,item_target:0,relay_count:0,relay_target:0,activated_relays:[],collected_items:[],key_found:true};
+    updateHUD();return;
+  }
   const previous=game.mission?.phase;
   game.mission={
     ...row,
@@ -1382,13 +1376,13 @@ function applyMissionSnapshot(row){
   updateHUD();
 }
 async function loadSharedMission(){
-  if(!activeServer||!game?.multiplayer)return;
+  if(!activeServer||!game?.multiplayer||game.levelBang)return;
   const {data,error}=await supabase.from("backrooms_missions").select("*").eq("server_id",activeServer.id).maybeSingle();
   if(error){console.warn("mission sync:",error.message);return;}
   if(data)applyMissionSnapshot(data);
 }
 async function advanceMission(kind,objectiveId=null){
-  if(!game?.mission)return;
+  if(!game?.mission||game.levelBang)return;
   if(game.multiplayer&&activeServer){
     const {data,error}=await supabase.rpc("backrooms_progress_mission",{p_server:activeServer.id,p_kind:kind,p_objective_id:objectiveId});
     if(error){toast("MISSION SYNC ERROR // "+error.message,3600);return;}
@@ -1570,6 +1564,27 @@ function updateRevive(dt){
 function updateHUD(){
   if(!game)return;
   $("hp-fill").style.width=game.hp+"%";$("stamina-fill").style.width=game.stamina+"%";
+  if(game.levelBang){
+    const routeLength=Math.max(1,28-(game.runEnd||-1031));
+    const progress=Math.max(0,Math.min(1,(28-camera.position.z)/routeLength));
+    $("hud-objective-title").textContent="RUN FOR YOUR LIFE // ESCAPE";
+    $("hud-objective-text").textContent="走り続けろ。止まるな。出口まで逃げ切れ。";
+    const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar");
+    if(phaseEl)phaseEl.textContent="PURSUIT // ACTIVE";
+    if(progressText)progressText.textContent=Math.floor(progress*100)+"% // ROUTE CLEARED";
+    if(bar)bar.style.width=(progress*100)+"%";
+    const lamp=$("hud-light-state"),skill=$("hud-skill-state"),battery=$("battery-fill");
+    const fatigue=$("hud-fatigue");if(fatigue)fatigue.textContent=game.downed?"DOWNED // WAIT FOR REVIVE":game.exhausted?"EXHAUSTED // RECOVER STAMINA":game.stamina<28?"LOW STAMINA // PACE YOUR SPRINTS":"KEEP MOVING // DO NOT STOP";
+    if(lamp)lamp.textContent=(game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF")+" · BAT "+Math.ceil(game.battery)+"%";
+    if(skill){const remaining=Math.ceil(Math.max(0,game.abilityCooldown||0));skill.textContent="Q // "+(remaining>0?"RECHARGE "+remaining+"s":"READY");}
+    if(battery)battery.style.width=Math.max(0,Math.min(100,game.battery))+"%";
+    const enemyCount=$("hud-enemy-count");if(enemyCount)enemyCount.textContent=String(game.enemies?.length||0).padStart(2,"0");
+    const party=$("hud-party-count");if(party)party.textContent=String(game.playerCount||1).padStart(2,"0");
+    const hpValue=$("hp-value");if(hpValue)hpValue.textContent=Math.ceil(game.hp)+"";
+    const staminaValue=$("stamina-value");if(staminaValue)staminaValue.textContent=Math.ceil(game.stamina)+"";
+    const batteryValue=$("battery-value");if(batteryValue)batteryValue.textContent=Math.ceil(game.battery)+"%";
+    refreshRunTrackMeta();return;
+  }
   const m=game.mission||{phase:"collect",item_count:game.fuses||0,item_target:game.required||3,relay_count:0,relay_target:game.relayRequired||3};
   const labels={collect:["01 / RECOVER","残留シグナルを回収"],relay:["02 / RESTORE","中継装置を再起動"],key:["03 / MASTER KEY","マスターキーを探す"],escape:["04 / ESCAPE","出口まで移動する"],complete:["COMPLETE","脱出成功"]};
   const [phase,title]=labels[m.phase]||labels.collect;
@@ -1608,7 +1623,7 @@ function interact(){
   }
   const e=new THREE.Vector2(game.exit.position.x,game.exit.position.z);
   if(p.distanceTo(e)<4.2){
-    if(game.mission?.phase==="escape"||game.mission?.phase==="complete")finishGame(true);
+    if(game.levelBang||game.mission?.phase==="escape"||game.mission?.phase==="complete")finishGame(true);
     else toast("出口はロックされている。現在の目標を完了しろ。");
   }else toast("調べられるものが近くにない。");
 }
@@ -1702,11 +1717,14 @@ function findMazePath(fromX,fromZ,toX,toZ){
 function updateRunHazards(dt){
   if(!game?.hazards?.length)return;
   const playerZ=camera.position.z,now=performance.now()*.001;
+  const musicProgress=game.trackSync?.progress||0;
   for(const hazard of game.hazards){
-    const ahead=playerZ-hazard.group.position.z;
-    if(hazard.phase==="idle"&&ahead>=0&&ahead<21){
-      hazard.phase="warning";hazard.timer=1.15;hazard.warning.visible=true;
-      toast(hazard.kind==="falling-beam"?"WARNING // STRUCTURE COLLAPSE":"WARNING // MOVING DEBRIS",1600);
+    if(hazard.phase==="idle"&&musicProgress>=hazard.musicAt){
+      hazard.group.position.z=playerZ-(20+Math.random()*9);
+      hazard.warning.position.set(hazard.group.position.x,.025,hazard.group.position.z);
+      hazard.originX=hazard.group.position.x;
+      hazard.phase="warning";hazard.timer=1.05;hazard.warning.visible=true;
+      toast(hazard.kind==="falling-beam"?"WARNING // STRUCTURE COLLAPSE":"WARNING // MOVING DEBRIS",1450);
     }
     if(hazard.phase==="warning"){
       hazard.timer-=dt;
@@ -1737,6 +1755,10 @@ function updateRunHazards(dt){
 }
 function updateGame(dt){
   if(!game||!gameActive||gamePaused)return;
+  if(game.levelBang){
+    updateRunMusicSync(dt);
+    if(!game.trackSync?.playing){updateHUD();return;}
+  }
   if(game.downed){
     game.downTimer=Math.max(0,game.downTimer-dt);
     const timer=$("downed-timer");if(timer)timer.textContent=String(Math.ceil(game.downTimer));
@@ -1874,6 +1896,7 @@ function updateGame(dt){
     if(enemy.kind==="crawler")base*=.84+.3*(.5+.5*Math.sin(monsterTime*.8));
     if(enemy.kind==="hollow")base*=.78+.16*Math.sin(monsterTime*.42);
     if(enemy.kind==="warden")base*=.92;
+    if(game.levelBang)base*=enemy.musicBoost||1;
     const desiredX=dist>.45?dx/Math.max(dist,.01)*base:0;
     const desiredZ=dist>.45?dz/Math.max(dist,.01)*base:0;
     const accel=chasing?(enemy.kind==="crawler"?5.8:enemy.kind==="warden"?2.2:3.8):1.15;
@@ -1907,8 +1930,10 @@ function updateGame(dt){
       o.value=.9+.08*Math.sin(performance.now()*.004+o.seed);
       if(o.timer<=0){o.timer=.55+Math.random()*3.7;if(Math.random()<.74){o.burst=.055+Math.random()*.22;o.step=0;}}
     }
-    if(o.light)o.light.intensity=o.base*o.value;
-    if(o.material)o.material.emissiveIntensity=o.materialBase*o.value;
+    const beatLift=game.levelBang?Math.max(0,game.trackSync?.beatPulse||0)*.34:0;
+    const blackout=game.levelBang&&game.powerBlackout>0?.025:1;
+    if(o.light)o.light.intensity=o.base*o.value*(1+beatLift)*blackout;
+    if(o.material)o.material.emissiveIntensity=o.materialBase*o.value*(1+beatLift)*blackout;
   });
   if(game.multiplayer)updateRevive(dt);
   game.sendTimer-=dt;
