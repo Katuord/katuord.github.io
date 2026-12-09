@@ -752,11 +752,12 @@ function updateHUD(){
   else if(m.phase==="key"){count=m.key_found?1:0;total=1;detail="マスターキーを回収";}
   else{count=1;total=1;detail="出口を目指せ";}
   $("hud-objective-text").textContent=(game.levelBang?"追跡者を振り切れ　・　":"")+detail;
-  const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state"),battery=$("battery-fill");
+  const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state"),skill=$("hud-skill-state"),battery=$("battery-fill");
   if(phaseEl)phaseEl.textContent=phase;
   if(progressText)progressText.textContent=detail;
   if(bar)bar.style.width=Math.max(0,Math.min(100,count/Math.max(1,total)*100))+"%";
   if(lamp)lamp.textContent=(game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF")+" · BAT "+Math.ceil(game.battery)+"%";
+  if(skill){const remaining=Math.ceil(Math.max(0,game.abilityCooldown||0));skill.textContent="Q // "+(remaining>0?"RECHARGE "+remaining+"s":"READY");}
   if(battery)battery.style.width=Math.max(0,Math.min(100,game.battery))+"%";
 }
 function interact(){
