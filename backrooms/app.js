@@ -90,7 +90,7 @@ async function ensureProfile(){
 }
 $("auth-form").addEventListener("submit",async e=>{
   e.preventDefault(); const name=$("auth-username").value.trim(),password=$("auth-password").value;
-  if(!/^[\\p{L}\\p{N}_-]{3,20}$/u.test(name)){$("auth-error").textContent="ユーザー名は3〜20文字。日本語・英数字・_・- が使えます。";return;}
+  if(!/^[\p{L}\p{N}_-]{3,20}$/u.test(name)){$("auth-error").textContent="ユーザー名は3〜20文字。日本語・英数字・_・- が使えます。";return;}
   if(password.length<8){$("auth-error").textContent="パスワードは8文字以上にしてください。";return;}
   const button=$("auth-submit"); button.disabled=true; button.textContent="接続中...";
   $("auth-error").textContent="";
