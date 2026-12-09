@@ -1,9 +1,23 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js";
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-
 const SUPABASE_URL = "https://azfwtsnjkqsodnggqtbq.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF6Znd0c25qa3Fzb2RuZ2dxdGJxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNzMzOTgsImV4cCI6MjExMTc0OTM5OH0.T2qPOnqOjNOYj7FZJhejERRyxhBCcPd-eaFulVf-T6g";
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+let THREE = null, supabase = null, librariesPromise = null;
+async function ensureLibraries(){
+  if(THREE && supabase) return true;
+  if(!librariesPromise){
+    librariesPromise=Promise.all([
+      import("https://esm.sh/three@0.164.1"),
+      import("https://esm.sh/@supabase/supabase-js@2?bundle")
+    ]).then(([three,supa])=>{
+      THREE=three;
+      supabase=supa.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+      return true;
+    }).catch(error=>{
+      librariesPromise=null;
+      throw new Error("ゲーム用ライブラリを読み込めません。ネットワークや広告ブロック設定を確認してください。 ("+(error?.message||error)+")");
+    });
+  }
+  return librariesPromise;
+}
 const $ = id => document.getElementById(id);
 const pages = ["title","mode","characters","stages","multiplayer","lobby"];
 const stageNames = {
@@ -50,6 +64,7 @@ async function authRequest(action, name, password){
   return data;
 }
 async function finishLogin(data){
+  await ensureLibraries();
   const {data:sessionData,error}=await supabase.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
   if(error)throw error;
   user=sessionData.session.user; username=user.user_metadata?.username||data.session.user?.user_metadata?.username||"SURVIVOR";
@@ -72,7 +87,7 @@ $("auth-form").addEventListener("submit",async e=>{
   if(password.length<8){$("auth-error").textContent="パスワードは8文字以上にしてください。";return;}
   const button=$("auth-submit"); button.disabled=true; button.textContent="接続中...";
   $("auth-error").textContent="";
-  try{const data=await authRequest(authMode,name,password);await finishLogin(data);}
+  try{await ensureLibraries();const data=await authRequest(authMode,name,password);await finishLogin(data);}
   catch(err){$("auth-error").textContent=err.message||"接続できませんでした。";}
   finally{button.disabled=false;button.innerHTML=(authMode==="login"?"ログイン":"アカウントを作成")+" <span>→</span>";}
 });
@@ -631,6 +646,19 @@ $("world-canvas").addEventListener("pointermove",e=>{
 ["pointerup","pointercancel","pointerleave"].forEach(ev=>$("world-canvas").addEventListener(ev,()=>{mouseDrag=false;lastPointer=null;}));
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&gameActive)stopAmbient();else if(!document.hidden&&gameActive&&settings.audio)startAmbient();});
 
-init3D();
-restoreSession();
-animate();
+async function bootApplication(){
+  window.__BACKROOMS_MODULE_READY__=true;
+  try{
+    await ensureLibraries();
+    init3D();
+    await restoreSession();
+    animate();
+  }catch(error){
+    console.error("BACKROOMS boot error:",error);
+    showAuth();
+    const message=error?.message||"起動時にエラーが発生しました。";
+    $("auth-error").textContent=message;
+    toast(message,7000);
+  }
+}
+bootApplication();
