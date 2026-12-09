@@ -701,7 +701,7 @@ function buildMazeStage(stage){
   const openCells=[],boundaryEdges=[];
   const addBoundary=(axis,pos,start,end,inward)=>boundaryEdges.push({axis,pos,start,end,inward});
   const isOpen=(r,c)=>r>=0&&c>=0&&r<n&&c<n&&grid[r][c]===0;
-  const wallHeight=4.08,wallBase=-.08;
+  const wallHeight=4.12,wallBase=-.08;
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
     if(grid[r][c]!==0)continue;
     openCells.push([r,c]);
@@ -731,27 +731,44 @@ function buildMazeStage(stage){
     }
     if(current)wallRuns.push({...group,start:current[0],end:current[1]});
   }
-  const wallMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),wallMat,wallRuns.length);
+  const wallPositions=[],wallUvs=[],wallIndices=[];
   const trimMatrices=[];
-  const wallMatrices=[];
+  const addWallQuad=(vertices,uvs)=>{
+    const base=wallPositions.length/3;
+    for(let i=0;i<4;i++){wallPositions.push(vertices[i][0],vertices[i][1],vertices[i][2]);wallUvs.push(uvs[i][0],uvs[i][1]);}
+    wallIndices.push(base,base+1,base+2,base,base+2,base+3);
+  };
+  const wallTop=wallBase+wallHeight,wallThickness=.24,uvScale=2.4;
   for(const run of wallRuns){
-    const length=run.end-run.start+.04;
-    const pos=run.axis==="v"
-      ?new THREE.Vector3(run.pos,wallBase+wallHeight/2,(run.start+run.end)/2)
-      :new THREE.Vector3((run.start+run.end)/2,wallBase+wallHeight/2,run.pos);
-    const scale=run.axis==="v"?new THREE.Vector3(.24,wallHeight,length):new THREE.Vector3(length,wallHeight,.24);
-    wallMatrices.push(new THREE.Matrix4().compose(pos,new THREE.Quaternion(),scale));
+    const mid=(run.start+run.end)/2,len=run.end-run.start,minus=wallThickness/2;
+    if(run.axis==="v"){
+      const xa=run.pos-minus,xb=run.pos+minus,z0=run.start,z1=run.end;
+      addWallQuad([[xb,wallBase,z0],[xb,wallBase,z1],[xb,wallTop,z1],[xb,wallTop,z0]],[[z0/uvScale,wallBase/uvScale],[z1/uvScale,wallBase/uvScale],[z1/uvScale,wallTop/uvScale],[z0/uvScale,wallTop/uvScale]]);
+      addWallQuad([[xa,wallBase,z1],[xa,wallBase,z0],[xa,wallTop,z0],[xa,wallTop,z1]],[[z1/uvScale,wallBase/uvScale],[z0/uvScale,wallBase/uvScale],[z0/uvScale,wallTop/uvScale],[z1/uvScale,wallTop/uvScale]]);
+      addWallQuad([[xa,wallBase,z0],[xb,wallBase,z0],[xb,wallTop,z0],[xa,wallTop,z0]],[[xa/uvScale,wallBase/uvScale],[xb/uvScale,wallBase/uvScale],[xb/uvScale,wallTop/uvScale],[xa/uvScale,wallTop/uvScale]]);
+      addWallQuad([[xb,wallBase,z1],[xa,wallBase,z1],[xa,wallTop,z1],[xb,wallTop,z1]],[[xb/uvScale,wallBase/uvScale],[xa/uvScale,wallBase/uvScale],[xa/uvScale,wallTop/uvScale],[xb/uvScale,wallTop/uvScale]]);
+    }else{
+      const za=run.pos-minus,zb=run.pos+minus,x0=run.start,x1=run.end;
+      addWallQuad([[x0,wallBase,zb],[x1,wallBase,zb],[x1,wallTop,zb],[x0,wallTop,zb]],[[x0/uvScale,wallBase/uvScale],[x1/uvScale,wallBase/uvScale],[x1/uvScale,wallTop/uvScale],[x0/uvScale,wallTop/uvScale]]);
+      addWallQuad([[x1,wallBase,za],[x0,wallBase,za],[x0,wallTop,za],[x1,wallTop,za]],[[x1/uvScale,wallBase/uvScale],[x0/uvScale,wallBase/uvScale],[x0/uvScale,wallTop/uvScale],[x1/uvScale,wallTop/uvScale]]);
+      addWallQuad([[x0,wallBase,za],[x0,wallBase,zb],[x0,wallTop,zb],[x0,wallTop,za]],[[za/uvScale,wallBase/uvScale],[zb/uvScale,wallBase/uvScale],[zb/uvScale,wallTop/uvScale],[za/uvScale,wallTop/uvScale]]);
+      addWallQuad([[x1,wallBase,zb],[x1,wallBase,za],[x1,wallTop,za],[x1,wallTop,zb]],[[zb/uvScale,wallBase/uvScale],[za/uvScale,wallBase/uvScale],[za/uvScale,wallTop/uvScale],[zb/uvScale,wallTop/uvScale]]);
+    }
+    const length=len+.04;
     const trimPos=run.axis==="v"
-      ?new THREE.Vector3(run.pos+run.inward*.135,.105,(run.start+run.end)/2)
-      :new THREE.Vector3((run.start+run.end)/2,.105,run.pos+run.inward*.135);
+      ?new THREE.Vector3(run.pos+run.inward*.135,.105,mid)
+      :new THREE.Vector3(mid,.105,run.pos+run.inward*.135);
     const trimScale=run.axis==="v"?new THREE.Vector3(.085,.21,length):new THREE.Vector3(length,.21,.085);
     trimMatrices.push(new THREE.Matrix4().compose(trimPos,new THREE.Quaternion(),trimScale));
     const crownPos=trimPos.clone();crownPos.y=3.86;
     const crownScale=run.axis==="v"?new THREE.Vector3(.07,.13,length):new THREE.Vector3(length,.13,.07);
     trimMatrices.push(new THREE.Matrix4().compose(crownPos,new THREE.Quaternion(),crownScale));
   }
-  wallMatrices.forEach((matrix,i)=>wallMesh.setMatrixAt(i,matrix));
-  wallMesh.instanceMatrix.needsUpdate=true;wallMesh.castShadow=true;wallMesh.receiveShadow=true;scene.add(wallMesh);
+  const wallGeometry=new THREE.BufferGeometry();
+  wallGeometry.setAttribute("position",new THREE.Float32BufferAttribute(wallPositions,3));
+  wallGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(wallUvs,2));
+  wallGeometry.setIndex(wallIndices);wallGeometry.computeVertexNormals();wallGeometry.computeBoundingSphere();
+  const wallMesh=new THREE.Mesh(wallGeometry,wallMat);wallMesh.castShadow=true;wallMesh.receiveShadow=true;scene.add(wallMesh);
   if(trimMatrices.length){
     const trim=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:stage==="level-37"?0x4b6260:0x514634,metalness:.22,roughness:.62}),trimMatrices.length);
     trimMatrices.forEach((matrix,i)=>trim.setMatrixAt(i,matrix));trim.instanceMatrix.needsUpdate=true;scene.add(trim);
@@ -871,7 +888,7 @@ function makeRunWallTexture(){
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*10,y+h);ctx.stroke();
   }
   const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  texture.repeat.set(1,Math.max(12,Math.ceil((game.runEnd?Math.abs(game.runEnd):410)/7)));
+  texture.repeat.set(Math.max(12,Math.ceil((game.runEnd?Math.abs(game.runEnd):410)/7)),1);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);
   return texture;
 }
@@ -973,8 +990,8 @@ function buildRunStage(){
   floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,runCenter);floor.receiveShadow=true;scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),new THREE.MeshStandardMaterial({color:0x1a1112,roughness:1}));
   ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.48,runCenter);scene.add(ceiling);
-  const leftWall=new THREE.Mesh(new THREE.BoxGeometry(.52,4.5,runLength+.8),wallMat);
-  const rightWall=leftWall.clone();leftWall.position.set(-runWidth/2,2.22,runCenter);rightWall.position.set(runWidth/2,2.22,runCenter);
+  const leftWall=new THREE.Mesh(new THREE.BoxGeometry(.52,4.56,runLength+.8),wallMat);
+  const rightWall=leftWall.clone();leftWall.position.set(-runWidth/2,2.2,runCenter);rightWall.position.set(runWidth/2,2.2,runCenter);
   leftWall.castShadow=rightWall.castShadow=true;leftWall.receiveShadow=rightWall.receiveShadow=true;scene.add(leftWall,rightWall);
   // Long, unbroken red runner stripe and dirty kick plates set the corridor scale.
   const baseMat=new THREE.MeshStandardMaterial({color:0x191719,metalness:.48,roughness:.7});
