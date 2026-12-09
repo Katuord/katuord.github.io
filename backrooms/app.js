@@ -1322,7 +1322,7 @@ function initRunTrackWidget(){
   panel.setAttribute("aria-hidden","true");
   const startButton=$("run-pause-resume");
   if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再生して開始";}
-  setRunFallbackAvailable(runTrackWidgetFailed);
+  setRunFallbackAvailable(runTrackWidgetFailed&&(!game.multiplayer||isHost));
   setRunPauseScreen(true,runTrackWidgetFailed
     ?"SoundCloudの読み込みに問題があります。再試行するか、音楽なしで逃走を開始できます。"
     :"下のボタンを押すと音楽の再生を開始します。");
@@ -1419,6 +1419,18 @@ function initRunTrackWidget(){
         if(!game?.levelBang||!gameActive)return;
         game.runStartQueued=false;clearRunStartWatchdog();runTrackWidgetReady=false;runTrackWidgetFailed=true;
         const startButton=$("run-pause-resume");if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再試行";}
+        if(game.multiplayer&&!isHost){
+          const sync=game.trackSync;
+          sync.localAudioPlaying=false;sync.localAudioRequested=false;
+          if(sync.remoteAuthoritative&&sync.playing){
+            gamePaused=false;setRunPauseScreen(false);
+            setRunTrackStatus("LOCAL AUDIO ERROR // HOST RUN CONTINUES");
+          }else{
+            setRunPauseScreen(true,"ホストの開始を待っています。音声はこの端末で再生できませんが、ホストの進行に同期します。");
+            setRunTrackStatus("LOCAL AUDIO ERROR // WAIT FOR HOST");
+          }
+          return;
+        }
         game.trackSync.playing=false;gamePaused=true;
         setRunFallbackAvailable(true);
         setRunPauseScreen(true,"SoundCloudの音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
