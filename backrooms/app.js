@@ -46,7 +46,7 @@ let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performa
 const keys = Object.create(null), remotes = new Map();
 const RUN_SONG_BPM=158;
 const RUN_SONG_BEAT_MS=60000/RUN_SONG_BPM;
-let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false;
+let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false,runTrackWidgetReady=false;
 
 const toast = (message, ms=2800) => {
   const el=$("toast"); el.textContent=message; el.classList.remove("hidden");
@@ -1200,7 +1200,7 @@ function resumeRunSequence(){
     broadcastRunMusicSync(true);refreshRunTrackMeta();
     return;
   }
-  if(!runTrackWidget){
+  if(!runTrackWidget||!runTrackWidgetReady){
     setRunTrackStatus("SOUNDCLOUD NOT READY // WAIT");
     toast("音楽プレイヤーの準備ができていません。");
     return;
@@ -1219,9 +1219,12 @@ function initRunTrackWidget(){
   if(!game?.levelBang||!panel)return;
   panel.classList.remove("hidden","collapsed");
   panel.setAttribute("aria-hidden","true");
-  setRunPauseScreen(true,"サウンドトラックを準備しています。自動再生を開始します。");
+  runTrackWidgetReady=false;
+  const startButton=$("run-pause-resume");
+  if(startButton){startButton.disabled=true;startButton.textContent="準備中...";}
+  setRunPauseScreen(true,"音楽の準備ができたら、下のボタンを押して開始してください。");
   const sync=game.trackSync;
-  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // CLICK PLAY TO START RUN");
+  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // PREPARING");
   refreshRunTrackMeta();
   loadRunTrackApi().then(SC=>{
     const frame=$("run-track-frame");if(!frame)return;
@@ -1232,7 +1235,7 @@ function initRunTrackWidget(){
         runTrackWidget.getDuration(duration=>{
           if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
           refreshRunTrackMeta();
-          if(game?.levelBang&&(!game.multiplayer||isHost))setRunTrackStatus("SOUNDCLOUD READY // AUTO START");
+          if(game?.levelBang){runTrackWidgetReady=true;const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent=game.multiplayer&&!isHost?"▶　音楽を再生して同期":"▶　音楽を再生して開始";}setRunTrackStatus(game.multiplayer&&!isHost?"READY // WAIT FOR HOST":"READY // PRESS START");}
         });
         try{runTrackWidget.setVolume(78);}catch(e){}
       });
@@ -1293,7 +1296,7 @@ function initRunTrackWidget(){
         setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
-      runTrackWidget.bind(E.ERROR,()=>{if(game?.levelBang)setRunTrackStatus("SOUNDCLOUD ERROR // USE FALLBACK SYNC");});
+      runTrackWidget.bind(E.ERROR,()=>{if(game?.levelBang){runTrackWidgetReady=false;const button=$("run-pause-resume");if(button){button.disabled=true;button.textContent="音楽を読み込めません";}setRunPauseScreen(true,"音楽を読み込めませんでした。ページを再読み込みしてもう一度お試しください。");setRunTrackStatus("SOUNDCLOUD ERROR // RELOAD REQUIRED");}});
       runTrackWidgetBound=true;
     }
     if(sync&&runTrackWidget){
@@ -1301,9 +1304,7 @@ function initRunTrackWidget(){
       runTrackWidget.getDuration(duration=>{
         if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
         refreshRunTrackMeta();
-        if(game?.levelBang&&(!game.multiplayer||isHost)){
-          try{runTrackWidget.play();}catch(error){setRunPauseScreen(true,"自動再生できませんでした。ボタンを押して音楽を開始してください。");}
-        }else if(game?.levelBang&&game.trackSync?.remoteAuthoritative&&game.trackSync.playing&&!game.trackSync.localAudioPlaying){
+        if(game?.levelBang&&game.multiplayer&&!isHost&&game.trackSync?.remoteAuthoritative&&game.trackSync.playing&&!game.trackSync.localAudioPlaying&&!game.trackSync.localAudioRequested){
           game.trackSync.localAudioRequested=true;
           try{runTrackWidget.seekTo(game.trackSync.remotePositionMs||0);runTrackWidget.play();}catch(error){game.trackSync.localAudioRequested=false;}
         }
