@@ -30,7 +30,6 @@ const pages = ["title","mode","characters","stages","multiplayer","lobby"];
 const stageNames = {
  "level-0":"LEVEL 0 / THE LOBBY",
  "level-!":"LEVEL ! / RUN FOR YOUR LIFE",
- "level-!":"LEVEL ! / RUN FOR YOUR LIFE",
  "level-1":"LEVEL 1 / HABITABLE ZONE",
  "level-2":"LEVEL 2 / PIPE DREAMS",
  "level-37":"LEVEL 37 / THE POOLROOMS"
@@ -1338,6 +1337,10 @@ function initRunTrackWidget(){
           game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;
           return;
         }
+        if(game.trackSync.audioFinished){
+          setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
+          return;
+        }
         if(game.multiplayer&&!isHost){
           if(game.trackSync){game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;}
           return;
@@ -1378,6 +1381,7 @@ function initRunTrackWidget(){
       runTrackWidget.bind(E.ERROR,()=>{
         if(!game?.levelBang||!gameActive)return;
         game.runStartQueued=false;clearRunStartWatchdog();
+        game.trackSync.playing=false;gamePaused=true;
         setRunFallbackAvailable(true);
         setRunPauseScreen(true,"SoundCloudの音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
         setRunTrackStatus("SOUNDCLOUD ERROR // FALLBACK AVAILABLE");
@@ -1903,6 +1907,10 @@ function stopAmbient(){
 }
 function finishGame(success){
   if(!game||!gameActive)return;
+  if(game.levelBang&&game.multiplayer&&isHost&&game.trackSync){
+    game.trackSync.playing=false;
+    broadcastRunMusicSync(true);
+  }
   gameActive=false;gamePaused=false;
   if(game.levelBang){
     clearRunStartWatchdog();game.runStartQueued=false;
