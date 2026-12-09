@@ -900,7 +900,7 @@ function addRunDoor(side,z,index,runWidth){
   const kick=new THREE.Mesh(new THREE.BoxGeometry(.12,.22,1.2),handle);kick.position.set(side*.075,.22,0);group.add(kick);
   const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),handle);knob.position.set(-side*.11,1.2,-.42);group.add(knob);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(.68,.25),makeRunSign(index%4===0?"NO EXIT":index%4===1?"STAFF ONLY":index%4===2?"STORAGE":"ROOM "+String(101+index)));
-  sign.position.set(-side*.108,3.17,0);sign.rotation.y=side*Math.PI/2;group.add(sign);
+  sign.position.set(0,3.17,.108);sign.rotation.y=-side*Math.PI/2;group.add(sign);
   group.position.set(side*(runWidth/2-.35),0,z);scene.add(group);
   return group;
 }
@@ -1077,7 +1077,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,downed:false,downTimer:0,downDuration:25,reviveTarget:null,reviveProgress:0,reviveSendTimer:0,reviveInvuln:0,eliminated:false,horrorTimer:4+Math.random()*5,horrorPulseTimer:0,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,downed:false,downTimer:0,downDuration:25,reviveTarget:null,reviveProgress:0,reviveSendTimer:0,reviveInvuln:0,eliminated:false,horrorTimer:4+Math.random()*5,horrorPulseTimer:0,torchGlitchTimer:7+Math.random()*7,torchGlitch:0,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -1514,11 +1514,18 @@ function updateGame(dt){
   if(game.levelBang)updateRunHazards(dt);
   if(game.flashlight?.visible&&game.battery>0){
     game.battery=Math.max(0,game.battery-.24*dt);
+    game.torchGlitchTimer-=dt;
+    if(game.torchGlitchTimer<=0){
+      game.torchGlitchTimer=8+Math.random()*15;
+      if(Math.random()<.66)game.torchGlitch=.055+Math.random()*.24;
+    }
+    if(game.torchGlitch>0)game.torchGlitch=Math.max(0,game.torchGlitch-dt);
     const charge=game.battery/100;
     const unstable=charge<.14?(.72+.28*Math.abs(Math.sin(performance.now()*.047))):1;
     const baseIntensity=quality==="low"?240:quality==="medium"?310:370;
-    game.flashlight.intensity=baseIntensity*(.72+.28*charge)*unstable;
-    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=(quality==="low"?.022:.026)+.008*charge;
+    const stutter=game.torchGlitch>0?(Math.floor(performance.now()/42)%2===0?.045:.62):1;
+    game.flashlight.intensity=baseIntensity*(.72+.28*charge)*unstable*stutter;
+    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=((quality==="low"?.022:.026)+.008*charge)*stutter;
     if(game.flashlightFill)game.flashlightFill.intensity=(quality==="low"?1.1:1.35)*(.72+.28*charge);
     if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
   }
