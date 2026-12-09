@@ -867,7 +867,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,downed:false,downTimer:0,downDuration:25,reviveTarget:null,reviveProgress:0,reviveSendTimer:0,reviveInvuln:0,eliminated:false,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -1100,7 +1100,7 @@ function updateHUD(){
   else{count=1;total=1;detail="出口を目指せ";}
   $("hud-objective-text").textContent=(game.levelBang?"追跡者を振り切れ　・　":"")+detail;
   const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state"),skill=$("hud-skill-state"),battery=$("battery-fill");
-  const fatigue=$("hud-fatigue");if(fatigue)fatigue.textContent=game.levelBang?(game.exhausted?"EXHAUSTED // RECOVER STAMINA":game.stamina<28?"LOW STAMINA // PACE YOUR SPRINTS":"SPRINT METER // MANAGE YOUR BREATH"):"";
+  const fatigue=$("hud-fatigue");if(fatigue)fatigue.textContent=game.downed?"DOWNED // WAIT FOR REVIVE":game.levelBang?(game.exhausted?"EXHAUSTED // RECOVER STAMINA":game.stamina<28?"LOW STAMINA // PACE YOUR SPRINTS":"SPRINT METER // MANAGE YOUR BREATH"):"";
   if(phaseEl)phaseEl.textContent=phase;
   if(progressText)progressText.textContent=detail;
   if(bar)bar.style.width=Math.max(0,Math.min(100,count/Math.max(1,total)*100))+"%";
@@ -1114,7 +1114,11 @@ function updateHUD(){
   const batteryValue=$("battery-value");if(batteryValue)batteryValue.textContent=Math.ceil(game.battery)+"%";
 }
 function interact(){
-  if(!game||!gameActive)return;
+  if(!game||!gameActive||game.downed)return;
+  if(game.multiplayer){
+    const downedMate=[...remotes.values()].some(r=>r.downed&&Math.hypot(camera.position.x-r.group.position.x,camera.position.z-r.group.position.z)<3.4);
+    if(downedMate){toast("E を長押しして仲間を救助");return;}
+  }
   const p=new THREE.Vector2(camera.position.x,camera.position.z);
   if(game.mission?.phase==="relay"){
     const relay=game.relays.filter(r=>!r.activated).map(entry=>({entry,distance:p.distanceTo(new THREE.Vector2(entry.group.position.x,entry.group.position.z))})).sort((a,b)=>a.distance-b.distance)[0];
@@ -1145,6 +1149,7 @@ function addScanMarker(x,z,label,color="#c6e9a8"){
 }
 function useAbility(){
   if(!game||!gameActive)return;
+  if(game.downed){toast("DOWNED // ABILITY UNAVAILABLE");return;}
   if(game.abilityCooldown>0){toast("ABILITY RECHARGING // "+Math.ceil(game.abilityCooldown)+"s");return;}
   if(selectedCharacter==="mika"){game.abilityTime=5.2;game.abilityCooldown=27;game.stamina=Math.min(100,game.stamina+38);toast("AFTERIMAGE // VELOCITY UNBOUND");playTone(265,.24,"sawtooth");}
   else if(selectedCharacter==="ren"){
@@ -1179,6 +1184,8 @@ function stopAmbient(){
 function finishGame(success){
   if(!game||!gameActive)return;
   gameActive=false;gamePaused=false;
+  if(game.multiplayer&&!success){game.eliminated=true;persistMemberState({hp:0,alive:false,downed:false,downed_at:null});}
+  $("downed-overlay")?.classList.add("hidden");$("revive-hud")?.classList.add("hidden");
   if(game.flashlight)game.flashlight.visible=false;
   if(game.flashlightBeam)game.flashlightBeam.visible=false;
   if(game.flashlightFill)game.flashlightFill.visible=false;
@@ -1249,13 +1256,22 @@ function updateRunHazards(dt){
 }
 function updateGame(dt){
   if(!game||!gameActive||gamePaused)return;
-  const sprintInput=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight;
+  if(game.downed){
+    game.downTimer=Math.max(0,game.downTimer-dt);
+    const timer=$("downed-timer");if(timer)timer.textContent=String(Math.ceil(game.downTimer));
+    if(game.downTimer<=0){
+      game.eliminated=true;persistMemberState({hp:0,alive:false,downed:false,downed_at:null});
+      $("downed-overlay")?.classList.add("hidden");finishGame(false);return;
+    }
+  }
+  if(game.reviveInvuln>0)game.reviveInvuln=Math.max(0,game.reviveInvuln-dt);
+  const sprintInput=!game.downed&&(keys.ShiftLeft||keys.ShiftRight),crouch=keys.ControlLeft||keys.ControlRight;
   if(game.levelBang){
     if(game.stamina<=0)game.exhausted=true;
     else if(game.stamina>=36)game.exhausted=false;
   }
   const sprint=sprintInput&&game.stamina>0&&!(game.levelBang&&game.exhausted);
-  let speed=game.levelBang?(crouch?2.0:sprint?8.55:game.exhausted?3.35:4.15):(crouch?2.35:sprint?9.25:5.25);
+  let speed=game.downed?1.05:game.levelBang?(crouch?2.0:sprint?8.55:game.exhausted?3.35:4.15):(crouch?2.35:sprint?9.25:5.25);
   if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.dust)game.dust.rotation.y+=dt*.004;
@@ -1271,8 +1287,10 @@ function updateGame(dt){
     if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
   }
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
-  if(sprint)game.stamina=Math.max(0,game.stamina-(game.levelBang?31:30)*dt);
-  else game.stamina=Math.min(100,game.stamina+(game.levelBang?24:23)*dt);
+  if(!game.downed){
+    if(sprint)game.stamina=Math.max(0,game.stamina-(game.levelBang?31:30)*dt);
+    else game.stamina=Math.min(100,game.stamina+(game.levelBang?24:23)*dt);
+  }
   const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
   const move=new THREE.Vector3();
@@ -1290,9 +1308,9 @@ function updateGame(dt){
   const targetFov=sprint?80:crouch?70:75,previousFov=camera.fov;
   camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);
   if(Math.abs(camera.fov-previousFov)>.08)camera.updateProjectionMatrix();
-  camera.position.y=(crouch?1.18:1.65)+(move.lengthSq()>0?Math.sin(game.bobPhase)*(sprint ? .055 : crouch ? .012 : .025):0);
+  camera.position.y=game.downed?.72:(crouch?1.18:1.65)+(move.lengthSq()>0?Math.sin(game.bobPhase)*(sprint ? .055 : crouch ? .012 : .025):0);
   const player2=new THREE.Vector2(camera.position.x,camera.position.z);
-  if(game.mission?.phase==="collect"){
+  if(!game.downed&&game.mission?.phase==="collect"){
     game.pickups.forEach(item=>{
       if(item.collected)return;
       item.group.rotation.y+=dt*1.3;item.group.position.y=item.baseY+Math.sin(performance.now()*.002+item.index)*.12;
@@ -1301,18 +1319,18 @@ function updateGame(dt){
       }
     });
   }
-  if(game.mission?.phase==="relay"){
+  if(!game.downed&&game.mission?.phase==="relay"){
     game.relays.forEach(relay=>{
       if(!relay.activated){relay.group.rotation.y+=dt*.45;const core=relay.group.children[2];if(core)core.rotation.y+=dt*1.8;}
     });
   }
-  if(game.mission?.phase==="key"&&game.keyItem&&!game.keyItem.collected){
+  if(!game.downed&&game.mission?.phase==="key"&&game.keyItem&&!game.keyItem.collected){
     game.keyItem.group.visible=true;game.keyItem.group.rotation.y+=dt*1.8;game.keyItem.group.position.y=.95+Math.sin(performance.now()*.0025)*.12;
     if(player2.distanceTo(new THREE.Vector2(game.keyItem.group.position.x,game.keyItem.group.position.z))<1.8){
       game.keyItem.collected=true;scene.remove(game.keyItem.group);advanceMission("key");playTone(880,.22);
     }
   }
-  game.batteryCells.forEach(cell=>{
+  if(!game.downed)game.batteryCells.forEach(cell=>{
     if(cell.collected)return;
     cell.group.rotation.y+=dt*1.2;cell.group.position.y=.85+Math.sin(performance.now()*.002+cell.id.length)*.1;
     if(player2.distanceTo(new THREE.Vector2(cell.group.position.x,cell.group.position.z))<1.5){
@@ -1359,22 +1377,25 @@ function updateGame(dt){
       }
     }
     if(group.userData.eyeLights)group.userData.eyeLights.forEach(light=>light.intensity=chasing?.9:.34);
-    if(chasing&&playerDist<1.42&&game.hitCooldown<=0){
-      const damage=Math.ceil((game.levelBang?enemy.damage:enemy.damage*.88)*game.threatScale);
-      game.hp=Math.max(0,game.hp-damage);game.hitCooldown=game.levelBang?1.8:1.72;
-      playTone(54,.38,"sawtooth");if(game.hp<=0){finishGame(false);return;}
+    if(chasing&&!game.downed&&game.reviveInvuln<=0&&playerDist<1.42&&game.hitCooldown<=0){
+      // Two enemy strikes are enough to down a survivor.
+      const damage=game.stage==="level-!"?52:50;
+      game.hp=Math.max(0,game.hp-damage);game.hitCooldown=1.9;
+      playTone(54,.38,"sawtooth");
+      if(game.hp<=0){enterDownedState();if(!game.downed)return;}
     }
   }
   if(game.hitCooldown>0)game.hitCooldown-=dt;
   game.flickers.forEach(o=>{o.light.intensity=o.base*(Math.random()<.008?.04:(.86+Math.sin(performance.now()*.006+o.seed)*.14));});
+  if(game.multiplayer)updateRevive(dt);
   game.sendTimer-=dt;
   if(game.multiplayer&&realtimeChannel&&game.sendTimer<=0){
-    game.sendTimer=.1;realtimeChannel.send({type:"broadcast",event:"position",payload:{userId:user.id,username,characterId:selectedCharacter,x:camera.position.x,z:camera.position.z,yaw,ts:Date.now()}});
+    game.sendTimer=.1;realtimeChannel.send({type:"broadcast",event:"position",payload:{userId:user.id,username,characterId:selectedCharacter,x:camera.position.x,z:camera.position.z,yaw,downed:!!game.downed,ts:Date.now()}});
   }
   game.heartbeat-=dt;
   if(game.multiplayer&&game.heartbeat<=0&&activeServer){
     game.heartbeat=9;
-    supabase.from("backrooms_members").update({x:camera.position.x,z:camera.position.z,yaw,hp:Math.max(0,Math.round(game.hp)),alive:true,last_seen:new Date().toISOString()}).eq("server_id",activeServer.id).eq("user_id",user.id).then(({error})=>{if(error)console.warn(error.message);});
+    persistMemberState({x:camera.position.x,z:camera.position.z,yaw,hp:Math.max(0,Math.round(game.hp)),alive:!game.eliminated,downed:!!game.downed});
   }
   if(game.enemies?.length){
     const dangerDistance=Math.min(...game.enemies.map(enemy=>Math.hypot(camera.position.x-enemy.group.position.x,camera.position.z-enemy.group.position.z)));
