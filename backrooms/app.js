@@ -1224,10 +1224,16 @@ function resumeRunSequence(){
   if(!game?.levelBang||!game.trackSync||!gameActive)return;
   const sync=game.trackSync;
   if(game.multiplayer&&!isHost){
+    if(!sync.remoteAuthoritative||!sync.started||!sync.playing){
+      setRunPauseScreen(true,sync.started?"ホストが音楽を一時停止しています。再開されるまでお待ちください。":"ホストがRUN FOR YOUR LIFEを開始するまでお待ちください。");
+      setRunTrackStatus(sync.started?"HOST // TRACK PAUSED":"HOST // WAITING TO START");
+      return;
+    }
     if(runTrackWidget){
-      try{runTrackWidget.play();setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST");}
-      catch(error){setRunTrackStatus("LOCAL AUDIO UNAVAILABLE // WAIT FOR HOST");}
-    }else setRunTrackStatus("HOST // WAITING FOR SOUNDTRACK");
+      try{runTrackWidget.seekTo(sync.remotePositionMs||0);runTrackWidget.play();setRunTrackStatus("LOCAL AUDIO // RESYNC REQUESTED");}
+      catch(error){setRunTrackStatus("LOCAL AUDIO UNAVAILABLE // HOST TIMELINE ACTIVE");}
+    }else setRunTrackStatus("HOST TIMELINE ACTIVE // LOCAL AUDIO LOADING");
+    setRunPauseScreen(false);
     return;
   }
   if(sync.playing){
@@ -1270,6 +1276,7 @@ function resumeRunSequence(){
             game.runStartQueued=false;clearRunStartWatchdog();
             state.manual=false;state.remoteAuthoritative=false;state.audioFinished=false;
             state.started=true;state.playing=true;state.finished=false;gamePaused=false;
+            const button=$("run-pause-resume");if(button)button.disabled=false;
             setRunFallbackAvailable(false);setRunPauseScreen(false);
             setRunTrackStatus("LIVE // SOUNDTRACK SYNCHRONIZED");
             broadcastRunMusicSync(true);refreshRunTrackMeta();
