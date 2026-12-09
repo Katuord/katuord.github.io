@@ -527,7 +527,7 @@ function buildMonster(kind="stalker"){
   }
   g.scale.set(...profile.scale);g.userData.kind=kind;scene.add(g);return g;
 }
-function enemyCountForPlayers(players=1){return 2+Math.floor(Math.max(0,Math.min(8,players)-1)/2);}
+function enemyCountForPlayers(players=1){return 2+Math.min(6,Math.ceil((Math.max(1,Math.min(8,players))-1)*.85));}
 function spawnMazeEnemies(candidates,startPos,rng){
   game.enemies=[];
   const count=enemyCountForPlayers(game.playerCount||1),kinds=["stalker","crawler","warden","hollow","crawler"];
@@ -550,10 +550,13 @@ function spawnRunEnemies(){
   const count=enemyCountForPlayers(game.playerCount||1),kinds=["stalker","crawler","warden","hollow","crawler"];
   for(let i=0;i<count;i++){
     const kind=kinds[i%kinds.length],group=buildMonster(kind);
-    const lane=[-2.6,0,2.6,-3.8,3.8][i%5],row=Math.floor(i/5);
-    const x=lane,z=-18-row*34-(i%3)*6;
-    group.scale.multiplyScalar(1.08);group.position.set(x,0,z);
-    game.enemies.push({group,kind,patrol:{x,z:28},alert:999,pathTimer:.2*i,path:[],phase:i*1.7,speed:{stalker:1,crawler:1.15,warden:.86,hollow:1.04}[kind],damage:{stalker:22,crawler:16,warden:25,hollow:19}[kind],detection:1});
+    // Place all runners behind the player so they pursue in the same direction.
+    const lane=[-2.4,0,2.4,-3.5,3.5][i%5],row=Math.floor(i/5);
+    const x=lane,z=34+row*11+(i%3);
+    group.scale.multiplyScalar(kind==="warden"?1.16:1.08);group.position.set(x,0,z);
+    game.enemies.push({group,kind,patrol:{x,z:z+4},alert:999,pathTimer:.2*i,path:[],phase:i*1.7,
+      speed:{stalker:1.08,crawler:1.14,warden:.92,hollow:1.04}[kind],
+      damage:{stalker:19,crawler:15,warden:21,hollow:17}[kind],detection:1,runChase:true});
   }
   game.monster=game.enemies[0]?.group||null;return game.enemies;
 }
@@ -753,7 +756,7 @@ function buildRunStage(){
   const targets=missionTargets("level-!",players),runLength=460+extra*52,runEnd=-410-extra*52,runWidth=12.2+extra*1.2;
   game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
   game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;
-  game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
+  game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   scene.background=new THREE.Color(0x100504);scene.fog=new THREE.Fog(0x1c0706,13,82);
   const floorMat=new THREE.MeshStandardMaterial({map:makeTexture("#49332f","#d65a43",3,46),roughness:.95});
   const runWallTex=makeWallTexture(0x57312f);
@@ -786,11 +789,36 @@ function buildRunStage(){
   for(let z=-14;z>runEnd;z-=27){const mark=new THREE.Mesh(new THREE.BoxGeometry(1.35,.016,.32),floorMarkMat);mark.position.set(0,.012,z);scene.add(mark);}
 
   const obstacleMat=new THREE.MeshStandardMaterial({color:0x282522,roughness:.97});
-  const obstacleCount=23+extra*3;
+  const hazardMetal=new THREE.MeshStandardMaterial({color:0x343633,metalness:.62,roughness:.46});
+  const hazardWarning=new THREE.MeshStandardMaterial({color:0x6f211b,emissive:0xff2819,emissiveIntensity:1.3,roughness:.4});
+  const obstacleCount=18+extra*2;
   for(let i=0;i<obstacleCount;i++){
-    const z=8-i*((runLength-64)/Math.max(1,obstacleCount-1)),side=i%2===0?-1:1,w=1.05+rng()*1.5,h=1.15+rng()*.7;
-    const box=new THREE.Mesh(new THREE.BoxGeometry(w,h,1.05),obstacleMat);box.position.set(side*(2.7+rng()*.45),h/2,z);scene.add(box);
-    game.obstacles.push({x:box.position.x,z:box.position.z,hx:w/2+.26,hz:.86});
+    const z=2-i*((runLength-74)/Math.max(1,obstacleCount-1)),side=i%2===0?-1:1,w=1.05+rng()*1.25,h=1.0+rng()*.62;
+    const box=new THREE.Mesh(new THREE.BoxGeometry(w,h,1.05),obstacleMat);box.position.set(side*(3.15+rng()*.38),h/2,z);scene.add(box);
+    game.obstacles.push({x:box.position.x,z:box.position.z,hx:w/2+.24,hz:.78,active:true,mesh:box,kind:"debris"});
+  }
+  // Moving hazards show a warning before they enter the route.
+  const hazardCount=5+extra;
+  for(let i=0;i<hazardCount;i++){
+    const z=-12-i*((runLength-92)/Math.max(1,hazardCount-1));
+    const kind=i%2===0?"falling-beam":"crossing-cart";
+    const group=new THREE.Group();
+    if(kind==="falling-beam"){
+      const beam=new THREE.Mesh(new THREE.BoxGeometry(3.5,.34,.62),hazardMetal);beam.castShadow=true;beam.receiveShadow=true;group.add(beam);
+      for(const x of [-1.58,1.58]){const bracket=new THREE.Mesh(new THREE.BoxGeometry(.12,.42,.16),hazardWarning);bracket.position.set(x,.26,0);group.add(bracket);}
+      group.position.set(i%4===0?-2.7:2.7,3.48,z);
+    }else{
+      const body=new THREE.Mesh(new THREE.BoxGeometry(1.55,1.08,1.25),hazardMetal);body.position.y=.62;body.castShadow=true;body.receiveShadow=true;group.add(body);
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.72,.12,.05),hazardWarning);lamp.position.set(0,.78,-.64);group.add(lamp);
+      const wheelGeo=new THREE.CylinderGeometry(.16,.16,.12,10);
+      for(const x of [-.62,.62])for(const zOff of [-.42,.42]){const wheel=new THREE.Mesh(wheelGeo,hazardMetal);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.18,zOff);group.add(wheel);}
+      group.position.set((i%4===1?1:-1)*(game.runHalfWidth-1.2),0,z);
+    }
+    scene.add(group);
+    const warning=new THREE.Mesh(new THREE.RingGeometry(.75,1.15,24),new THREE.MeshBasicMaterial({color:0xff3a26,transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));
+    warning.rotation.x=-Math.PI/2;warning.position.set(group.position.x,.025,z);scene.add(warning);
+    game.hazards.push({kind,group,warning,phase:"idle",timer:0,progress:0,originX:group.position.x,
+      hx:kind==="falling-beam"?1.95:1.0,hz:kind==="falling-beam"?.48:.9,active:false,hitbox:false,seed:rng()*10});
   }
   camera.position.set(0,1.65,28);yaw=0;pitch=0;camera.rotation.set(0,0,0,"YXZ");
   for(let i=0;i<targets.items;i++){
@@ -824,7 +852,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -843,8 +871,10 @@ function startGame(stage,multiplayer){
 function blocked(x,z){
   if(!game)return true;
   if(game.levelBang){
-    if(Math.abs(x)>(game.runHalfWidth||5.2)||z>32||z<(game.runEnd||-410)-12)return true;
-    return game.obstacles.some(o=>Math.abs(x-o.x)<o.hx&&Math.abs(z-o.z)<o.hz);
+    if(Math.abs(x)>(game.runHalfWidth||5.2)||z>62||z<(game.runEnd||-410)-12)return true;
+    const debris=game.obstacles.some(o=>o.active!==false&&Math.abs(x-o.x)<o.hx&&Math.abs(z-o.z)<o.hz);
+    const hazards=(game.hazards||[]).some(o=>o.hitbox&&Math.abs(x-o.group.position.x)<o.hx&&Math.abs(z-o.group.position.z)<o.hz);
+    return debris||hazards;
   }
   const {grid,gridSize:n,tile}=game;
   const samples=[[0,0],[.28,0],[-.28,0],[0,.28],[0,-.28]];
@@ -923,6 +953,7 @@ function updateHUD(){
   else{count=1;total=1;detail="出口を目指せ";}
   $("hud-objective-text").textContent=(game.levelBang?"追跡者を振り切れ　・　":"")+detail;
   const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state"),skill=$("hud-skill-state"),battery=$("battery-fill");
+  const fatigue=$("hud-fatigue");if(fatigue)fatigue.textContent=game.levelBang?(game.exhausted?"EXHAUSTED // RECOVER STAMINA":game.stamina<28?"LOW STAMINA // PACE YOUR SPRINTS":"SPRINT METER // MANAGE YOUR BREATH"):"";
   if(phaseEl)phaseEl.textContent=phase;
   if(progressText)progressText.textContent=detail;
   if(bar)bar.style.width=Math.max(0,Math.min(100,count/Math.max(1,total)*100))+"%";
@@ -1033,13 +1064,55 @@ function findMazePath(fromX,fromZ,toX,toZ){
   while(cur!==-1){const r=Math.floor(cur/n),c=cur%n;path.push(gridWorld(r,c,n,tile));cur=parent[cur];}
   return path.reverse();
 }
+function updateRunHazards(dt){
+  if(!game?.hazards?.length)return;
+  const playerZ=camera.position.z,now=performance.now()*.001;
+  for(const hazard of game.hazards){
+    const ahead=playerZ-hazard.group.position.z;
+    if(hazard.phase==="idle"&&ahead>=0&&ahead<21){
+      hazard.phase="warning";hazard.timer=1.15;hazard.warning.visible=true;
+      toast(hazard.kind==="falling-beam"?"WARNING // STRUCTURE COLLAPSE":"WARNING // MOVING DEBRIS",1600);
+    }
+    if(hazard.phase==="warning"){
+      hazard.timer-=dt;
+      hazard.warning.material.opacity=.18+.34*(.5+.5*Math.sin(now*15+hazard.seed));
+      hazard.warning.scale.setScalar(1+.16*Math.sin(now*8+hazard.seed));
+      if(hazard.timer<=0){hazard.phase="moving";hazard.progress=0;hazard.hitbox=true;playTone(hazard.kind==="falling-beam"?68:92,.25,"sawtooth");}
+    }else if(hazard.phase==="moving"){
+      if(hazard.kind==="falling-beam"){
+        hazard.progress=Math.min(1,hazard.progress+dt*.78);
+        const t=hazard.progress,ease=t*t*(3-2*t);
+        hazard.group.position.y=3.48-2.58*ease;
+        hazard.group.rotation.z=(hazard.originX>0?-1:1)*.08*ease;
+        if(t>=1){hazard.phase="settled";hazard.timer=3.5;}
+      }else{
+        hazard.progress=Math.min(1,hazard.progress+dt*.72);
+        const t=hazard.progress,ease=t*t*(3-2*t);
+        const direction=hazard.originX>0?-1:1;
+        hazard.group.position.x=hazard.originX+direction*(Math.max(0,game.runHalfWidth-1.7)*2*ease);
+        hazard.group.rotation.z=Math.sin(t*Math.PI*5)*.08;
+        if(t>=1){hazard.phase="settled";hazard.timer=2.8;}
+      }
+      hazard.warning.material.opacity=.12;
+    }else if(hazard.phase==="settled"){
+      hazard.timer-=dt;
+      if(hazard.timer<=0){hazard.phase="cleared";hazard.hitbox=false;hazard.warning.visible=false;if(hazard.kind==="crossing-cart")hazard.group.visible=false;}
+    }
+  }
+}
 function updateGame(dt){
   if(!game||!gameActive||gamePaused)return;
-  const sprint=(keys.ShiftLeft||keys.ShiftRight)&&game.stamina>0,crouch=keys.ControlLeft||keys.ControlRight;
-  let speed=crouch?2.35:sprint?9.25:5.25;
+  const sprintInput=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight;
+  if(game.levelBang){
+    if(game.stamina<=0)game.exhausted=true;
+    else if(game.stamina>=28)game.exhausted=false;
+  }
+  const sprint=sprintInput&&game.stamina>0&&!(game.levelBang&&game.exhausted);
+  let speed=game.levelBang?(crouch?2.0:sprint?8.55:game.exhausted?3.35:4.15):(crouch?2.35:sprint?9.25:5.25);
   if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.dust)game.dust.rotation.y+=dt*.004;
+  if(game.levelBang)updateRunHazards(dt);
   if(game.flashlight?.visible&&game.battery>0){
     game.battery=Math.max(0,game.battery-.24*dt);
     const charge=game.battery/100;
@@ -1051,7 +1124,8 @@ function updateGame(dt){
     if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
   }
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
-  if(sprint)game.stamina=Math.max(0,game.stamina-30*dt);else game.stamina=Math.min(100,game.stamina+23*dt);
+  if(sprint)game.stamina=Math.max(0,game.stamina-(game.levelBang?31:30)*dt);
+  else game.stamina=Math.min(100,game.stamina+(game.levelBang?24:23)*dt);
   const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
   const move=new THREE.Vector3();
@@ -1129,8 +1203,13 @@ function updateGame(dt){
     const step=base*(playerDist<8?1.16:1)*dt;
     if(dist>.45){
       const nx=m.x+dx/Math.max(dist,.01)*step,nz=m.z+dz/Math.max(dist,.01)*step;
-      if(!blocked(nx,m.z))m.x=nx;
-      if(!blocked(m.x,nz))m.z=nz;
+      if(game.levelBang){
+        m.x=THREE.MathUtils.clamp(nx,-(game.runHalfWidth||5.2)+.5,(game.runHalfWidth||5.2)-.5);
+        m.z=THREE.MathUtils.clamp(nz,(game.runEnd||-410)+8,59);
+      }else{
+        if(!blocked(nx,m.z))m.x=nx;
+        if(!blocked(m.x,nz))m.z=nz;
+      }
     }
     if(group.userData.eyeLights)group.userData.eyeLights.forEach(light=>light.intensity=chasing?.9:.34);
     if(chasing&&playerDist<1.42&&game.hitCooldown<=0){
