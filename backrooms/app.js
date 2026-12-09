@@ -36,6 +36,8 @@ const stageNames = {
  "level-37":"LEVEL 37 / THE POOLROOMS"
 };
 const characterNames = {mika:"MIKA",ren:"REN",yui:"YUI"};
+const STAGE_ORDER=["level-0","level-!","level-1","level-2","level-37"];
+function getNextStageId(stage){const index=STAGE_ORDER.indexOf(stage);return index>=0&&index<STAGE_ORDER.length-1?STAGE_ORDER[index+1]:null;}
 let user = null, username = "SURVIVOR", authMode = "login", selectedCharacter = "mika";
 let selectedStage = "level-0", activeServer = null, isHost = false, realtimeChannel = null, gameMode = "solo";
 let renderer, scene, camera, clock, game = null, gameActive = false, quality = localStorage.getItem("br_quality") || (((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?"low":"medium");
@@ -163,6 +165,7 @@ $("result-retry").addEventListener("click",()=>{
   $("game-result").classList.add("hidden");
   startGame(game?.stage||selectedStage,!!activeServer);
 });
+$("result-next").addEventListener("click",advanceToNextStage);
 $("result-exit").addEventListener("click",async()=>{
   $("game-result").classList.add("hidden");
   if(activeServer){await leaveRoom(true);return;}
@@ -220,6 +223,7 @@ async function openRoomChannel(){
   realtimeChannel
     .on("broadcast",{event:"position"},({payload})=>receiveRemotePosition(payload))
     .on("broadcast",{event:"run_music_sync"},({payload})=>receiveRunMusicSync(payload))
+    .on("broadcast",{event:"stage_transition"},({payload})=>receiveStageTransition(payload))
     .on("broadcast",{event:"player_state"},({payload})=>handleRemotePlayerState(payload))
     .on("broadcast",{event:"revive_progress"},({payload})=>handleReviveProgress(payload))
     .on("broadcast",{event:"revive_cancel"},({payload})=>handleReviveCancel(payload))
@@ -229,7 +233,7 @@ async function openRoomChannel(){
       if(payload.new)applyMissionSnapshot(payload.new);
     })
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"backrooms_servers",filter:"id=eq."+activeServer.id},async payload=>{
-      if(payload.new){activeServer.owner_id=payload.new.owner_id;activeServer.status=payload.new.status;isHost=payload.new.owner_id===user.id;}
+      if(payload.new){activeServer.owner_id=payload.new.owner_id;activeServer.status=payload.new.status;activeServer.stage_id=payload.new.stage_id;isHost=payload.new.owner_id===user.id;}
       if(payload.new?.status==="playing"&&!gameActive){await updateLobby();if(!gameActive)startGame(payload.new.stage_id,true);}
       else if(payload.new?.status==="closed")toast("ホストがセッションを終了しました。");
       else updateLobby();
@@ -995,8 +999,21 @@ const RUN_MUSIC_CUES=[
   {at:.525,id:"power-drop",intensity:1.12},
   {at:.655,id:"alarm-surge",intensity:1.32},
   {at:.795,id:"final-pursuit",intensity:1.46},
-  {at:.925,id:"exit-burn",intensity:1.55}
+  {at:.925,id:"exit-burn",intensity:1.62}
 ];
+function getRunIntensityAt(progress){
+  const p=Math.max(0,Math.min(1,Number(progress)||0));
+  let previous={at:0,intensity:.82};
+  for(const cue of RUN_MUSIC_CUES){
+    if(p<=cue.at){
+      const span=Math.max(.0001,cue.at-previous.at);
+      const t=Math.max(0,Math.min(1,(p-previous.at)/span));
+      return previous.intensity+(cue.intensity-previous.intensity)*t;
+    }
+    previous=cue;
+  }
+  return previous.intensity;
+}
 function formatTrackTime(ms){
   const seconds=Math.max(0,Math.floor((Number(ms)||0)/1000));
   return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
@@ -1064,6 +1081,15 @@ function broadcastRunMusicSync(force=false){
     progress:Number(sync.progress)||0,playing:!!sync.playing,started:!!sync.started,finished:!!sync.finished,manual:!!sync.manual
   }});
 }
+function receiveStageTransition(payload){
+  const nextStage=payload?.stage;
+  if(!game?.multiplayer||!nextStage||payload?.hostId===user?.id||!STAGE_ORDER.includes(nextStage))return;
+  if(activeServer?.owner_id&&payload.hostId!==activeServer.owner_id)return;
+  if(game.stage===nextStage&&gameActive)return;
+  if(activeServer)activeServer.stage_id=nextStage;
+  startGame(nextStage,true);
+  toast("HOST TRANSITION // "+(stageNames[nextStage]||nextStage).toUpperCase(),3000);
+}
 function fireRunMusicCue(cue,index){
   if(!game?.levelBang)return;
   game.runIntensityTarget=cue.intensity;
@@ -1074,18 +1100,18 @@ function fireRunMusicCue(cue,index){
   }else if(cue.id==="warning-rise"){
     game.powerBlackout=.12;playTone(92,.24,"triangle");
   }else if(cue.id==="chase-drive"){
-    game.enemies.forEach(e=>{e.musicBoost=1.14;});playTone(118,.2,"sawtooth");
+    game.enemies.forEach(e=>{e.musicBoost=.96;});playTone(118,.2,"sawtooth");
   }else if(cue.id==="impact-wave"){
     game.powerBlackout=.18;
     game.hazards.forEach((h,i)=>{if(h.phase==="idle"&&i%2===0)h.musicAt=Math.min(h.musicAt??.5,(game.trackSync.progress||cue.at)+.02);});
     playTone(48,.42,"sawtooth");
   }else if(cue.id==="power-drop"){
-    game.powerBlackout=.72;game.enemies.forEach(e=>{e.musicBoost=1.22;});playTone(42,.3,"triangle");
+    game.powerBlackout=.72;game.enemies.forEach(e=>{e.musicBoost=.92;});playTone(42,.3,"triangle");
   }else if(cue.id==="alarm-surge"){
     game.hazards.forEach(h=>{if(h.phase==="idle")h.musicAt=Math.min(h.musicAt??.8,(game.trackSync.progress||cue.at)+.03);});
     game.powerBlackout=.2;playTone(138,.22,"sawtooth");
   }else if(cue.id==="final-pursuit"){
-    game.enemies.forEach(e=>{e.musicBoost=1.38;});game.runIntensityTarget=1.52;playTone(54,.45,"sawtooth");
+    game.enemies.forEach(e=>{e.musicBoost=.88;});game.runIntensityTarget=1.62;playTone(54,.45,"sawtooth");
   }else if(cue.id==="exit-burn"){
     game.powerBlackout=.08;game.runIntensityTarget=1.62;playTone(190,.24,"triangle");
   }
@@ -1115,6 +1141,8 @@ function updateRunMusicSync(dt){
   while(sync.cueIndex<RUN_MUSIC_CUES.length&&sync.progress>=RUN_MUSIC_CUES[sync.cueIndex].at){
     fireRunMusicCue(RUN_MUSIC_CUES[sync.cueIndex],sync.cueIndex);sync.cueIndex++;
   }
+  game.runIntensityTarget=getRunIntensityAt(sync.progress);
+  game.runIntensity=THREE.MathUtils.damp(game.runIntensity??.82,game.runIntensityTarget,2.0,dt);
   if(sync.manual)setRunTrackStatus("MANUAL CLOCK // "+RUN_SONG_BPM+" BPM");
   else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":sync.localAudioPlaying?"HOST SYNC // LOCAL AUDIO PLAYING":"HOST SYNC // CLICK PLAY FOR AUDIO");
   else if(sync.audioFinished)setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
@@ -1238,6 +1266,7 @@ function buildRunStage(){
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];
   game.mission={phase:"escape",item_count:0,item_target:0,relay_count:0,relay_target:0,activated_relays:[],collected_items:[],key_found:true};
   game.trackSync={positionMs:0,durationMs:199000,progress:0,playing:false,started:false,manual:false,remoteAuthoritative:false,cueIndex:0,beatIndex:-1,beatPulse:0,lastBroadcastAt:0,uiTimer:0,finished:false,audioFinished:false};
+  game.runIntensity=.82;game.runIntensityTarget=.82;
   scene.background=new THREE.Color(0x100506);scene.fog=new THREE.Fog(0x210708,18,112);
   const floorTex=makeRunCarpetTexture();
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:.98,metalness:0});
@@ -1344,7 +1373,10 @@ function startGame(stage,multiplayer){
   if(stage==="level-!")initRunTrackWidget();else resetRunTrackForNonRunStage();
   toggleFlashlight(true);
   $("hud-level").textContent=stageNames[stage]||stage.toUpperCase();
-  $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
+  $("hud-character").textContent=stage==="level-!"?"RUN SEQUENCE / AUTO RUN":(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
+  $("game-ui").classList.toggle("run-mode",stage==="level-!");
+  $("touch-controls")?.classList.toggle("run-mode",stage==="level-!");
+  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // AUTO RUN<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
   updateHUD();renderPerformanceToggle();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
@@ -1594,15 +1626,16 @@ function updateHUD(){
     const routeLength=Math.max(1,28-(game.runEnd||-1031));
     const progress=Math.max(0,Math.min(1,(28-camera.position.z)/routeLength));
     $("hud-objective-title").textContent="RUN FOR YOUR LIFE // ESCAPE";
-    $("hud-objective-text").textContent="走り続けろ。止まるな。出口まで逃げ切れ。";
+    $("hud-objective-text").textContent="音楽に合わせて走り続けろ。出口まで逃げ切れ。";
     const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar");
     if(phaseEl)phaseEl.textContent="PURSUIT // ACTIVE";
     if(progressText)progressText.textContent=Math.floor(progress*100)+"% // ROUTE CLEARED";
     if(bar)bar.style.width=(progress*100)+"%";
     const lamp=$("hud-light-state"),skill=$("hud-skill-state"),battery=$("battery-fill");
-    const fatigue=$("hud-fatigue");if(fatigue)fatigue.textContent=game.downed?"DOWNED // WAIT FOR REVIVE":game.exhausted?"EXHAUSTED // RECOVER STAMINA":game.stamina<28?"LOW STAMINA // PACE YOUR SPRINTS":"KEEP MOVING // DO NOT STOP";
+    const drive=Math.max(0,Math.min(1,((game.runIntensity??.82)-.82)/.8));
+    const fatigue=$("hud-fatigue");if(fatigue)fatigue.textContent=game.downed?"DOWNED // WAIT FOR REVIVE":"MUSIC DRIVE // "+Math.round(drive*100)+"%";
     if(lamp)lamp.textContent=(game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF")+" · BAT "+Math.ceil(game.battery)+"%";
-    if(skill){const remaining=Math.ceil(Math.max(0,game.abilityCooldown||0));skill.textContent="Q // "+(remaining>0?"RECHARGE "+remaining+"s":"READY");}
+    if(skill)skill.textContent="SKILLS // DISABLED";
     if(battery)battery.style.width=Math.max(0,Math.min(100,game.battery))+"%";
     const enemyCount=$("hud-enemy-count");if(enemyCount)enemyCount.textContent=String(game.enemies?.length||0).padStart(2,"0");
     const party=$("hud-party-count");if(party)party.textContent=String(game.playerCount||1).padStart(2,"0");
@@ -1670,7 +1703,7 @@ function addScanMarker(x,z,label,color="#c6e9a8"){
   game.scanMarkers.push(sprite);
 }
 function useAbility(){
-  if(!game||!gameActive)return;
+  if(!game||!gameActive||game.levelBang)return;
   if(game.downed){toast("DOWNED // ABILITY UNAVAILABLE");return;}
   if(game.abilityCooldown>0){toast("ABILITY RECHARGING // "+Math.ceil(game.abilityCooldown)+"s");return;}
   if(selectedCharacter==="mika"){game.abilityTime=5.2;game.abilityCooldown=27;game.stamina=Math.min(100,game.stamina+38);toast("AFTERIMAGE // VELOCITY UNBOUND");playTone(265,.24,"sawtooth");}
@@ -1720,9 +1753,54 @@ function finishGame(success){
   $("result-text").textContent=game.levelBang
     ?(success?"LEVEL ! の終点まで走り切った。":"追跡者に捕まった。息を整えて、もう一度走れ。")
     :(success?"あなたは "+(stageNames[game.stage]||game.stage)+" から脱出した。生還記録が更新された。":"暗闇の中で足音が止まった。もう一度挑戦するか、別の経路を探せ。");
+  const nextStage=success?getNextStageId(game.stage):null;
+  const nextButton=$("result-next");
+  if(nextButton){nextButton.classList.toggle("hidden",!nextStage||(game.multiplayer&&!isHost));nextButton.disabled=false;}
+  if(success&&nextStage){
+    $("result-text").textContent=game.multiplayer
+      ?(isHost?"クリア！ 次は "+stageNames[nextStage]+"。パーティ全員を次のステージへ進めますか？":"クリア！ ホストが次のステージへ進むと、自動的に合流します。")
+      :"クリア！ 次は "+stageNames[nextStage]+"。次のステージへ進みますか？";
+  }else if(success){
+    $("result-text").textContent="全ステージをクリアした。ここで終了するか、もう一度挑戦できる。";
+  }
   $("result-retry").textContent="もう一度挑戦";
   playTone(success?520:75,.55,success?"sine":"triangle");
   if(success&&game.multiplayer&&realtimeChannel)realtimeChannel.send({type:"broadcast",event:"event",payload:{type:"escaped",userId:user.id,username}});
+}
+async function advanceToNextStage(){
+  if(!game)return;
+  const nextStage=getNextStageId(game.stage);
+  if(!nextStage)return toast("ALL STAGES CLEARED // おめでとう！",3200);
+  const multiplayer=!!game.multiplayer;
+  if(multiplayer&&!isHost)return toast("次のステージはホストが選択します。",3000);
+  const button=$("result-next");if(button)button.disabled=true;
+  try{
+    if(multiplayer){
+      const serverId=activeServer?.id;
+      if(!serverId||!realtimeChannel)throw new Error("セッション接続を確認できません。");
+      if(nextStage!=="level-!"){
+        const {error:missionError}=await supabase.rpc("backrooms_init_mission",{p_server:serverId,p_stage:nextStage});
+        if(missionError)throw missionError;
+      }
+      activeServer.stage_id=nextStage;activeServer.status="playing";
+      selectedStage=nextStage;
+      startGame(nextStage,true);
+      if(!gameActive||game?.stage!==nextStage)throw new Error("次のステージを開始できませんでした。");
+      let broadcastFailed=false;
+      try{await realtimeChannel.send({type:"broadcast",event:"stage_transition",payload:{stage:nextStage,hostId:user?.id}});}
+      catch(error){broadcastFailed=true;console.warn("stage broadcast:",error);}
+      const {error:updateError}=await supabase.from("backrooms_servers").update({stage_id:nextStage,status:"playing"}).eq("id",serverId).eq("owner_id",user.id);
+      if(updateError){console.warn("stage server update:",updateError.message);toast("ステージは開始しましたが、サーバー情報の保存に失敗しました。",4500);}
+      else if(broadcastFailed)toast("ステージは開始しました。参加者の同期を確認してください。",4000);
+      else toast("NEXT STAGE // "+stageNames[nextStage],2600);
+    }else{
+      selectedStage=nextStage;startGame(nextStage,false);
+    }
+  }catch(error){
+    console.error("next stage transition:",error);
+    if(button)button.disabled=false;
+    toast("次のステージへ進めませんでした: "+(error?.message||error),4500);
+  }
 }
 function findMazePath(fromX,fromZ,toX,toZ){
   const {grid,n,tile}=game,cell=(x,z)=>({c:Math.round(x/tile+(n-1)/2),r:Math.round(z/tile+(n-1)/2)});
@@ -1797,15 +1875,15 @@ function updateGame(dt){
     }
   }
   if(game.reviveInvuln>0)game.reviveInvuln=Math.max(0,game.reviveInvuln-dt);
-  const sprintInput=!game.downed&&(keys.ShiftLeft||keys.ShiftRight),crouch=keys.ControlLeft||keys.ControlRight;
-  if(game.levelBang){
-    if(game.stamina<=0)game.exhausted=true;
-    else if(game.stamina>=36)game.exhausted=false;
-  }
-  const sprint=sprintInput&&game.stamina>0&&!(game.levelBang&&game.exhausted);
-  let speed=game.downed?1.05:game.levelBang?(crouch?2.0:sprint?8.55:game.exhausted?3.35:4.15):(crouch?2.35:sprint?9.25:5.25);
-  if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
-  if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
+  const runMode=!!game.levelBang;
+  const runDrive=runMode?THREE.MathUtils.clamp(((game.runIntensity??.82)-.82)/.8,0,1):0;
+  const sprintInput=!game.downed&&(keys.ShiftLeft||keys.ShiftRight);
+  const crouch=!runMode&&(keys.ControlLeft||keys.ControlRight);
+  if(runMode){game.stamina=100;game.exhausted=false;}
+  const sprint=!game.downed&&(runMode||(sprintInput&&game.stamina>0));
+  let speed=game.downed?1.05:runMode?(6.4+runDrive*1.9):(crouch?2.35:sprint?9.25:5.25);
+  if(game.abilityTime>0&&!runMode){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
+  if(game.scanTime>0&&!runMode){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.dust)game.dust.rotation.y+=dt*.004;
   if(game.levelBang)updateRunHazards(dt);
   if(game.flashlight?.visible&&game.battery>0){
@@ -1820,15 +1898,17 @@ function updateGame(dt){
     const unstable=charge<.14?(.72+.28*Math.abs(Math.sin(performance.now()*.047))):1;
     const baseIntensity=quality==="low"?240:quality==="medium"?310:370;
     const stutter=game.torchGlitch>0?(Math.floor(performance.now()/42)%2===0?.045:.62):1;
-    game.flashlight.intensity=baseIntensity*(.72+.28*charge)*unstable*stutter;
-    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=((quality==="low"?.022:.026)+.008*charge)*stutter;
-    if(game.flashlightFill)game.flashlightFill.intensity=(quality==="low"?1.1:1.35)*(.72+.28*charge);
+    const musicFlash=runMode?Math.max(0,game.trackSync?.beatPulse||0)*(.35+runDrive*.72):0;
+    game.flashlight.intensity=baseIntensity*(.72+.28*charge)*unstable*stutter*(1+musicFlash);
+    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=((quality==="low"?.022:.026)+.008*charge)*stutter*(1+musicFlash*.16);
+    if(game.flashlightFill)game.flashlightFill.intensity=(quality==="low"?1.1:1.35)*(.72+.28*charge)*(1+musicFlash*.24);
     if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
   }
-  if(game.abilityCooldown>0)game.abilityCooldown-=dt;
-  if(!game.downed){
-    if(sprint)game.stamina=Math.max(0,game.stamina-(game.levelBang?31:30)*dt);
-    else game.stamina=Math.min(100,game.stamina+(game.levelBang?24:23)*dt);
+  if(!runMode&&game.abilityCooldown>0)game.abilityCooldown-=dt;
+  if(runMode){game.stamina=100;game.exhausted=false;}
+  else if(!game.downed){
+    if(sprint)game.stamina=Math.max(0,game.stamina-30*dt);
+    else game.stamina=Math.min(100,game.stamina+23*dt);
   }
   const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
@@ -1841,10 +1921,10 @@ function updateGame(dt){
     if(!blocked(nx,camera.position.z))camera.position.x=nx;
     if(!blocked(camera.position.x,nz))camera.position.z=nz;
     game.stepTimer-=dt;
-    if(game.stepTimer<=0){game.stepTimer=sprint?.31:.5;if(settings.audio)playTone(42+Math.random()*20,.035,"triangle");}
+    if(game.stepTimer<=0){game.stepTimer=runMode ? (.34-runDrive*.08) : sprint ? .31 : .5;if(settings.audio)playTone(42+Math.random()*20,.035,"triangle");}
   }
   game.bobPhase+=dt*(sprint?14:crouch?6:9);
-  const targetFov=sprint?80:crouch?70:75,previousFov=camera.fov;
+  const targetFov=game.downed?72:runMode?77+runDrive*8:sprint?80:crouch?70:75,previousFov=camera.fov;
   camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);
   if(Math.abs(camera.fov-previousFov)>.08)camera.updateProjectionMatrix();
   camera.position.y=game.downed?.72:(crouch?1.18:1.65)+(move.lengthSq()>0?Math.sin(game.bobPhase)*(sprint ? .055 : crouch ? .012 : .025):0);
@@ -1921,11 +2001,11 @@ function updateGame(dt){
     const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz);
     group.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
     const difficulty=game.stage==="level-37"?1.82:2.15;
-    let base=(game.levelBang?4.75:chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
+    let base=(game.levelBang?4.2:chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
     if(enemy.kind==="crawler")base*=.84+.3*(.5+.5*Math.sin(monsterTime*.8));
     if(enemy.kind==="hollow")base*=.78+.16*Math.sin(monsterTime*.42);
     if(enemy.kind==="warden")base*=.92;
-    if(game.levelBang)base*=enemy.musicBoost||1;
+    if(game.levelBang)base*=Math.max(.78,1-runDrive*.18)*(enemy.musicBoost||1);
     const desiredX=dist>.45?dx/Math.max(dist,.01)*base:0;
     const desiredZ=dist>.45?dz/Math.max(dist,.01)*base:0;
     const accel=chasing?(enemy.kind==="crawler"?5.8:enemy.kind==="warden"?2.2:3.8):1.15;
@@ -1956,13 +2036,19 @@ function updateGame(dt){
       o.burst-=dt;o.step=(o.step??0)-dt;
       if(o.step<=0){o.value=Math.random()<.34?.018:.16+Math.random()*.52;o.step=.022+Math.random()*.075;}
     }else{
-      o.value=.9+.08*Math.sin(performance.now()*.004+o.seed);
-      if(o.timer<=0){o.timer=.55+Math.random()*3.7;if(Math.random()<.74){o.burst=.055+Math.random()*.22;o.step=0;}}
+      o.value=game.levelBang?.78+.22*Math.sin(performance.now()*.004+o.seed):.9+.08*Math.sin(performance.now()*.004+o.seed);
+      if(o.timer<=0){
+        o.timer=game.levelBang?.28+Math.random()*(1.15-runDrive*.55):.55+Math.random()*3.7;
+        const burstChance=game.levelBang?.30+runDrive*.54:.74;
+        if(Math.random()<burstChance){o.burst=.055+Math.random()*(game.levelBang?.22+runDrive*.16:.22);o.step=0;}
+      }
     }
-    const beatLift=game.levelBang?Math.max(0,game.trackSync?.beatPulse||0)*.34:0;
+    const beatLift=game.levelBang?Math.max(0,game.trackSync?.beatPulse||0)*(.38+runDrive*.82):0;
+    const musicWave=game.levelBang&&game.trackSync?.playing?Math.pow(Math.max(0,Math.sin(((game.trackSync.positionMs||0)/RUN_SONG_BEAT_MS)*Math.PI*2)),8)*(.08+runDrive*.42):0;
     const blackout=game.levelBang&&game.powerBlackout>0?.025:1;
-    if(o.light)o.light.intensity=o.base*o.value*(1+beatLift)*blackout;
-    if(o.material)o.material.emissiveIntensity=o.materialBase*o.value*(1+beatLift)*blackout;
+    const musicPulse=1+beatLift+musicWave;
+    if(o.light)o.light.intensity=o.base*o.value*musicPulse*blackout;
+    if(o.material)o.material.emissiveIntensity=o.materialBase*o.value*musicPulse*blackout;
   });
   if(game.multiplayer)updateRevive(dt);
   game.sendTimer-=dt;
@@ -2018,7 +2104,7 @@ document.addEventListener("keydown",e=>{
   if(gameActive){
     if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();
     if(e.code==="KeyF"&&!e.repeat)toggleFlashlight();
-    if(e.code==="KeyQ"&&!e.repeat)useAbility();
+    if(e.code==="KeyQ"&&!e.repeat&&!game.levelBang)useAbility();
     if(e.code==="KeyE"&&!e.repeat)interact();
     if(e.code==="Escape"&&!e.repeat){gamePaused=true;if(document.pointerLockElement)document.exitPointerLock();}
   }
