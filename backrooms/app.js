@@ -1030,22 +1030,21 @@ function receiveRunMusicSync(payload){
   sync.remoteAuthoritative=true;
   sync.remotePositionMs=Math.max(0,Number(payload.positionMs)||0);
   sync.remoteReceivedAt=performance.now();
-  sync.durationMs=Math.max(0,Number(payload.durationMs)||sync.durationMs||0);
+  sync.durationMs=Math.max(0,Number(payload.durationMs)||sync.durationMs||199000);
   sync.progress=Math.max(0,Math.min(1,Number(payload.progress)||0));
-  sync.started=!!payload.started;
-  sync.playing=!!payload.playing;
-  if(!sync.started&&!sync.playing)setRunTrackStatus("HOST // WAITING FOR SOUNDTRACK");
-  else setRunTrackStatus(sync.playing?"SYNCED TO HOST // "+RUN_SONG_BPM+" BPM":"TRACK PAUSED // WAITING");
+  sync.started=!!payload.started;sync.playing=!!payload.playing;sync.finished=!!payload.finished;
+  sync.audioFinished=sync.finished;
+  setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // WAITING");
   refreshRunTrackMeta();
 }
 function broadcastRunMusicSync(force=false){
   if(!game?.multiplayer||!isHost||!realtimeChannel||!game.trackSync)return;
   const sync=game.trackSync,now=performance.now();
-  if(!force&&now-(sync.lastBroadcastAt||0)<420)return;
+  if(!force&&now-(sync.lastBroadcastAt||0)<350)return;
   sync.lastBroadcastAt=now;
   realtimeChannel.send({type:"broadcast",event:"run_music_sync",payload:{
     positionMs:Math.round(sync.positionMs||0),durationMs:Math.round(sync.durationMs||0),
-    progress:Number(sync.progress)||0,playing:!!sync.playing,started:!!sync.started
+    progress:Number(sync.progress)||0,playing:!!sync.playing,started:!!sync.started,finished:!!sync.finished
   }});
 }
 function fireRunMusicCue(cue,index){
@@ -1058,20 +1057,18 @@ function fireRunMusicCue(cue,index){
   }else if(cue.id==="warning-rise"){
     game.powerBlackout=.12;playTone(92,.24,"triangle");
   }else if(cue.id==="chase-drive"){
-    game.enemies.forEach(e=>{e.musicBoost=1.14;});
-    playTone(118,.2,"sawtooth");
+    game.enemies.forEach(e=>{e.musicBoost=1.14;});playTone(118,.2,"sawtooth");
   }else if(cue.id==="impact-wave"){
-    game.powerBlackout=.18;game.hazards.forEach((h,i)=>{if(h.phase==="idle"&&i%2===0)h.musicAt=Math.min(h.musicAt||.35,(game.trackSync.progress||cue.at)+.025);});
+    game.powerBlackout=.18;
+    game.hazards.forEach((h,i)=>{if(h.phase==="idle"&&i%2===0)h.musicAt=Math.min(h.musicAt??.5,(game.trackSync.progress||cue.at)+.02);});
     playTone(48,.42,"sawtooth");
   }else if(cue.id==="power-drop"){
-    game.powerBlackout=.72;game.enemies.forEach(e=>{e.musicBoost=1.22;});
-    playTone(42,.3,"triangle");
+    game.powerBlackout=.72;game.enemies.forEach(e=>{e.musicBoost=1.22;});playTone(42,.3,"triangle");
   }else if(cue.id==="alarm-surge"){
-    game.hazards.forEach(h=>{if(h.phase==="idle")h.musicAt=Math.min(h.musicAt||.7,(game.trackSync.progress||cue.at)+.035);});
+    game.hazards.forEach(h=>{if(h.phase==="idle")h.musicAt=Math.min(h.musicAt??.8,(game.trackSync.progress||cue.at)+.03);});
     game.powerBlackout=.2;playTone(138,.22,"sawtooth");
   }else if(cue.id==="final-pursuit"){
-    game.enemies.forEach(e=>{e.musicBoost=1.38;});
-    game.runIntensityTarget=1.52;playTone(54,.45,"sawtooth");
+    game.enemies.forEach(e=>{e.musicBoost=1.38;});game.runIntensityTarget=1.52;playTone(54,.45,"sawtooth");
   }else if(cue.id==="exit-burn"){
     game.powerBlackout=.08;game.runIntensityTarget=1.62;playTone(190,.24,"triangle");
   }
@@ -1080,18 +1077,20 @@ function fireRunMusicCue(cue,index){
 function updateRunMusicSync(dt){
   const sync=game?.trackSync;if(!game?.levelBang||!sync)return;
   if(sync.remoteAuthoritative&&sync.playing){
-    sync.positionMs=sync.remotePositionMs+Math.max(0,performance.now()-sync.remoteReceivedAt);
+    const elapsed=Math.max(0,performance.now()-(sync.remoteReceivedAt||performance.now()));
+    sync.positionMs=sync.durationMs?Math.min(sync.durationMs,sync.remotePositionMs+elapsed):sync.remotePositionMs+elapsed;
     sync.progress=sync.durationMs?Math.max(0,Math.min(1,sync.positionMs/sync.durationMs)):sync.progress;
-  }else if(sync.manual&&sync.playing){
-    sync.positionMs+=dt*1000;
+  }else if(sync.playing&&!sync.remoteAuthoritative&&!sync.audioFinished){
+    sync.positionMs=(sync.positionMs||0)+dt*1000;
     sync.progress=sync.durationMs?Math.max(0,Math.min(1,sync.positionMs/sync.durationMs)):0;
-    if(sync.positionMs>=sync.durationMs){sync.positionMs=sync.durationMs;sync.progress=1;sync.playing=false;sync.finished=true;setRunTrackStatus("MANUAL SEQUENCE COMPLETE");}
+    if(sync.durationMs&&sync.positionMs>=sync.durationMs){
+      sync.positionMs=sync.durationMs;sync.progress=1;sync.finished=true;sync.audioFinished=true;
+      setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");broadcastRunMusicSync(true);
+    }
   }
   if(!sync.playing)return;
   const beat=Math.floor((sync.positionMs||0)/RUN_SONG_BEAT_MS);
-  if(beat!==sync.beatIndex){
-    sync.beatIndex=beat;sync.beatPulse=1;game.runBeatCount=(game.runBeatCount||0)+1;
-  }
+  if(beat!==sync.beatIndex){sync.beatIndex=beat;sync.beatPulse=1;game.runBeatCount=(game.runBeatCount||0)+1;}
   sync.beatPulse=Math.max(0,(sync.beatPulse||0)-dt*5.8);
   game.runBeatFlash=Math.max(0,(game.runBeatFlash||0)-dt*2.8);
   game.runAlarmPulse=Math.max(0,(game.runAlarmPulse||0)-dt*2.1);
@@ -1100,8 +1099,10 @@ function updateRunMusicSync(dt){
     fireRunMusicCue(RUN_MUSIC_CUES[sync.cueIndex],sync.cueIndex);sync.cueIndex++;
   }
   if(sync.manual)setRunTrackStatus("MANUAL CLOCK // "+RUN_SONG_BPM+" BPM");
-  else if(sync.remoteAuthoritative)setRunTrackStatus("SYNCED TO HOST // "+RUN_SONG_BPM+" BPM");
-  refreshRunTrackMeta();
+  else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"SYNCED TO HOST // "+RUN_SONG_BPM+" BPM");
+  else if(sync.audioFinished)setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
+  sync.uiTimer=(sync.uiTimer||0)-dt;
+  if(sync.uiTimer<=0){sync.uiTimer=.18;refreshRunTrackMeta();}
   broadcastRunMusicSync();
 }
 function initRunTrackWidget(){
@@ -1109,44 +1110,43 @@ function initRunTrackWidget(){
   if(!game?.levelBang||!panel)return;
   panel.classList.remove("hidden","collapsed");
   const sync=game.trackSync;
-  setRunTrackStatus("SOUNDCLOUD // CLICK PLAY TO START RUN");
+  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // CLICK PLAY TO START RUN");
   refreshRunTrackMeta();
   loadRunTrackApi().then(SC=>{
     const frame=$("run-track-frame");if(!frame)return;
-    if(!runTrackWidget){
-      runTrackWidget=SC.Widget(frame);
-    }
+    if(!runTrackWidget)runTrackWidget=SC.Widget(frame);
     if(!runTrackWidgetBound){
       const E=SC.Widget.Events;
       runTrackWidget.bind(E.READY,()=>{
-        runTrackWidgetBound=true;
         runTrackWidget.getDuration(duration=>{
           if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
           refreshRunTrackMeta();
-          if(game?.levelBang)setRunTrackStatus("SOUNDCLOUD READY // PRESS PLAY");
+          if(game?.levelBang&&(!game.multiplayer||isHost))setRunTrackStatus("SOUNDCLOUD READY // PRESS PLAY");
         });
         try{runTrackWidget.setVolume(78);}catch(e){}
       });
       runTrackWidget.bind(E.PLAY,()=>{
         if(!game?.levelBang||!game.trackSync)return;
         const state=game.trackSync;
-        if(state.remoteAuthoritative&&!isHost)return;
-        state.manual=false;state.started=true;state.playing=true;state.finished=false;
-        setRunTrackStatus("LIVE // "+RUN_SONG_BPM+" BPM BEAT SYNC");
+        if(game.multiplayer&&!isHost){
+          if(!state.remoteAuthoritative)setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST SYNC");
+          return;
+        }
+        state.manual=false;state.remoteAuthoritative=false;state.audioFinished=false;
+        state.started=true;state.playing=true;state.finished=false;gamePaused=false;
+        setRunTrackStatus("LIVE // SOUNDTRACK SYNCHRONIZED");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidget.bind(E.PAUSE,()=>{
         if(!game?.levelBang||!game.trackSync)return;
-        const state=game.trackSync;
-        if(state.remoteAuthoritative&&!isHost)return;
-        state.playing=false;
+        if(game.multiplayer&&!isHost)return;
+        game.trackSync.playing=false;
         setRunTrackStatus("TRACK PAUSED // RUN PAUSED");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidget.bind(E.PLAY_PROGRESS,event=>{
-        if(!game?.levelBang||!game.trackSync)return;
+        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
         const state=game.trackSync;
-        if(state.remoteAuthoritative&&!isHost)return;
         if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
         if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
         else if(state.durationMs)state.progress=Math.max(0,Math.min(1,state.positionMs/state.durationMs));
@@ -1154,33 +1154,33 @@ function initRunTrackWidget(){
         refreshRunTrackMeta();
       });
       runTrackWidget.bind(E.SEEK,event=>{
-        if(!game?.levelBang||!game.trackSync)return;
+        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
         const state=game.trackSync;
-        if(state.remoteAuthoritative&&!isHost)return;
         if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
         if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
         state.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>state.progress);
         if(state.cueIndex<0)state.cueIndex=RUN_MUSIC_CUES.length;
+        state.beatIndex=Math.floor((state.positionMs||0)/RUN_SONG_BEAT_MS);
         refreshRunTrackMeta();broadcastRunMusicSync(true);
       });
       runTrackWidget.bind(E.FINISH,()=>{
-        if(!game?.levelBang||!game.trackSync)return;
+        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
         const state=game.trackSync;
-        if(state.remoteAuthoritative&&!isHost)return;
-        state.positionMs=state.durationMs||state.positionMs;state.progress=1;state.playing=false;state.finished=true;
+        state.positionMs=state.durationMs||state.positionMs;state.progress=1;
+        state.playing=true;state.finished=true;state.audioFinished=true;
         state.cueIndex=RUN_MUSIC_CUES.length;
-        setRunTrackStatus("TRACK COMPLETE // FINISH THE RUN");
+        setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
-      runTrackWidget.bind(E.ERROR,()=>{
-        if(game?.levelBang)setRunTrackStatus("SOUNDCLOUD ERROR // USE FALLBACK SYNC");
-      });
+      runTrackWidget.bind(E.ERROR,()=>{if(game?.levelBang)setRunTrackStatus("SOUNDCLOUD ERROR // USE FALLBACK SYNC");});
       runTrackWidgetBound=true;
     }
     if(sync&&runTrackWidget){
-      runTrackWidget.pause();
-      runTrackWidget.seekTo(0);
-      runTrackWidget.getDuration(duration=>{if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);refreshRunTrackMeta();});
+      runTrackWidget.pause();runTrackWidget.seekTo(0);
+      runTrackWidget.getDuration(duration=>{
+        if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
+        refreshRunTrackMeta();
+      });
     }
   }).catch(error=>{
     console.warn("SoundCloud sync unavailable:",error);
@@ -1197,11 +1197,12 @@ $("run-track-collapse")?.addEventListener("click",()=>{
 });
 $("run-track-manual")?.addEventListener("click",()=>{
   if(!game?.levelBang||!game.trackSync)return;
+  if(game.multiplayer&&!isHost){toast("ホストのサウンドトラック同期を待っています。");return;}
   const sync=game.trackSync;
-  sync.manual=true;sync.remoteAuthoritative=false;sync.started=true;sync.playing=true;sync.finished=false;
-  sync.positionMs=0;sync.progress=0;sync.durationMs=199000;sync.cueIndex=0;sync.beatIndex=-1;
+  sync.manual=true;sync.remoteAuthoritative=false;sync.audioFinished=false;sync.started=true;sync.playing=true;sync.finished=false;
+  sync.positionMs=0;sync.progress=0;sync.durationMs=199000;sync.cueIndex=0;sync.beatIndex=-1;sync.beatPulse=0;
   gamePaused=false;setRunTrackStatus("MANUAL CLOCK // NO AUDIO PLAYBACK");
-  toast("MANUAL RUN SYNC // SOUNDTRACK OMITTED",2500);
+  toast("MANUAL RUN SYNC // NO AUDIO PLAYBACK",2500);
   broadcastRunMusicSync(true);refreshRunTrackMeta();
 });
 function buildRunStage(){
