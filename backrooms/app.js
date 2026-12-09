@@ -1066,11 +1066,20 @@ function receiveRunMusicSync(payload){
     sync.localAudioPlaying=false;
   }
   sync.durationMs=Math.max(0,Number(payload.durationMs)||sync.durationMs||199000);
-  if(sync.playing){gamePaused=false;setRunPauseScreen(false);}
-  else if(sync.started){gamePaused=true;setRunPauseScreen(true);}
   sync.progress=Math.max(0,Math.min(1,Number(payload.progress)||0));
   sync.started=!!payload.started;sync.playing=!!payload.playing;sync.finished=!!payload.finished;sync.manual=!!payload.manual;
   sync.audioFinished=sync.finished;
+  if(sync.playing){
+    gamePaused=false;setRunPauseScreen(false);
+    if(!sync.manual&&runTrackWidget&&!sync.localAudioPlaying&&!sync.localAudioRequested){
+      sync.localAudioRequested=true;
+      try{runTrackWidget.seekTo(sync.remotePositionMs);runTrackWidget.play();}
+      catch(error){sync.localAudioRequested=false;}
+    }
+  }else if(sync.started){
+    gamePaused=true;setRunPauseScreen(true);
+    sync.localAudioRequested=false;
+  }
   if(!wasRemote||Math.abs(sync.remotePositionMs-oldRemotePosition)>1350){
     sync.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>sync.progress);
     if(sync.cueIndex<0)sync.cueIndex=RUN_MUSIC_CUES.length;
@@ -1223,10 +1232,7 @@ function initRunTrackWidget(){
         runTrackWidget.getDuration(duration=>{
           if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
           refreshRunTrackMeta();
-          if(game?.levelBang&&(!game.multiplayer||isHost)){
-            setRunTrackStatus("SOUNDCLOUD READY // STARTING");
-            try{runTrackWidget.play();}catch(error){setRunPauseScreen(true,"自動再生できませんでした。ボタンを押して音楽を開始してください。");}
-          }
+          if(game?.levelBang&&(!game.multiplayer||isHost))setRunTrackStatus("SOUNDCLOUD READY // AUTO START");
         });
         try{runTrackWidget.setVolume(78);}catch(e){}
       });
@@ -1251,7 +1257,7 @@ function initRunTrackWidget(){
       runTrackWidget.bind(E.PAUSE,()=>{
         if(!game?.levelBang||!game.trackSync)return;
         if(game.multiplayer&&!isHost){
-          if(game.trackSync)game.trackSync.localAudioPlaying=false;
+          if(game.trackSync){game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;}
           return;
         }
         game.trackSync.playing=false;gamePaused=true;
@@ -1297,6 +1303,9 @@ function initRunTrackWidget(){
         refreshRunTrackMeta();
         if(game?.levelBang&&(!game.multiplayer||isHost)){
           try{runTrackWidget.play();}catch(error){setRunPauseScreen(true,"自動再生できませんでした。ボタンを押して音楽を開始してください。");}
+        }else if(game?.levelBang&&game.trackSync?.remoteAuthoritative&&game.trackSync.playing&&!game.trackSync.localAudioPlaying){
+          game.trackSync.localAudioRequested=true;
+          try{runTrackWidget.seekTo(game.trackSync.remotePositionMs||0);runTrackWidget.play();}catch(error){game.trackSync.localAudioRequested=false;}
         }
       });
     }
