@@ -699,51 +699,61 @@ function buildMazeStage(stage){
   const ceilMat=new THREE.MeshStandardMaterial({map:makeTexture("#"+ceilBase.toString(16).padStart(6,"0"),"#ffffff",5,5),color:0xffffff,roughness:1});
   const span=n*tile+.35;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;floor.receiveShadow=true;scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;ceiling.receiveShadow=true;scene.add(ceiling);
-  const openCells=[],wallPositions=[],wallUvs=[],wallIndices=[],trimMatrices=[];
-  const addWallTrim=(x,y,z,sx,sy,sz)=>{
-    trimMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(sx,sy,sz)));
-  };
-  const addWallFace=(verts,uvs)=>{
-    const base=wallPositions.length/3;
-    for(let i=0;i<4;i++){wallPositions.push(verts[i][0],verts[i][1],verts[i][2]);wallUvs.push(uvs[i][0],uvs[i][1]);}
-    wallIndices.push(base,base+1,base+2,base,base+2,base+3);
-  };
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=4.04;ceiling.receiveShadow=true;scene.add(ceiling);
+  const openCells=[],boundaryEdges=[];
+  const addBoundary=(axis,pos,start,end,inward)=>boundaryEdges.push({axis,pos,start,end,inward});
   const isOpen=(r,c)=>r>=0&&c>=0&&r<n&&c<n&&grid[r][c]===0;
-  const wallHeight=4.08,wallBase=-.08,uvScale=2.4;
+  const wallHeight=4.08,wallBase=-.08;
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-    if(grid[r][c]===0){
-      openCells.push([r,c]);
-      if((r*7+c*11)%13===0){const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);}
-      continue;
-    }
+    if(grid[r][c]!==0)continue;
+    openCells.push([r,c]);
     const p=gridWorld(r,c,n,tile),x0=p.x-tile/2,x1=p.x+tile/2,z0=p.z-tile/2,z1=p.z+tile/2;
-    if(isOpen(r,c-1)){
-      addWallFace([[x0,wallBase,z0],[x0,wallBase,z1],[x0,wallHeight,z1],[x0,wallHeight,z0]],
-        [[z0/uvScale,wallBase/uvScale],[z1/uvScale,wallBase/uvScale],[z1/uvScale,wallHeight/uvScale],[z0/uvScale,wallHeight/uvScale]]);
-      addWallTrim(x0+.055,.10,p.z,.11,.20,tile+.02);addWallTrim(x0+.055,3.84,p.z,.11,.12,tile+.02);
-    }
-    if(isOpen(r,c+1)){
-      addWallFace([[x1,wallBase,z1],[x1,wallBase,z0],[x1,wallHeight,z0],[x1,wallHeight,z1]],
-        [[z1/uvScale,wallBase/uvScale],[z0/uvScale,wallBase/uvScale],[z0/uvScale,wallHeight/uvScale],[z1/uvScale,wallHeight/uvScale]]);
-      addWallTrim(x1-.055,.10,p.z,.11,.20,tile+.02);addWallTrim(x1-.055,3.84,p.z,.11,.12,tile+.02);
-    }
-    if(isOpen(r-1,c)){
-      addWallFace([[x1,wallBase,z0],[x0,wallBase,z0],[x0,wallHeight,z0],[x1,wallHeight,z0]],
-        [[x1/uvScale,wallBase/uvScale],[x0/uvScale,wallBase/uvScale],[x0/uvScale,wallHeight/uvScale],[x1/uvScale,wallHeight/uvScale]]);
-      addWallTrim(p.x,.10,z0+.055,tile+.02,.20,.11);addWallTrim(p.x,3.84,z0+.055,tile+.02,.12,.11);
-    }
-    if(isOpen(r+1,c)){
-      addWallFace([[x0,wallBase,z1],[x1,wallBase,z1],[x1,wallHeight,z1],[x0,wallHeight,z1]],
-        [[x0/uvScale,wallBase/uvScale],[x1/uvScale,wallBase/uvScale],[x1/uvScale,wallHeight/uvScale],[x0/uvScale,wallHeight/uvScale]]);
-      addWallTrim(p.x,.10,z1-.055,tile+.02,.20,.11);addWallTrim(p.x,3.84,z1-.055,tile+.02,.12,.11);
-    }
+    if(!isOpen(r,c-1))addBoundary("v",x0,z0,z1,1);
+    if(!isOpen(r,c+1))addBoundary("v",x1,z0,z1,-1);
+    if(!isOpen(r-1,c))addBoundary("h",z0,x0,x1,1);
+    if(!isOpen(r+1,c))addBoundary("h",z1,x0,x1,-1);
+    if((r*7+c*11)%13===0)addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
   }
-  const wallGeometry=new THREE.BufferGeometry();
-  wallGeometry.setAttribute("position",new THREE.Float32BufferAttribute(wallPositions,3));
-  wallGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(wallUvs,2));
-  wallGeometry.setIndex(wallIndices);wallGeometry.computeVertexNormals();wallGeometry.computeBoundingSphere();
-  const wallMesh=new THREE.Mesh(wallGeometry,wallMat);wallMesh.castShadow=true;wallMesh.receiveShadow=true;scene.add(wallMesh);
+  // Merge adjacent one-cell wall faces into continuous solid runs. This removes
+  // visible tile seams, open cracks, and the thin paper-like wall surfaces.
+  const edgeGroups=new Map();
+  for(const edge of boundaryEdges){
+    const key=edge.axis+"|"+edge.pos.toFixed(3)+"|"+edge.inward;
+    if(!edgeGroups.has(key))edgeGroups.set(key,{axis:edge.axis,pos:edge.pos,inward:edge.inward,segments:[]});
+    edgeGroups.get(key).segments.push([edge.start,edge.end]);
+  }
+  const wallRuns=[];
+  for(const group of edgeGroups.values()){
+    group.segments.sort((a,b)=>a[0]-b[0]);
+    let current=null;
+    for(const segment of group.segments){
+      if(!current)current=[segment[0],segment[1]];
+      else if(segment[0]<=current[1]+.025)current[1]=Math.max(current[1],segment[1]);
+      else{wallRuns.push({...group,start:current[0],end:current[1]});current=[segment[0],segment[1]];}
+    }
+    if(current)wallRuns.push({...group,start:current[0],end:current[1]});
+  }
+  const wallMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),wallMat,wallRuns.length);
+  const trimMatrices=[];
+  const wallMatrices=[];
+  for(const run of wallRuns){
+    const length=run.end-run.start+.04;
+    const pos=run.axis==="v"
+      ?new THREE.Vector3(run.pos,wallBase+wallHeight/2,(run.start+run.end)/2)
+      :new THREE.Vector3((run.start+run.end)/2,wallBase+wallHeight/2,run.pos);
+    const scale=run.axis==="v"?new THREE.Vector3(.24,wallHeight,length):new THREE.Vector3(length,wallHeight,.24);
+    wallMatrices.push(new THREE.Matrix4().compose(pos,new THREE.Quaternion(),scale));
+    const trimPos=run.axis==="v"
+      ?new THREE.Vector3(run.pos+run.inward*.135,.105,(run.start+run.end)/2)
+      :new THREE.Vector3((run.start+run.end)/2,.105,run.pos+run.inward*.135);
+    const trimScale=run.axis==="v"?new THREE.Vector3(.085,.21,length):new THREE.Vector3(length,.21,.085);
+    trimMatrices.push(new THREE.Matrix4().compose(trimPos,new THREE.Quaternion(),trimScale));
+    const crownPos=trimPos.clone();crownPos.y=3.86;
+    const crownScale=run.axis==="v"?new THREE.Vector3(.07,.13,length):new THREE.Vector3(length,.13,.07);
+    trimMatrices.push(new THREE.Matrix4().compose(crownPos,new THREE.Quaternion(),crownScale));
+  }
+  wallMatrices.forEach((matrix,i)=>wallMesh.setMatrixAt(i,matrix));
+  wallMesh.instanceMatrix.needsUpdate=true;wallMesh.castShadow=true;wallMesh.receiveShadow=true;scene.add(wallMesh);
   if(trimMatrices.length){
     const trim=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:stage==="level-37"?0x4b6260:0x514634,metalness:.22,roughness:.62}),trimMatrices.length);
     trimMatrices.forEach((matrix,i)=>trim.setMatrixAt(i,matrix));trim.instanceMatrix.needsUpdate=true;scene.add(trim);
@@ -751,8 +761,8 @@ function buildMazeStage(stage){
   const ceilingLines=[],ceilingMin=-(n-1)*tile/2,ceilingMax=(n-1)*tile/2;
   for(let q=0;q<n;q+=2){
     const p=ceilingMin+q*tile;
-    ceilingLines.push(new THREE.Vector3(p,3.925,ceilingMin),new THREE.Vector3(p,3.925,ceilingMax));
-    ceilingLines.push(new THREE.Vector3(ceilingMin,3.925,p),new THREE.Vector3(ceilingMax,3.925,p));
+    ceilingLines.push(new THREE.Vector3(p,4.005,ceilingMin),new THREE.Vector3(p,4.005,ceilingMax));
+    ceilingLines.push(new THREE.Vector3(ceilingMin,4.005,p),new THREE.Vector3(ceilingMax,4.005,p));
   }
   const ceilingGeo=new THREE.BufferGeometry().setFromPoints(ceilingLines);
   scene.add(new THREE.LineSegments(ceilingGeo,new THREE.LineBasicMaterial({color:stage==="level-37"?0x638084:0x686148,transparent:true,opacity:.18})));
