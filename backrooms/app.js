@@ -574,6 +574,7 @@ function buildMazeStage(stage){
   if(game.keyItem)game.keyItem.group.visible=false;
   const spawn=candidates[candidates.length-2]||candidates[0];
   game.monster=buildMonster();game.monster.position.set(spawn?.x||0,0,spawn?.z||0);
+  game.monsterPatrol={x:spawn?.x||0,z:spawn?.z||0};game.monsterAlert=0;
   game.monsterPathTimer=0;game.monsterPath=[];
   scene.fog=new THREE.Fog(pal.fog,10,stage==="level-37"?52:58);
   scene.background=new THREE.Color(pal.fog);
@@ -626,6 +627,7 @@ function buildRunStage(){
   for(let i=0;i<4;i++)game.batteryCells.push(makeBatteryCell(i%2===0?-3.8:3.8,-42-i*96,"run-cell-"+i));
   game.exit=createExit(0,runEnd,0xff6154);
   game.monster=buildMonster();game.monster.scale.set(1.3,1.35,1.3);game.monster.position.set(0,0,47);
+  game.monsterPatrol={x:0,z:28};game.monsterAlert=999;
   game.monsterPathTimer=0;game.monsterPath=[];
   scene.add(new THREE.HemisphereLight(0xff9a8b,0x120403,.28));
   const red=new THREE.PointLight(0xff120a,1.7,45,2);red.position.set(0,3,-205);scene.add(red);
@@ -900,24 +902,37 @@ function updateGame(dt){
     const m=game.monster.position,monsterTime=performance.now()*.005;
     if(game.monster.userData.arms)game.monster.userData.arms.forEach((arm,i)=>{arm.rotation.z=arm.userData.side*(.08+Math.sin(monsterTime+i*Math.PI)*.24);arm.rotation.x=Math.sin(monsterTime*.7+i)*.12;});
     game.monster.position.y=.025+Math.sin(monsterTime*1.6)*.035;
-    let tx=camera.position.x,tz=camera.position.z;
-    if(game.grid&&!game.levelBang){
+    const playerDist=Math.hypot(camera.position.x-m.x,camera.position.z-m.z);
+    const detectionRange=crouch?7.5:sprint?32:20;
+    if(game.levelBang)game.monsterAlert=999;
+    else if(playerDist<detectionRange)game.monsterAlert=7;
+    else game.monsterAlert=Math.max(0,(game.monsterAlert||0)-dt);
+    const chasing=game.levelBang||game.monsterAlert>0;
+    let tx,tz;
+    if(chasing){tx=camera.position.x;tz=camera.position.z;}
+    else{
+      const patrol=game.monsterPatrol||{x:m.x,z:m.z};
+      tx=patrol.x+Math.sin(monsterTime*.34)*.58;
+      tz=patrol.z+Math.cos(monsterTime*.28)*.58;
+      if(blocked(tx,tz)){tx=patrol.x;tz=patrol.z;}
+    }
+    if(game.grid&&!game.levelBang&&chasing){
       game.monsterPathTimer-=dt;
       if(game.monsterPathTimer<=0){game.monsterPathTimer=.48;game.monsterPath=findMazePath(m.x,m.z,tx,tz).slice(1);}
       const next=game.monsterPath?.[0];
       if(next){tx=next.x;tz=next.z;if(Math.hypot(tx-m.x,tz-m.z)<.45)game.monsterPath.shift();}
     }
-    const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz),playerDist=Math.hypot(camera.position.x-m.x,camera.position.z-m.z);
-    game.monster.lookAt(camera.position.x,1.2,camera.position.z);
+    const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz);
+    game.monster.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
     const difficulty=game.stage==="level-37"?1.75:2.15;
-    const base=(game.levelBang?6.15:difficulty+(game.fuses>=3?.35:0))*game.threatScale;
+    const base=(game.levelBang?6.15:chasing?difficulty+(game.fuses>=3?.35:0):.68)*game.threatScale;
     const step=base*(playerDist<8?1.22:1)*dt;
     if(dist>.45){
       const nx=m.x+dx/Math.max(dist,.01)*step,nz=m.z+dz/Math.max(dist,.01)*step;
-      if(game.levelBang){if(!blocked(nx,m.z))m.x=nx;if(!blocked(m.x,nz))m.z=nz;}
-      else{if(!blocked(nx,m.z))m.x=nx;if(!blocked(m.x,nz))m.z=nz;}
+      if(!blocked(nx,m.z))m.x=nx;
+      if(!blocked(m.x,nz))m.z=nz;
     }
-    if(playerDist<1.35&&game.hitCooldown<=0){
+    if(chasing&&playerDist<1.35&&game.hitCooldown<=0){
       game.hp-=Math.ceil((game.levelBang?85:24)*game.threatScale);game.hitCooldown=game.levelBang?1.2:2.2;
       playTone(54,.38,"sawtooth");if(game.hp<=0){finishGame(false);return;}
     }
