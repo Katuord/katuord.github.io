@@ -143,42 +143,14 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 /* Enemy proximity is intentionally not disclosed in the HUD. */
 #hud-alert{display:none!important}
 
-/* RUN FOR YOUR LIFE / soundtrack-timed sequence */
-.run-track-panel{position:fixed!important;left:-340px!important;top:0!important;width:320px!important;height:180px!important;min-width:320px!important;max-width:320px!important;padding:0!important;margin:0!important;opacity:.001!important;overflow:hidden!important;pointer-events:none!important;border:0!important;box-shadow:none!important;z-index:-1!important}
+/* Off-screen SoundCloud widget: full player dimensions are retained so its API initializes reliably. */
+.run-track-panel{position:fixed!important;left:-360px!important;top:0!important;width:320px!important;height:180px!important;min-width:320px!important;max-width:320px!important;padding:0!important;margin:0!important;opacity:.001!important;overflow:hidden!important;pointer-events:none!important;border:0!important;box-shadow:none!important;z-index:-1!important}
 #run-track-frame{display:block!important;width:320px!important;height:166px!important;min-width:320px!important;min-height:166px!important;opacity:1!important;pointer-events:none!important}
-.run-track-panel{
- position:fixed;z-index:13;top:68px;right:20px;width:min(340px,calc(100vw - 28px));
- padding:10px 11px 9px;border:1px solid rgba(231,119,100,.34);border-top:2px solid rgba(229,91,77,.75);
- border-radius:5px;background:linear-gradient(145deg,rgba(20,13,13,.96),rgba(5,7,8,.94));
- box-shadow:0 16px 48px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.035);
- color:#e7d8d1;pointer-events:auto;backdrop-filter:blur(14px)
-}
-.run-track-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.run-track-brand{min-width:0;display:grid;gap:4px}
-.run-track-kicker{font:8px var(--mono);letter-spacing:.2em;color:#cf746b}
-.run-track-brand a{color:#f1e6dd;text-decoration:none;font:10px var(--mono);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.run-track-brand a:hover{color:#ffaaa0}
-#run-track-collapse{width:25px;height:23px;border:1px solid rgba(231,119,100,.35);border-radius:3px;background:#291615;color:#edc1b5;font:15px var(--mono);cursor:pointer;flex:0 0 auto}
-#run-track-body iframe{display:block;border:0;border-radius:3px;background:#090909;height:116px}
 .run-track-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 1px 6px;font:8px var(--mono);letter-spacing:.09em;color:#a99c94}
 #run-track-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d18b7e}
 #run-track-clock{font-variant-numeric:tabular-nums;white-space:nowrap;color:#d7d1c6}
 .run-track-meter{height:3px;border-radius:6px;background:rgba(230,220,205,.12);overflow:hidden}
 .run-track-meter i{display:block;width:0;height:100%;background:linear-gradient(90deg,#9f2722,#ef9c7f);box-shadow:0 0 10px rgba(234,83,66,.58);transition:width .16s linear}
-#run-track-manual{display:block;margin-top:8px;margin-left:auto;padding:5px 8px;border:1px solid rgba(217,183,150,.18);border-radius:3px;background:rgba(43,37,30,.68);color:#a99d8e;font:8px var(--mono);letter-spacing:.1em;cursor:pointer}
-#run-track-manual:hover{border-color:rgba(236,168,134,.5);color:#f0d8c6}
-.run-track-panel.collapsed{width:min(265px,calc(100vw - 28px));padding-bottom:10px}
-.run-track-panel.collapsed #run-track-body{display:none}
-.run-track-panel.collapsed #run-track-collapse{font-size:11px}
-.run-track-panel.is-playing{border-top-color:#ff6e58;box-shadow:0 16px 48px rgba(0,0,0,.52),0 0 22px rgba(181,45,35,.12)}
-.run-track-panel.is-playing .run-track-kicker{color:#ff9887}
-@media(max-width:800px){
- .run-track-panel{top:auto;bottom:192px;right:10px;left:10px;width:auto;max-width:340px;margin-left:auto;padding:8px 9px 8px}
- #run-track-body iframe{height:104px}
- .run-track-panel.collapsed{width:auto;max-width:265px}
- .run-track-kicker{font-size:7px}
- .run-track-brand a{font-size:9px}
-}
 
 /* RUN FOR YOUR LIFE / auto-run, music drive and stage flow */
 #game-ui.run-mode .hud-bars #stamina-meter,
