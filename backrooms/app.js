@@ -215,6 +215,10 @@ async function openRoomChannel(){
   });
   realtimeChannel
     .on("broadcast",{event:"position"},({payload})=>receiveRemotePosition(payload))
+    .on("broadcast",{event:"player_state"},({payload})=>handleRemotePlayerState(payload))
+    .on("broadcast",{event:"revive_progress"},({payload})=>handleReviveProgress(payload))
+    .on("broadcast",{event:"revive_cancel"},({payload})=>handleReviveCancel(payload))
+    .on("broadcast",{event:"revive_complete"},({payload})=>handleReviveComplete(payload))
     .on("presence",{event:"sync"},syncPresence)
     .on("postgres_changes",{event:"*",schema:"public",table:"backrooms_missions",filter:"server_id=eq."+activeServer.id},payload=>{
       if(payload.new)applyMissionSnapshot(payload.new);
@@ -229,7 +233,7 @@ async function openRoomChannel(){
     .on("postgres_changes",{event:"DELETE",schema:"public",table:"backrooms_members",filter:"server_id=eq."+activeServer.id},()=>updateLobby())
     .subscribe(async status=>{
       if(status==="SUBSCRIBED"){
-        await realtimeChannel.track({user_id:user.id,username,character_id:selectedCharacter,online_at:new Date().toISOString()});
+        await realtimeChannel.track({user_id:user.id,username,character_id:selectedCharacter,downed:!!game?.downed,online_at:new Date().toISOString()});
         if(lobbyHeartbeatTimer)clearInterval(lobbyHeartbeatTimer);
         lobbyHeartbeatTimer=setInterval(()=>{
           if(!activeServer||!user)return;
@@ -249,6 +253,7 @@ async function syncPresence(){
     if(uid===user?.id)return;
     const p=state[uid]?.[0]||{};
     ensureRemote(uid,p.username||"SURVIVOR",p.character_id||"mika");
+    setRemoteDowned(uid,!!p.downed,0,null);
   });
   for(const [uid,remote] of remotes){
     if(!online.has(uid)){
@@ -268,12 +273,13 @@ function ensureRemote(uid,name,charId){
   const labelCanvas=document.createElement("canvas");labelCanvas.width=256;labelCanvas.height=64;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="rgba(4,7,6,.72)";ctx.fillRect(0,8,256,48);ctx.fillStyle="#e4eadb";ctx.font="24px sans-serif";ctx.textAlign="center";ctx.fillText(String(name).slice(0,18),128,40);
   const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.y=2;sprite.scale.set(2.1,.52,1);group.add(sprite);
-  scene.add(group);const entry={group,name,charId,tex};remotes.set(uid,entry);return entry;
+  scene.add(group);const entry={group,name,charId,tex,body,nameSprite:sprite,downed:false,reviveProgress:0,reviveBy:null};remotes.set(uid,entry);return entry;
 }
 function receiveRemotePosition(p){
   if(!p||p.userId===user?.id||!game)return;
   const r=ensureRemote(p.userId,p.username||"SURVIVOR",p.characterId||"mika");
   if(Number.isFinite(p.x)&&Number.isFinite(p.z)){r.group.position.set(p.x,0,p.z);r.group.rotation.y=Number(p.yaw)||0;}
+  if(typeof p.downed==="boolean"&&p.downed!==r.downed)setRemoteDowned(p.userId,p.downed,0,null);
 }
 async function updateLobby(){
   if(!activeServer)return;
@@ -947,6 +953,138 @@ async function advanceMission(kind,objectiveId=null){
     if(m.relay_count>=m.relay_target)m.phase="key";
   }else if(kind==="key"&&m.phase==="key"){m.key_found=true;m.phase="escape";}
   applyMissionSnapshot(m);
+}
+function sendRoomEvent(event,payload){
+  if(!game?.multiplayer||!realtimeChannel)return;
+  realtimeChannel.send({type:"broadcast",event,payload:{...payload,senderId:user?.id,ts:Date.now()}});
+}
+function persistMemberState(extra={}){
+  if(!game?.multiplayer||!activeServer||!user)return;
+  const patch={
+    x:camera?.position.x||0,z:camera?.position.z||0,yaw,
+    hp:Math.max(0,Math.round(game.hp||0)),alive:!game.eliminated,
+    downed:!!game.downed,downed_at:game.downed?new Date().toISOString():null,
+    last_seen:new Date().toISOString(),...extra
+  };
+  supabase.from("backrooms_members").update(patch).eq("server_id",activeServer.id).eq("user_id",user.id)
+    .then(({error})=>{if(error)console.warn("member state sync:",error.message);});
+}
+function setRemoteDowned(uid,downed,progress=0,reviverId=null){
+  const remote=remotes.get(uid);if(!remote)return;
+  remote.downed=!!downed;remote.reviveProgress=Number(progress)||0;remote.reviveBy=reviverId;
+  remote.group.rotation.z=remote.downed?-Math.PI/2:0;
+  if(remote.nameSprite){
+    remote.nameSprite.rotation.z=remote.downed?Math.PI/2:0;
+    remote.nameSprite.position.y=remote.downed?1.45:2;
+  }
+  if(remote.body?.material){
+    remote.body.material.color.set(remote.downed?0x6e3934:(remote.charId==="ren"?0x7b9b9c:remote.charId==="yui"?0xc1b7a0:0x98a67c));
+  }
+}
+function enterDownedState(){
+  if(!game||game.downed||!gameActive)return;
+  if(!game.multiplayer||game.playerCount<2){finishGame(false);return;}
+  game.downed=true;game.hp=0;game.stamina=0;game.exhausted=true;
+  game.downDuration=25;game.downTimer=25;game.reviveProgress=0;game.reviveInvuln=0;
+  $("downed-overlay")?.classList.remove("hidden");
+  const timer=$("downed-timer");if(timer)timer.textContent="25";
+  if(camera){camera.position.y=.72;camera.rotation.z=.12;}
+  sendRoomEvent("player_state",{userId:user.id,username,characterId:selectedCharacter,downed:true,x:camera.position.x,z:camera.position.z,yaw});
+  persistMemberState({hp:0,alive:true,downed:true,downed_at:new Date().toISOString()});
+  playTone(42,.48,"sawtooth");toast("DOWNED // WAIT FOR YOUR TEAM",3200);updateHUD();
+}
+function reviveLocalPlayer(){
+  if(!game?.downed)return;
+  game.downed=false;game.hp=55;game.stamina=42;game.exhausted=false;
+  game.downTimer=0;game.reviveProgress=0;game.reviveInvuln=3.5;
+  $("downed-overlay")?.classList.add("hidden");
+  if(camera){camera.position.y=1.22;camera.rotation.z=0;}
+  persistMemberState({hp:55,alive:true,downed:false,downed_at:null});
+  playTone(520,.34,"sine");toast("REVIVED // GET BACK UP",2600);updateHUD();
+}
+function handleRemotePlayerState(payload){
+  if(!payload?.userId||payload.userId===user?.id)return;
+  const remote=ensureRemote(payload.userId,payload.username||"SURVIVOR",payload.characterId||"mika");
+  if(Number.isFinite(payload.x)&&Number.isFinite(payload.z))remote.group.position.set(payload.x,0,payload.z);
+  setRemoteDowned(payload.userId,!!payload.downed,0,null);
+}
+function handleReviveProgress(payload){
+  if(!payload?.targetId||!payload?.reviverId)return;
+  const progress=Math.max(0,Math.min(1,Number(payload.progress)||0));
+  if(payload.targetId===user?.id&&game?.downed){
+    game.reviveProgress=progress;
+    const bar=$("downed-progress");if(bar)bar.style.width=(progress*100)+"%";
+    const hint=$("downed-help");if(hint)hint.textContent="救助中 — "+Math.round(progress*100)+"%";
+  }else{
+    setRemoteDowned(payload.targetId,true,progress,payload.reviverId);
+  }
+}
+function handleReviveCancel(payload){
+  if(!payload?.targetId)return;
+  if(payload.targetId===user?.id&&game?.downed){
+    game.reviveProgress=0;
+    const bar=$("downed-progress");if(bar)bar.style.width="0%";
+    const hint=$("downed-help");if(hint)hint.textContent="仲間が近くに来たら救助できます";
+  }else{
+    const remote=remotes.get(payload.targetId);
+    if(remote&&remote.reviveBy===payload.reviverId)setRemoteDowned(payload.targetId,true,0,null);
+  }
+}
+function handleReviveComplete(payload){
+  if(!payload?.targetId)return;
+  if(payload.targetId===user?.id)reviveLocalPlayer();
+  else setRemoteDowned(payload.targetId,false,0,null);
+}
+function cancelRevive(){
+  if(!game?.reviveTarget)return;
+  sendRoomEvent("revive_cancel",{targetId:game.reviveTarget,reviverId:user.id});
+  const remote=remotes.get(game.reviveTarget);
+  if(remote&&remote.reviveBy===user.id)setRemoteDowned(game.reviveTarget,true,0,null);
+  game.reviveTarget=null;game.reviveProgress=0;game.reviveSendTimer=0;
+}
+function updateRevive(dt){
+  const hud=$("revive-hud"),bar=$("revive-progress"),label=$("revive-label");
+  if(!game?.multiplayer||game.downed){
+    if(hud)hud.classList.add("hidden");
+    if(game?.reviveTarget)cancelRevive();
+    return;
+  }
+  let best=null;
+  for(const [uid,remote] of remotes){
+    if(!remote.downed)continue;
+    const distance=Math.hypot(camera.position.x-remote.group.position.x,camera.position.z-remote.group.position.z);
+    if(distance<3.4&&(!best||distance<best.distance))best={uid,remote,distance};
+  }
+  if(!best){
+    if(game.reviveTarget)cancelRevive();
+    if(hud)hud.classList.add("hidden");
+    return;
+  }
+  if(hud)hud.classList.remove("hidden");
+  if(label)label.textContent=best.remote.reviveBy&&best.remote.reviveBy!==user.id?"仲間が救助中":"E を長押しして救助";
+  if(!keys.KeyE){
+    if(game.reviveTarget)cancelRevive();
+    if(bar)bar.style.width=(Math.max(0,best.remote.reviveProgress||0)*100)+"%";
+    return;
+  }
+  if(best.remote.reviveBy&&best.remote.reviveBy!==user.id)return;
+  if(game.reviveTarget&&game.reviveTarget!==best.uid)cancelRevive();
+  if(!game.reviveTarget){game.reviveTarget=best.uid;game.reviveProgress=0;best.remote.reviveBy=user.id;}
+  game.reviveProgress=Math.min(1,game.reviveProgress+dt/4.2);
+  best.remote.reviveProgress=game.reviveProgress;
+  if(bar)bar.style.width=(game.reviveProgress*100)+"%";
+  game.reviveSendTimer=(game.reviveSendTimer||0)-dt;
+  if(game.reviveSendTimer<=0){
+    game.reviveSendTimer=.18;
+    sendRoomEvent("revive_progress",{targetId:best.uid,reviverId:user.id,progress:game.reviveProgress});
+  }
+  if(game.reviveProgress>=1){
+    sendRoomEvent("revive_complete",{targetId:best.uid,reviverId:user.id});
+    setRemoteDowned(best.uid,false,0,null);
+    toast("RESCUE COMPLETE // "+best.remote.name.toUpperCase(),2600);
+    game.reviveTarget=null;game.reviveProgress=0;game.reviveSendTimer=0;
+    if(hud)hud.classList.add("hidden");
+  }
 }
 function updateHUD(){
   if(!game)return;
