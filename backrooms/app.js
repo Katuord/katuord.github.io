@@ -424,6 +424,15 @@ function makeKey(x,z){
   const light=new THREE.PointLight(0xffd98c,.7,4,2);group.add(light);
   group.position.set(x,.95,z);scene.add(group);return {group,collected:false};
 }
+function makeBatteryCell(x,z,id){
+  const group=new THREE.Group();
+  const shell=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.58,10),new THREE.MeshStandardMaterial({color:0x293d45,metalness:.65,roughness:.3}));
+  shell.rotation.z=Math.PI/2;group.add(shell);
+  const core=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.46,10),new THREE.MeshStandardMaterial({color:0x9ae7ef,emissive:0x36cce7,emissiveIntensity:1.7,metalness:.3,roughness:.24}));
+  core.rotation.z=Math.PI/2;group.add(core);
+  const light=new THREE.PointLight(0x56d9f2,.65,4,2);group.add(light);
+  group.position.set(x,.85,z);scene.add(group);return {id,group,collected:false};
+}
 const stagePalettes={
  "level-0":{wall:0xb1a66d,floor:0x6b6242,accent:0xe7dfa7,fog:0x5d583b},
  "level-1":{wall:0x565b56,floor:0x353b38,accent:0xc8d6b5,fog:0x303b37},
@@ -433,7 +442,7 @@ const stagePalettes={
 function buildMazeStage(stage){
   const n=21,tile=3.8,players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-"+Date.now())+"|"+stage);
   const grid=buildMaze(n,rng),pal=stagePalettes[stage]||stagePalettes["level-0"],targets=missionTargets(stage,players);
-  game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.flickers=[];game.required=targets.items;game.relayRequired=targets.relays;
+  game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.required=targets.items;game.relayRequired=targets.relays;
   game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",n,n);
   const wallMat=new THREE.MeshStandardMaterial({color:pal.wall,roughness:.91,metalness:0.015});
@@ -477,6 +486,8 @@ function buildMazeStage(stage){
   }
   const kp=candidates[targets.items+targets.relays+4]||candidates[candidates.length-1];
   if(kp)game.keyItem=makeKey(kp.x,kp.z);
+  const cellCount=Math.min(5,2+Math.floor((players-1)/2));
+  for(let i=0;i<cellCount;i++){const p=candidates[targets.items+targets.relays+7+i]||candidates[candidates.length-3-i];if(p)game.batteryCells.push(makeBatteryCell(p.x,p.z,"cell-"+i));}
   const spawn=candidates[candidates.length-2]||candidates[0];
   game.monster=buildMonster();game.monster.position.set(spawn?.x||0,0,spawn?.z||0);
   game.monsterPathTimer=0;game.monsterPath=[];
@@ -490,7 +501,7 @@ function buildRunStage(){
   const players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
   const targets=missionTargets("level-!",players),runLength=460,runEnd=-410;
   game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;
-  game.pickups=[];game.relays=[];game.flickers=[];game.obstacles=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
+  game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   scene.background=new THREE.Color(0x100504);scene.fog=new THREE.Fog(0x1c0706,13,82);
   const floorMat=new THREE.MeshStandardMaterial({map:makeTexture("#49332f","#d65a43",3,46),roughness:.95});
   const wallMat=new THREE.MeshStandardMaterial({map:makeTexture("#57312f","#ff4437",2,42),color:0xb8aaa3,roughness:.94});
@@ -527,6 +538,7 @@ function buildRunStage(){
     gate.position.z=z-5;scene.add(gate);relay.gate=gate;
   }
   game.keyItem=makeKey(0,-378);
+  for(let i=0;i<4;i++)game.batteryCells.push(makeBatteryCell(i%2===0?-3.8:3.8,-42-i*96,"run-cell-"+i));
   game.exit=createExit(0,runEnd,0xff6154);
   game.monster=buildMonster();game.monster.scale.set(1.3,1.35,1.3);game.monster.position.set(0,0,47);
   game.monsterPathTimer=0;game.monsterPath=[];
@@ -540,7 +552,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -624,11 +636,12 @@ function updateHUD(){
   else if(m.phase==="key"){count=m.key_found?1:0;total=1;detail="マスターキーを回収";}
   else{count=1;total=1;detail="出口を目指せ";}
   $("hud-objective-text").textContent=(game.levelBang?"追跡者を振り切れ　・　":"")+detail;
-  const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state");
+  const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state"),battery=$("battery-fill");
   if(phaseEl)phaseEl.textContent=phase;
   if(progressText)progressText.textContent=detail;
   if(bar)bar.style.width=Math.max(0,Math.min(100,count/Math.max(1,total)*100))+"%";
-  if(lamp)lamp.textContent=game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF";
+  if(lamp)lamp.textContent=(game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF")+" · BAT "+Math.ceil(game.battery)+"%";
+  if(battery)battery.style.width=Math.max(0,Math.min(100,game.battery))+"%";
 }
 function interact(){
   if(!game||!gameActive)return;
@@ -713,6 +726,7 @@ function updateGame(dt){
   let speed=crouch?2.35:sprint?9.25:5.25;
   if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
+  if(game.flashlight?.visible&&game.battery>0){game.battery=Math.max(0,game.battery-.13*dt);if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}}
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
   if(sprint)game.stamina=Math.max(0,game.stamina-30*dt);else game.stamina=Math.min(100,game.stamina+23*dt);
   const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
@@ -749,6 +763,13 @@ function updateGame(dt){
       game.keyItem.collected=true;scene.remove(game.keyItem.group);advanceMission("key");playTone(880,.22);
     }
   }
+  game.batteryCells.forEach(cell=>{
+    if(cell.collected)return;
+    cell.group.rotation.y+=dt*1.2;cell.group.position.y=.85+Math.sin(performance.now()*.002+cell.id.length)*.1;
+    if(player2.distanceTo(new THREE.Vector2(cell.group.position.x,cell.group.position.z))<1.5){
+      cell.collected=true;scene.remove(cell.group);game.battery=Math.min(100,game.battery+35);toast("BATTERY CELL // +35%");playTone(920,.16);
+    }
+  });
   if(game.monster){
     const m=game.monster.position;let tx=camera.position.x,tz=camera.position.z;
     if(game.grid&&!game.levelBang){
