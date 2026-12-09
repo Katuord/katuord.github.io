@@ -321,10 +321,35 @@ async function leaveRoom(returnToDirectory=true){
 function makeTexture(base,accent,repeatX=2,repeatY=2){
   const c=document.createElement("canvas");c.width=256;c.height=256;const x=c.getContext("2d");
   x.fillStyle=base;x.fillRect(0,0,256,256);
-  for(let i=0;i<3800;i++){const a=Math.random()*.12;x.fillStyle="rgba(0,0,0,"+a+")";x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*2);}
-  for(let i=0;i<28;i++){x.fillStyle="rgba(255,255,255,"+(Math.random()*.055)+")";x.fillRect(Math.random()*256,0,1,256);}
-  x.strokeStyle=accent;x.globalAlpha=.12;x.lineWidth=2;x.strokeRect(2,2,252,252);
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.colorSpace=THREE.SRGBColorSpace;return t;
+  for(let i=0;i<5200;i++){const a=Math.random()*.1;x.fillStyle="rgba(0,0,0,"+a+")";x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*2);}
+  for(let i=0;i<40;i++){x.fillStyle="rgba(255,255,255,"+(Math.random()*.045)+")";x.fillRect(Math.random()*256,0,1,256);}
+  x.strokeStyle=accent;x.globalAlpha=.08;x.lineWidth=2;x.strokeRect(2,2,252,252);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);return t;
+}
+function makeWallTexture(baseColor=0xb1a66d){
+  const c=document.createElement("canvas");c.width=512;c.height=512;const x=c.getContext("2d");
+  const col=new THREE.Color(baseColor),rgb=[Math.round(col.r*255),Math.round(col.g*255),Math.round(col.b*255)];
+  x.fillStyle="rgb("+rgb.join(",")+")";x.fillRect(0,0,512,512);
+  const wash=x.createLinearGradient(0,0,512,0);
+  wash.addColorStop(0,"rgba(20,17,10,.17)");wash.addColorStop(.2,"rgba(255,247,214,.055)");
+  wash.addColorStop(.52,"rgba(255,250,224,.11)");wash.addColorStop(.82,"rgba(25,20,13,.045)");
+  wash.addColorStop(1,"rgba(20,17,10,.15)");x.fillStyle=wash;x.fillRect(0,0,512,512);
+  for(let i=0;i<11500;i++){
+    const a=.018+Math.random()*.075;
+    x.fillStyle=i%3===0?"rgba(255,250,226,"+a+")":"rgba(45,36,22,"+(a*.8)+")";
+    x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2);
+  }
+  for(let i=0;i<18;i++){
+    const px=Math.random()*512,py=Math.random()*512,r=12+Math.random()*48;
+    const stain=x.createRadialGradient(px,py,1,px,py,r);
+    stain.addColorStop(0,"rgba(72,56,31,.13)");stain.addColorStop(1,"rgba(72,56,31,0)");
+    x.fillStyle=stain;x.fillRect(px-r,py-r,r*2,r*2);
+  }
+  x.fillStyle="rgba(49,39,24,.10)";x.fillRect(255,0,2,512);
+  x.fillStyle="rgba(255,247,213,.09)";x.fillRect(257,0,1,512);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);return t;
 }
 function disposeScene(){
   if(!scene)return;
@@ -336,7 +361,8 @@ function applyQuality(){
   const ratios={high:Math.min(window.devicePixelRatio||1,1.65),medium:Math.min(window.devicePixelRatio||1,1.2),low:Math.min(window.devicePixelRatio||1,.85)};
   renderer.setPixelRatio(ratios[quality]||1);
   renderer.setSize(window.innerWidth,window.innerHeight,false);
-  renderer.shadowMap.enabled=quality==="high";
+  renderer.shadowMap.enabled=quality!=="low";
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 }
 function init3D(){
   const canvas=$("world-canvas");
@@ -436,11 +462,15 @@ function buildMonster(){
   g.scale.set(1.12,1.1,1.12);scene.add(g);return g;
 }
 function addFixture(x,z,color=0xe4dfb7){
-  const fixture=new THREE.Mesh(new THREE.BoxGeometry(1.65,.07,.42),new THREE.MeshStandardMaterial({color:0xdedbc4,emissive:color,emissiveIntensity:1.45}));
-  fixture.position.set(x,3.75,z);scene.add(fixture);
-  if(game&&game.flickers.length<(quality==="low"?2:quality==="medium"?5:8)){
-    const light=new THREE.PointLight(color,quality==="low"?.55:.9,13,2);light.position.set(x,3.35,z);scene.add(light);
-    game.flickers.push({light,base:light.intensity,seed:Math.random()*10});
+  const housingMat=new THREE.MeshStandardMaterial({color:0x403d31,metalness:.42,roughness:.56});
+  const diffuserMat=new THREE.MeshStandardMaterial({color:0xf1ebd1,emissive:color,emissiveIntensity:1.7,roughness:.24});
+  const housing=new THREE.Mesh(new THREE.BoxGeometry(1.82,.12,.54),housingMat);
+  housing.position.set(x,3.82,z);scene.add(housing);
+  const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.62,.035,.39),diffuserMat);
+  diffuser.position.set(x,3.745,z);scene.add(diffuser);
+  if(game){
+    if(!game.fixturePoints)game.fixturePoints=[];
+    game.fixturePoints.push({x,z,color});
   }
 }
 function createExit(x,z,color=0xa3c493){
@@ -496,39 +526,57 @@ const stagePalettes={
 function buildMazeStage(stage){
   const n=21,tile=3.8,players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-"+Date.now())+"|"+stage);
   const grid=buildMaze(n,rng),pal=stagePalettes[stage]||stagePalettes["level-0"],targets=missionTargets(stage,players);
-  game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.required=targets.items;game.relayRequired=targets.relays;
+  game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.fixturePoints=[];game.required=targets.items;game.relayRequired=targets.relays;
   game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",3,3);
-  const wallMat=new THREE.MeshStandardMaterial({color:pal.wall,roughness:.91,metalness:0.015});
+  const wallTex=makeWallTexture(pal.wall);
+  const wallMat=new THREE.MeshStandardMaterial({map:wallTex,bumpMap:wallTex,bumpScale:.035,color:0xffffff,roughness:.98,metalness:0,side:THREE.DoubleSide});
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:stage==="level-37"?.22:.97,metalness:stage==="level-37"?.13:0});
-  const ceilMat=new THREE.MeshStandardMaterial({color:stage==="level-0"?0xd1c991:pal.wall,roughness:1});
+  const ceilBase=stage==="level-0"?0xd1c991:pal.wall;
+  const ceilMat=new THREE.MeshStandardMaterial({map:makeTexture("#"+ceilBase.toString(16).padStart(6,"0"),"#ffffff",5,5),color:0xffffff,roughness:1});
   const span=n*tile+.35;
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;scene.add(ceiling);
-  const wallRuns=new Map(),openCells=[];
-  for(let r=0;r<n;r++){
-    let c=0;
-    while(c<n){
-      if(grid[r][c]===1){
-        const begin=c;
-        while(c+1<n&&grid[r][c+1]===1)c++;
-        const length=c-begin+1;
-        if(!wallRuns.has(length))wallRuns.set(length,[]);
-        const centerC=(begin+c)/2;
-        wallRuns.get(length).push({x:(centerC-(n-1)/2)*tile,z:(r-(n-1)/2)*tile});
-      }else{
-        openCells.push([r,c]);
-        if((r+c)%5===0){const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);}
-      }
-      c++;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;floor.receiveShadow=true;scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;ceiling.receiveShadow=true;scene.add(ceiling);
+  const openCells=[],wallPositions=[],wallUvs=[],wallIndices=[];
+  const addWallFace=(verts,uvs)=>{
+    const base=wallPositions.length/3;
+    for(let i=0;i<4;i++){wallPositions.push(verts[i][0],verts[i][1],verts[i][2]);wallUvs.push(uvs[i][0],uvs[i][1]);}
+    wallIndices.push(base,base+1,base+2,base,base+2,base+3);
+  };
+  const isOpen=(r,c)=>r>=0&&c>=0&&r<n&&c<n&&grid[r][c]===0;
+  const wallHeight=4.08,wallBase=-.08,uvScale=2.4;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(grid[r][c]===0){
+      openCells.push([r,c]);
+      if((r+c)%5===0){const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);}
+      continue;
     }
+    const p=gridWorld(r,c,n,tile),x0=p.x-tile/2,x1=p.x+tile/2,z0=p.z-tile/2,z1=p.z+tile/2;
+    if(isOpen(r,c-1))addWallFace(
+      [[x0,wallBase,z0],[x0,wallBase,z1],[x0,wallHeight,z1],[x0,wallHeight,z0]],
+      [[z0/uvScale,wallBase/uvScale],[z1/uvScale,wallBase/uvScale],[z1/uvScale,wallHeight/uvScale],[z0/uvScale,wallHeight/uvScale]]);
+    if(isOpen(r,c+1))addWallFace(
+      [[x1,wallBase,z1],[x1,wallBase,z0],[x1,wallHeight,z0],[x1,wallHeight,z1]],
+      [[z1/uvScale,wallBase/uvScale],[z0/uvScale,wallBase/uvScale],[z0/uvScale,wallHeight/uvScale],[z1/uvScale,wallHeight/uvScale]]);
+    if(isOpen(r-1,c))addWallFace(
+      [[x1,wallBase,z0],[x0,wallBase,z0],[x0,wallHeight,z0],[x1,wallHeight,z0]],
+      [[x1/uvScale,wallBase/uvScale],[x0/uvScale,wallBase/uvScale],[x0/uvScale,wallHeight/uvScale],[x1/uvScale,wallHeight/uvScale]]);
+    if(isOpen(r+1,c))addWallFace(
+      [[x0,wallBase,z1],[x1,wallBase,z1],[x1,wallHeight,z1],[x0,wallHeight,z1]],
+      [[x0/uvScale,wallBase/uvScale],[x1/uvScale,wallBase/uvScale],[x1/uvScale,wallHeight/uvScale],[x0/uvScale,wallHeight/uvScale]]);
   }
-  const dummy=new THREE.Object3D();
-  for(const [length,positions] of wallRuns){
-    const geometry=new THREE.BoxGeometry(length*tile+.16,4.08,tile+.16);
-    const instances=new THREE.InstancedMesh(geometry,wallMat,positions.length);
-    positions.forEach((p,i)=>{dummy.position.set(p.x,1.97,p.z);dummy.updateMatrix();instances.setMatrixAt(i,dummy.matrix);});
-    instances.instanceMatrix.needsUpdate=true;instances.computeBoundingSphere();scene.add(instances);
+  const wallGeometry=new THREE.BufferGeometry();
+  wallGeometry.setAttribute("position",new THREE.Float32BufferAttribute(wallPositions,3));
+  wallGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(wallUvs,2));
+  wallGeometry.setIndex(wallIndices);wallGeometry.computeVertexNormals();wallGeometry.computeBoundingSphere();
+  const wallMesh=new THREE.Mesh(wallGeometry,wallMat);wallMesh.castShadow=true;wallMesh.receiveShadow=true;scene.add(wallMesh);
+  const fixturePoints=game.fixturePoints||[],maxLights=quality==="low"?3:quality==="medium"?6:11;
+  const lightCount=Math.min(maxLights,fixturePoints.length);
+  for(let i=0;i<lightCount;i++){
+    const p=fixturePoints[Math.min(fixturePoints.length-1,Math.floor((i+.5)*fixturePoints.length/lightCount))];
+    const intensity=quality==="low"?.5:quality==="medium"?.68:.82;
+    const light=new THREE.PointLight(p.color,intensity,quality==="low"?10:13,2);
+    light.position.set(p.x,3.42,p.z);scene.add(light);game.flickers.push({light,base:intensity,seed:Math.random()*10});
   }
   const dustCount=quality==="low"?80:quality==="medium"?150:240;
   const dustPositions=new Float32Array(dustCount*3);
@@ -578,9 +626,9 @@ function buildMazeStage(stage){
   game.monsterPathTimer=0;game.monsterPath=[];
   scene.fog=new THREE.Fog(pal.fog,10,stage==="level-37"?52:58);
   scene.background=new THREE.Color(pal.fog);
-  scene.add(new THREE.HemisphereLight(stage==="level-37"?0xc9faff:0xd4d1ab,0x171914,stage==="level-37"?.48:.36));
-  const keyLight=new THREE.DirectionalLight(0xffe8c0,stage==="level-0"?.2:.32);keyLight.position.set(-8,12,5);scene.add(keyLight);
-  const fill=new THREE.DirectionalLight(stage==="level-37"?0x8acbd3:0xbcb58a,.12);fill.position.set(8,4,-6);scene.add(fill);
+  scene.add(new THREE.HemisphereLight(stage==="level-37"?0xc9faff:0xd4d1ab,0x171914,stage==="level-37"?.24:.13));
+  const keyLight=new THREE.DirectionalLight(0xffe8c0,stage==="level-0"?.13:.16);keyLight.position.set(-8,12,5);scene.add(keyLight);
+  const fill=new THREE.DirectionalLight(stage==="level-37"?0x8acbd3:0xbcb58a,stage==="level-37"?.07:.035);fill.position.set(8,4,-6);scene.add(fill);
 }
 function buildRunStage(){
   const players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
@@ -589,10 +637,11 @@ function buildRunStage(){
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   scene.background=new THREE.Color(0x100504);scene.fog=new THREE.Fog(0x1c0706,13,82);
   const floorMat=new THREE.MeshStandardMaterial({map:makeTexture("#49332f","#d65a43",3,46),roughness:.95});
-  const wallMat=new THREE.MeshStandardMaterial({map:makeTexture("#57312f","#ff4437",2,42),color:0xb8aaa3,roughness:.94});
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,-.05,-181);scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),new THREE.MeshStandardMaterial({color:0x160b0a,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.5,-181);scene.add(ceiling);
-  for(const x of [-6,6]){const wall=new THREE.Mesh(new THREE.BoxGeometry(.55,4.55,runLength+.5),wallMat);wall.position.set(x,2.25,-181);scene.add(wall);}
+  const runWallTex=makeWallTexture(0x57312f);
+  const wallMat=new THREE.MeshStandardMaterial({map:runWallTex,bumpMap:runWallTex,bumpScale:.045,color:0xffffff,roughness:.98});
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,-.05,-181);floor.receiveShadow=true;scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),new THREE.MeshStandardMaterial({color:0x160b0a,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.5,-181);ceiling.receiveShadow=true;scene.add(ceiling);
+  for(const x of [-6,6]){const wall=new THREE.Mesh(new THREE.BoxGeometry(.55,4.55,runLength+.5),wallMat);wall.position.set(x,2.25,-181);wall.castShadow=true;wall.receiveShadow=true;scene.add(wall);}
   const stripMat=new THREE.MeshStandardMaterial({color:0xdca8a0,emissive:0xff1b12,emissiveIntensity:2.2,roughness:.35});
   for(let z=22;z>runEnd;z-=9){
     const bar=new THREE.Mesh(new THREE.BoxGeometry(2.4,.075,.5),stripMat);bar.position.set(0,4.18,z);scene.add(bar);
@@ -829,6 +878,7 @@ function finishGame(success){
   if(game.flashlight)game.flashlight.visible=false;
   if(game.flashlightBeam)game.flashlightBeam.visible=false;
   if(game.flashlightFill)game.flashlightFill.visible=false;
+  $("game-ui")?.classList.remove("light-active");
   if(document.pointerLockElement)document.exitPointerLock();
   stopAmbient();$("game-ui").classList.add("hidden");$("game-result").classList.remove("hidden");
   $("result-eyebrow").textContent=success?"SIGNAL RESTORED":"SIGNAL LOST";
@@ -866,9 +916,11 @@ function updateGame(dt){
   if(game.dust)game.dust.rotation.y+=dt*.004;
   if(game.flashlight?.visible&&game.battery>0){
     game.battery=Math.max(0,game.battery-.24*dt);
-    const beamScale=.35+.65*(game.battery/100);
-    game.flashlight.intensity=(quality==="low"?48:82)*beamScale;
-    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=.018+.047*(game.battery/100);
+    const charge=game.battery/100;
+    const unstable=charge<.14?(.72+.28*Math.abs(Math.sin(performance.now()*.047))):1;
+    game.flashlight.intensity=(quality==="low"?112:quality==="medium"?148:178)*(.58+.42*charge)*unstable;
+    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=.018+.026*charge;
+    if(game.flashlightFill)game.flashlightFill.intensity=.22+.26*charge;
     if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
   }
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
@@ -1028,20 +1080,26 @@ function toggleFlashlight(force=null){
   if(!camera||!game)return;
   if(force!==false&&game.battery<=0&&(!game.flashlight||!game.flashlight.visible)){toast("BATTERY EMPTY // FIND A CELL");return;}
   if(!game.flashlight){
-    const light=new THREE.SpotLight(0xfff3dc,quality==="low"?48:82,quality==="low"?28:42,.43,.58,1.15);
-    light.position.set(0,0,0);light.target.position.set(0,0,-1);
-    light.name="playerTorch";light.target.name="playerTorchTarget";light.castShadow=false;
-    const beam=new THREE.Mesh(new THREE.ConeGeometry(5.2,22,32,1,true),new THREE.MeshBasicMaterial({color:0xffedc9,transparent:true,opacity:.065,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
-    beam.name="playerTorchBeam";beam.rotation.x=Math.PI/2;beam.position.set(0,0,-11);
-    const fill=new THREE.PointLight(0xffe9c7,2.0,7,2);fill.name="playerTorchFill";fill.position.set(0,0,-.1);
+    const intensity=quality==="low"?112:quality==="medium"?148:178;
+    const light=new THREE.SpotLight(0xffe8c2,intensity,quality==="low"?28:36,.235,.52,2);
+    light.position.set(0,-.015,.035);light.target.position.set(0,0,-1);
+    light.name="playerTorch";light.target.name="playerTorchTarget";light.castShadow=quality!=="low";
+    light.shadow.mapSize.set(quality==="high"?1024:512,quality==="high"?1024:512);
+    light.shadow.bias=-.00025;light.shadow.normalBias=.025;light.shadow.radius=quality==="high"?4:2;
+    light.shadow.camera.near=.08;light.shadow.camera.far=38;
+    const beam=new THREE.Mesh(new THREE.ConeGeometry(4.8,24,40,1,true),new THREE.MeshBasicMaterial({color:0xffe7bc,transparent:true,opacity:.042,depthWrite:false,depthTest:true,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+    beam.name="playerTorchBeam";beam.rotation.x=Math.PI/2;beam.position.set(0,0,-12);beam.renderOrder=2;
+    const fill=new THREE.PointLight(0xffe3b6,.48,4.2,2);fill.name="playerTorchFill";fill.position.set(0,-.02,-.08);
     camera.add(light);camera.add(light.target);camera.add(beam);camera.add(fill);
     game.flashlight=light;game.flashlightBeam=beam;game.flashlightFill=fill;
   }
   const visible=force===null?!game.flashlight.visible:!!force;
   game.flashlight.visible=visible;if(game.flashlightBeam)game.flashlightBeam.visible=visible;if(game.flashlightFill)game.flashlightFill.visible=visible;
-  const button=$("hud-lamp");if(button)button.textContent=visible?"F  LIGHT  ON":"F  LIGHT  OFF";
+  $("game-ui")?.classList.toggle("light-active",visible);
+  const button=$("hud-lamp");if(button){button.textContent=visible?"F  LIGHT  ON":"F  LIGHT  OFF";button.setAttribute("aria-pressed",String(visible));}
   const lamp=$("hud-light-state");if(lamp)lamp.textContent=visible?"LIGHT // ON":"LIGHT // OFF";
   toast(visible?"FLASHLIGHT // ON":"FLASHLIGHT // OFF");
+  if(settings.audio)playTone(visible?640:180,.055, "triangle");
 }
 $("hud-lamp")?.addEventListener("click",()=>toggleFlashlight());
 $("world-canvas").addEventListener("click",()=>{if(gameActive&&!document.pointerLockElement)toast("Nキーでマウスを固定してください。");});
