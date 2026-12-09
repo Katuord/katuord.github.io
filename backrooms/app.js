@@ -1060,7 +1060,6 @@ function refreshRunTrackMeta(){
   const progress=Math.max(0,Math.min(1,sync.progress||0));
   const fill=$("run-track-progress-fill");if(fill)fill.style.width=(progress*100)+"%";
   const clock=$("run-track-clock");if(clock)clock.textContent=formatTrackTime(sync.positionMs)+" / "+(sync.durationMs?formatTrackTime(sync.durationMs):"--:--");
-  const panel=$("run-track-panel");if(panel)panel.classList.toggle("is-playing",!!sync.playing);
 }
 function receiveRunMusicSync(payload){
   if(!game?.levelBang||!game.multiplayer||isHost||!gameActive||!payload)return;
@@ -1305,7 +1304,7 @@ function resumeRunSequence(){
 function initRunTrackWidget(){
   const panel=$("run-track-panel");
   if(!game?.levelBang||!panel)return;
-  panel.classList.remove("hidden","collapsed");
+  panel.classList.remove("hidden");
   panel.setAttribute("aria-hidden","true");
   const startButton=$("run-pause-resume");
   if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再生して開始";}
