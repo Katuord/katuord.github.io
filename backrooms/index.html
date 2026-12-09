@@ -90,9 +90,9 @@ window.__BACKROOMS_MODULE_READY__=false;
 window.addEventListener("error",function(e){
  if(!window.__BACKROOMS_MODULE_READY__){
   const box=document.getElementById("auth-error");
-  if(box)box.textContent="ゲームスクリプトを読み込めませんでした。ページを再読み込みしてください。";
+  if(box)box.textContent="ゲームスクリプトの読み込みに失敗しました。ネットワークを確認して再読み込みしてください。";
  }
-});
+},true);
 document.addEventListener("click",function(e){
  if(window.__BACKROOMS_MODULE_READY__)return;
  const tab=e.target.closest("[data-auth-tab]");
@@ -102,8 +102,10 @@ document.addEventListener("click",function(e){
   if(submit)submit.textContent=tab.dataset.authTab==="register"?"アカウントを作成 →":"ログイン →";
  }
  if(e.target.closest("button")){
+  e.preventDefault();
+  e.stopImmediatePropagation();
   const box=document.getElementById("auth-error");
-  if(box)box.textContent="ゲームエンジンを読み込んでいます。反応しない場合はページを再読み込みしてください。";
+  if(box)box.textContent="ゲームエンジンを読み込んでいます。読み込み完了後にもう一度押してください。";
  }
 },true);
 document.addEventListener("submit",function(e){
