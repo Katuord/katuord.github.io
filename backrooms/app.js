@@ -130,6 +130,13 @@ document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=
 document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>{
   selectedStage=b.dataset.stage;
   document.querySelectorAll("[data-stage]").forEach(x=>x.classList.toggle("selected",x===b));
+  const runStage=selectedStage==="level-!";
+  const intro=$("page-characters")?.querySelector(".subline");
+  if(intro)intro.textContent=runStage?"LEVEL ! ではキャラクタースキルを無効化。スタミナ制限なしで走り続け、音楽に合わせて速度が変化します。":"それぞれの生存者は異なる特性を持つ。能力は探索中に Q キーで使用できる。";
+  document.querySelectorAll(".character-skill").forEach(label=>{
+    if(!label.dataset.originalText)label.dataset.originalText=label.textContent;
+    label.textContent=runStage?"DISABLED // LEVEL !":label.dataset.originalText;
+  });
 }));
 $("stage-continue").addEventListener("click",()=>showPage("characters"));
 document.querySelectorAll("[data-character]").forEach(b=>b.addEventListener("click",()=>{
@@ -1100,18 +1107,18 @@ function fireRunMusicCue(cue,index){
   }else if(cue.id==="warning-rise"){
     game.powerBlackout=.12;playTone(92,.24,"triangle");
   }else if(cue.id==="chase-drive"){
-    game.enemies.forEach(e=>{e.musicBoost=.96;});playTone(118,.2,"sawtooth");
+    game.enemies.forEach(e=>{e.musicBoost=.98;});playTone(118,.2,"sawtooth");
   }else if(cue.id==="impact-wave"){
     game.powerBlackout=.18;
     game.hazards.forEach((h,i)=>{if(h.phase==="idle"&&i%2===0)h.musicAt=Math.min(h.musicAt??.5,(game.trackSync.progress||cue.at)+.02);});
     playTone(48,.42,"sawtooth");
   }else if(cue.id==="power-drop"){
-    game.powerBlackout=.72;game.enemies.forEach(e=>{e.musicBoost=.92;});playTone(42,.3,"triangle");
+    game.powerBlackout=.72;game.enemies.forEach(e=>{e.musicBoost=.96;});playTone(42,.3,"triangle");
   }else if(cue.id==="alarm-surge"){
     game.hazards.forEach(h=>{if(h.phase==="idle")h.musicAt=Math.min(h.musicAt??.8,(game.trackSync.progress||cue.at)+.03);});
     game.powerBlackout=.2;playTone(138,.22,"sawtooth");
   }else if(cue.id==="final-pursuit"){
-    game.enemies.forEach(e=>{e.musicBoost=.88;});game.runIntensityTarget=1.62;playTone(54,.45,"sawtooth");
+    game.enemies.forEach(e=>{e.musicBoost=.94;});game.runIntensityTarget=1.62;playTone(54,.45,"sawtooth");
   }else if(cue.id==="exit-burn"){
     game.powerBlackout=.08;game.runIntensityTarget=1.62;playTone(190,.24,"triangle");
   }
@@ -1373,10 +1380,10 @@ function startGame(stage,multiplayer){
   if(stage==="level-!")initRunTrackWidget();else resetRunTrackForNonRunStage();
   toggleFlashlight(true);
   $("hud-level").textContent=stageNames[stage]||stage.toUpperCase();
-  $("hud-character").textContent=stage==="level-!"?"RUN SEQUENCE / AUTO RUN":(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
+  $("hud-character").textContent=stage==="level-!"?"RUN SEQUENCE / ALWAYS SPRINT":(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
   $("game-ui").classList.toggle("run-mode",stage==="level-!");
   $("touch-controls")?.classList.toggle("run-mode",stage==="level-!");
-  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // AUTO RUN<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
+  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // ALWAYS SPRINT<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
   updateHUD();renderPerformanceToggle();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
@@ -1384,7 +1391,7 @@ function startGame(stage,multiplayer){
     loadSharedMission();
     if(realtimeChannel)syncPresence();
   }
-  toast("N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
+  toast(stage==="level-!"?"W A S D：常時ダッシュ / N：マウス固定 / F：ライト / Qスキル無効":"N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
 }
 function blocked(x,z){
   if(!game)return true;
@@ -2001,11 +2008,11 @@ function updateGame(dt){
     const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz);
     group.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
     const difficulty=game.stage==="level-37"?1.82:2.15;
-    let base=(game.levelBang?4.2:chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
+    let base=(game.levelBang?4.7:chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
     if(enemy.kind==="crawler")base*=.84+.3*(.5+.5*Math.sin(monsterTime*.8));
     if(enemy.kind==="hollow")base*=.78+.16*Math.sin(monsterTime*.42);
     if(enemy.kind==="warden")base*=.92;
-    if(game.levelBang)base*=Math.max(.78,1-runDrive*.18)*(enemy.musicBoost||1);
+    if(game.levelBang)base*=Math.max(.88,1-runDrive*.12)*(enemy.musicBoost||1);
     const desiredX=dist>.45?dx/Math.max(dist,.01)*base:0;
     const desiredZ=dist>.45?dz/Math.max(dist,.01)*base:0;
     const accel=chasing?(enemy.kind==="crawler"?5.8:enemy.kind==="warden"?2.2:3.8):1.15;
