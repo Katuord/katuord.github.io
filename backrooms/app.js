@@ -267,13 +267,13 @@ async function syncPresence(){
 function ensureRemote(uid,name,charId){
   if(!game||!scene||!gameActive)return;
   if(remotes.has(uid))return remotes.get(uid);
-  const group=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:charId==="ren"?0x7b9b9c:charId==="yui"?0xc1b7a0:0x98a67c,roughness:.8});
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.72,3,6),mat);body.position.y=.75;group.add(body);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),new THREE.MeshStandardMaterial({color:0xd0cdbf,roughness:.9}));head.position.y=1.35;group.add(head);
+  const group=new THREE.Group(),actor=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:charId==="ren"?0x7b9b9c:charId==="yui"?0xc1b7a0:0x98a67c,roughness:.8});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.72,3,6),mat);body.position.y=.75;actor.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,8),new THREE.MeshStandardMaterial({color:0xd0cdbf,roughness:.9}));head.position.y=1.35;actor.add(head);group.add(actor);
   const labelCanvas=document.createElement("canvas");labelCanvas.width=256;labelCanvas.height=64;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="rgba(4,7,6,.72)";ctx.fillRect(0,8,256,48);ctx.fillStyle="#e4eadb";ctx.font="24px sans-serif";ctx.textAlign="center";ctx.fillText(String(name).slice(0,18),128,40);
   const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.y=2;sprite.scale.set(2.1,.52,1);group.add(sprite);
-  scene.add(group);const entry={group,name,charId,tex,body,nameSprite:sprite,nameCtx:ctx,downed:false,reviveProgress:0,reviveBy:null};remotes.set(uid,entry);return entry;
+  scene.add(group);const entry={group,actor,name,charId,tex,body,nameSprite:sprite,nameCtx:ctx,downed:false,reviveProgress:0,reviveBy:null};remotes.set(uid,entry);return entry;
 }
 function receiveRemotePosition(p){
   if(!p||p.userId===user?.id||!game)return;
@@ -1020,10 +1020,10 @@ function persistMemberState(extra={}){
 function setRemoteDowned(uid,downed,progress=0,reviverId=null){
   const remote=remotes.get(uid);if(!remote)return;
   remote.downed=!!downed;remote.reviveProgress=Number(progress)||0;remote.reviveBy=reviverId;
-  remote.group.rotation.z=remote.downed?-Math.PI/2:0;
+  if(remote.actor)remote.actor.rotation.z=remote.downed?-Math.PI/2:0;
   if(remote.nameSprite){
-    remote.nameSprite.rotation.z=remote.downed?Math.PI/2:0;
-    remote.nameSprite.position.y=remote.downed?1.45:2;
+    remote.nameSprite.rotation.z=0;
+    remote.nameSprite.position.y=remote.downed?1.52:2;
   }
   if(remote.nameCtx&&remote.tex){
     const ctx=remote.nameCtx;ctx.clearRect(0,0,256,64);
