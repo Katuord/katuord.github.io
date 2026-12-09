@@ -246,7 +246,7 @@ async function syncPresence(){
   });
 }
 function ensureRemote(uid,name,charId){
-  if(!game||!game.scene)return;
+  if(!game||!scene||!gameActive)return;
   if(remotes.has(uid))return remotes.get(uid);
   const group=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:charId==="ren"?0x7b9b9c:charId==="yui"?0xc1b7a0:0x98a67c,roughness:.8});
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.72,3,6),mat);body.position.y=.75;group.add(body);
@@ -610,7 +610,10 @@ function startGame(stage,multiplayer){
   updateHUD();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
-  if(multiplayer)loadSharedMission();
+  if(multiplayer){
+    loadSharedMission();
+    if(realtimeChannel)syncPresence();
+  }
   toast("N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
 }
 function blocked(x,z){
