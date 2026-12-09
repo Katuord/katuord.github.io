@@ -146,7 +146,9 @@ $("settings-close").addEventListener("click",()=>{
   const threat=$("threat-level").value||"normal";localStorage.setItem("br_threat",threat);
   if(game)game.threatScale=threat==="casual"?.82:threat==="nightmare"?1.4:1;
   localStorage.setItem("br_quality",quality);localStorage.setItem("br_sensitivity",settings.sensitivity);localStorage.setItem("br_audio",settings.audio?"on":"off");
-  $("settings-modal").classList.add("hidden");applyQuality();if(!settings.audio)stopAmbient();else if(gameActive)startAmbient();toast("設定を保存しました。");
+  $("settings-modal").classList.add("hidden");applyQuality();renderPerformanceToggle();
+  if(game?.flashlight)game.flashlight.castShadow=quality!=="low";
+  if(!settings.audio)stopAmbient();else if(gameActive)startAmbient();toast("設定を保存しました。");
 });
 $("settings-modal").addEventListener("click",e=>{if(e.target===$("settings-modal"))$("settings-modal").classList.add("hidden");});
 $("servers-refresh").addEventListener("click",refreshServers);
@@ -377,6 +379,7 @@ function togglePerformanceMode(){
   quality=quality==="low"?"medium":"low";
   localStorage.setItem("br_quality",quality);
   applyQuality();
+  if(game?.flashlight)game.flashlight.castShadow=quality!=="low";
   const selector=$("quality");if(selector)selector.value=quality;
   renderPerformanceToggle();
   toast(quality==="low"?"軽量モードに切り替えました。":"通常モードに切り替えました。");
