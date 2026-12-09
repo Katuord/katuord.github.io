@@ -104,6 +104,10 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
  .hud-meter{grid-template-columns:55px minmax(55px,1fr) 32px}
  .hud-counts{display:none}
 }
+
+.hud-fatigue{font:9px var(--mono)!important;letter-spacing:.08em!important;color:#e5b477!important;text-align:right;min-width:0}
+.hud-fatigue:empty{display:none}
+@media(max-width:520px){.hud-fatigue{width:100%;text-align:left}.hud-status{justify-content:flex-start;flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -154,7 +158,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
  <small id="hud-objective-text">残留シグナルを回収</small>
  <div class="mission-meta"><span id="mission-phase">01 / RECOVER</span><span id="mission-progress-text">0 / 5 信号片</span></div>
  <div class="mission-track"><i id="mission-progress-bar"></i></div>
- <div class="hud-status"><span id="hud-light-state">LIGHT // ON</span><span id="hud-skill-state">Q // READY</span><button id="hud-lamp" class="hud-lamp">F  LIGHT  ON</button></div>
+ <div class="hud-status"><span id="hud-light-state">LIGHT // ON</span><span id="hud-skill-state">Q // READY</span><span id="hud-fatigue" class="hud-fatigue"></span><button id="hud-lamp" class="hud-lamp">F  LIGHT  ON</button></div>
  <div class="hud-bars">
   <div class="hud-meter"><span>VITAL</span><div class="bar red"><i id="hp-fill"></i></div><b id="hp-value">100</b></div>
   <div class="hud-meter"><span>STAMINA</span><div class="bar"><i id="stamina-fill"></i></div><b id="stamina-value">100</b></div>
