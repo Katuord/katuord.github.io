@@ -533,6 +533,8 @@ function buildMazeStage(stage){
   if(kp)game.keyItem=makeKey(kp.x,kp.z);
   const cellCount=Math.min(5,2+Math.floor((players-1)/2));
   for(let i=0;i<cellCount;i++){const p=candidates[targets.items+targets.relays+7+i]||candidates[candidates.length-3-i];if(p)game.batteryCells.push(makeBatteryCell(p.x,p.z,"cell-"+i));}
+  game.relays.forEach(r=>r.group.visible=false);
+  if(game.keyItem)game.keyItem.group.visible=false;
   const spawn=candidates[candidates.length-2]||candidates[0];
   game.monster=buildMonster();game.monster.position.set(spawn?.x||0,0,spawn?.z||0);
   game.monsterPathTimer=0;game.monsterPath=[];
@@ -582,7 +584,8 @@ function buildRunStage(){
     const laser=new THREE.Mesh(new THREE.BoxGeometry(9.7,2.8,.035),new THREE.MeshBasicMaterial({color:0xff3327,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));laser.position.set(0,1.8,0);gate.add(laser);
     gate.position.z=z-5;scene.add(gate);relay.gate=gate;
   }
-  game.keyItem=makeKey(0,-378);
+  game.keyItem=makeKey(0,-378);game.keyItem.group.visible=false;
+  game.relays.forEach(r=>r.group.visible=false);
   for(let i=0;i<4;i++)game.batteryCells.push(makeBatteryCell(i%2===0?-3.8:3.8,-42-i*96,"run-cell-"+i));
   game.exit=createExit(0,runEnd,0xff6154);
   game.monster=buildMonster();game.monster.scale.set(1.3,1.35,1.3);game.monster.position.set(0,0,47);
@@ -692,8 +695,8 @@ function interact(){
   if(!game||!gameActive)return;
   const p=new THREE.Vector2(camera.position.x,camera.position.z);
   if(game.mission?.phase==="relay"){
-    const relay=game.relays.filter(r=>!r.activated).map(r=>({...r,distance:p.distanceTo(new THREE.Vector2(r.group.position.x,r.group.position.z))})).sort((a,b)=>a.distance-b.distance)[0];
-    if(relay&&relay.distance<3.5){relay.activated=true;advanceMission("relay",relay.id);toast("RELAY ONLINE // "+relay.id.toUpperCase());playTone(610,.18);return;}
+    const relay=game.relays.filter(r=>!r.activated).map(entry=>({entry,distance:p.distanceTo(new THREE.Vector2(entry.group.position.x,entry.group.position.z))})).sort((a,b)=>a.distance-b.distance)[0];
+    if(relay&&relay.distance<3.5){relay.entry.activated=true;advanceMission("relay",relay.entry.id);toast("RELAY ONLINE // "+relay.entry.id.toUpperCase());playTone(610,.18);return;}
     toast("近くに起動できる中継装置がない。");return;
   }
   const e=new THREE.Vector2(game.exit.position.x,game.exit.position.z);
@@ -932,6 +935,7 @@ document.querySelectorAll("#touch-controls button").forEach(b=>{
 let gamePaused=false;
 function toggleFlashlight(force=null){
   if(!camera||!game)return;
+  if(force!==false&&game.battery<=0&&(!game.flashlight||!game.flashlight.visible)){toast("BATTERY EMPTY // FIND A CELL");return;}
   if(!game.flashlight){
     const light=new THREE.SpotLight(0xfff3dc,quality==="low"?48:82,quality==="low"?28:42,.43,.58,1.15);
     light.position.set(0,0,0);light.target.position.set(0,0,-1);
