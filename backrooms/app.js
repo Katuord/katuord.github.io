@@ -17,9 +17,9 @@ const stageNames = {
 const characterNames = {mika:"MIKA",ren:"REN",yui:"YUI"};
 let user = null, username = "SURVIVOR", authMode = "login", selectedCharacter = "mika";
 let selectedStage = "level-0", activeServer = null, isHost = false, realtimeChannel = null, gameMode = "solo";
-let renderer, scene, camera, clock, game = null, gameActive = false, quality = localStorage.getItem("br_quality") || "medium";
+let renderer, scene, camera, clock, game = null, gameActive = false, quality = localStorage.getItem("br_quality") || (((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?"low":"medium");
 let yaw = 0, pitch = 0, mouseDrag = false, lastPointer = null, settings = {sensitivity:Number(localStorage.getItem("br_sensitivity")||1),audio:localStorage.getItem("br_audio")!=="off"};
-let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performance.now(), fpsAverage = 60;
+let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performance.now(), fpsAverage = 60, lowFpsTime = 0;
 const keys = Object.create(null), remotes = new Map();
 const toast = (message, ms=2800) => {
   const el=$("toast"); el.textContent=message; el.classList.remove("hidden");
@@ -131,7 +131,7 @@ $("result-retry").addEventListener("click",()=>{
 $("result-exit").addEventListener("click",async()=>{
   $("game-result").classList.add("hidden");
   if(activeServer){await leaveRoom(true);return;}
-  showShell();showPage("mode");
+  game=null;gameActive=false;gamePaused=false;restoreMenuScene();showShell();showPage("mode");
 });
 
 async function refreshServers(){
@@ -140,7 +140,7 @@ async function refreshServers(){
   if(error){box.innerHTML='<div class="empty-state">サーバー一覧を読み込めませんでした。<br>通信状態を確認して更新してください。</div>'; $("server-count").textContent=error.message;return;}
   if(!data?.length){box.innerHTML='<div class="empty-state">現在、公開中の待機サーバーはありません。<br>最初のサーバーを作成して、他の探索者を待ちましょう。</div>';$("server-count").textContent="0 PUBLIC SESSIONS";return;}
   const ids=data.map(s=>s.id);
-  const {data:members}=await supabase.from("backrooms_members").select("server_id,user_id").in("server_id",ids);
+  const {data:members}=await supabase.from("backrooms_members").select("server_id,user_id").in("server_id",ids).gte("last_seen",new Date(Date.now()-120000).toISOString());
   const counts={};(members||[]).forEach(m=>counts[m.server_id]=(counts[m.server_id]||0)+1);
   box.innerHTML="";
   data.forEach(server=>{
@@ -184,6 +184,7 @@ async function openRoomChannel(){
     .on("broadcast",{event:"position"},({payload})=>receiveRemotePosition(payload))
     .on("presence",{event:"sync"},syncPresence)
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"backrooms_servers",filter:"id=eq."+activeServer.id},payload=>{
+      if(payload.new){activeServer.owner_id=payload.new.owner_id;activeServer.status=payload.new.status;isHost=payload.new.owner_id===user.id;updateLobby();}
       if(payload.new?.status==="playing"&&!gameActive)startGame(payload.new.stage_id,true);
       if(payload.new?.status==="closed")toast("ホストがセッションを終了しました。");
     })
@@ -230,7 +231,7 @@ async function updateLobby(){
   $("lobby-host").textContent=isHost?username:"HOST SESSION";
   $("lobby-status").textContent=activeServer.status==="playing"?"IN PROGRESS":"WAITING";
   $("lobby-start").classList.toggle("hidden",!isHost);
-  const {data:members,error}=await supabase.from("backrooms_members").select("user_id,character_id,last_seen").eq("server_id",activeServer.id);
+  const {data:members,error}=await supabase.from("backrooms_members").select("user_id,character_id,last_seen").eq("server_id",activeServer.id).gte("last_seen",new Date(Date.now()-120000).toISOString());
   const ids=(members||[]).map(m=>m.user_id);
   const {data:profiles}=ids.length?await supabase.from("backrooms_profiles").select("user_id,username").in("user_id",ids):{data:[]};
   const names=new Map((profiles||[]).map(p=>[p.user_id,p.username]));
@@ -251,10 +252,14 @@ async function startHostedGame(){
   if(error){toast("開始できませんでした: "+error.message);return;}
   activeServer.status="playing";startGame(activeServer.stage_id,true);
 }
+function restoreMenuScene(){
+  if(camera)camera.children.slice().filter(o=>o.name==="playerTorch"||o.name==="playerTorchTarget").forEach(o=>camera.remove(o));
+  disposeScene();scene=new THREE.Scene();buildMenuWorld();
+}
 async function leaveRoom(returnToDirectory=true){
   if(realtimeChannel){await supabase.removeChannel(realtimeChannel);realtimeChannel=null;}
   if(activeServer&&user){await supabase.rpc("backrooms_leave_server",{p_server:activeServer.id}).catch(()=>{});}
-  activeServer=null;isHost=false;remotes.clear();gameActive=false;game=null;
+  activeServer=null;isHost=false;remotes.clear();gameActive=false;game=null;gamePaused=false;restoreMenuScene();
   $("game-ui").classList.add("hidden");$("game-result").classList.add("hidden");
   if(document.pointerLockElement)document.exitPointerLock();
   showShell();showPage(returnToDirectory?"multiplayer":"title");
@@ -431,7 +436,7 @@ function startGame(stage, multiplayer){
   if(!stage)stage="level-0";
   if(camera)camera.children.slice().filter(o=>o.name==="playerTorch"||o.name==="playerTorchTarget").forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();
-  gameMode=multiplayer?"multi":"solo";
+  gameMode=multiplayer?"multi":"solo";gamePaused=false;
   game={stage,multiplayer,hp:100,stamina:100,fuses:0,required:3,abilityCooldown:0,abilityTime:0,monster:null,exit:null,pickups:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
@@ -499,7 +504,7 @@ function stopAmbient(){
 }
 function finishGame(success){
   if(!game||!gameActive)return;
-  gameActive=false;
+  gameActive=false;gamePaused=false;if(game.flashlight)game.flashlight.visible=false;
   if(document.pointerLockElement)document.exitPointerLock();
   stopAmbient();$("game-ui").classList.add("hidden");$("game-result").classList.remove("hidden");
   $("result-eyebrow").textContent=success?"SIGNAL RESTORED":"SIGNAL LOST";
@@ -510,7 +515,7 @@ function finishGame(success){
   if(success&&game.multiplayer&&realtimeChannel)realtimeChannel.send({type:"broadcast",event:"event",payload:{type:"escaped",userId:user.id,username}});
 }
 function updateGame(dt){
-  if(!game||!gameActive)return;
+  if(!game||!gameActive||gamePaused)return;
   const sprint=(keys.ShiftLeft||keys.ShiftRight)&&game.stamina>0;
   const crouch=keys.ControlLeft||keys.ControlRight;
   let speed=crouch?2.25:sprint?8.1:5.05;
@@ -573,6 +578,7 @@ function animate(){
   requestAnimationFrame(animate);
   const now=performance.now(),dt=Math.min(.05,(now-lastFrame)/1000||.016);lastFrame=now;
   fpsAverage=fpsAverage*.95+(1/dt)*.05;
+  if(gameActive&&fpsAverage<24&&quality!=="low"){lowFpsTime+=dt;if(lowFpsTime>5){quality="low";applyQuality();lowFpsTime=0;toast("負荷を検知したため描画品質を軽量に調整しました。",3200);}}else lowFpsTime=0;
   if(gameActive)updateGame(dt);
   else if(camera&&scene&&!activeServer){camera.position.x=Math.sin(now*.00016)*.25;camera.position.y=1.72+Math.sin(now*.0005)*.025;camera.rotation.y=Math.sin(now*.00012)*.025;}
   if(renderer&&scene&&camera)renderer.render(scene,camera);
@@ -604,7 +610,7 @@ function toggleFlashlight(){
   }else game.flashlight.visible=!game.flashlight.visible;
   toast(game.flashlight.visible?"ライト点灯":"ライト消灯");
 }
-$("world-canvas").addEventListener("click",()=>{if(gameActive&&!document.pointerLockElement){$("world-canvas").requestPointerLock?.();}});
+$("world-canvas").addEventListener("click",()=>{if(gameActive&&!document.pointerLockElement){gamePaused=false;$("world-canvas").requestPointerLock?.();}});
 document.addEventListener("pointerlockchange",()=>{mouseDrag=false;});
 document.addEventListener("mousemove",e=>{
   if(!gameActive)return;
