@@ -485,6 +485,53 @@ function buildMaze(n=21,rng=Math.random){
   return grid;
 }
 function gridWorld(r,c,n,tile){return {x:(c-(n-1)/2)*tile,z:(r-(n-1)/2)*tile};}
+function addMazeSetDressing(grid,openCells,n,tile,rng,stage){
+  const panelShell=new THREE.MeshStandardMaterial({color:0x242722,metalness:.48,roughness:.58});
+  const panelFace=new THREE.MeshStandardMaterial({color:0x111a18,metalness:.25,roughness:.42,emissive:stage==="level-37"?0x092329:0x16100a,emissiveIntensity:.34});
+  const indicatorMat=new THREE.MeshBasicMaterial({color:stage==="level-37"?0x7ce8e2:0xe4bd74});
+  const cells=shuffleWith([...openCells],rng);
+  const panelCount=Math.min(16,Math.max(5,Math.floor(n*.48)));
+  let placed=0;
+  for(const [r,c] of cells){
+    const dirs=shuffleWith([[0,1],[0,-1],[1,0],[-1,0]],rng);
+    const wallDir=dirs.find(([dr,dc])=>r+dr>=0&&c+dc>=0&&r+dr<n&&c+dc<n&&grid[r+dr][c+dc]===1);
+    if(!wallDir)continue;
+    const [dr,dc]=wallDir,p=gridWorld(r,c,n,tile),group=new THREE.Group();
+    const shell=new THREE.Mesh(new THREE.BoxGeometry(.14,.58,.82),panelShell);
+    const face=new THREE.Mesh(new THREE.BoxGeometry(.018,.38,.58),panelFace);face.position.set(dc===0?.082:-dc*.082,0,dc===0?dr*.082:0);
+    const indicator=new THREE.Mesh(new THREE.BoxGeometry(.025,.08,.24),indicatorMat);
+    indicator.position.set(dc===0?.096:-dc*.096,.12,dc===0?dr*.096:0);
+    group.add(shell,face,indicator);
+    if(dc!==0)group.position.set(p.x+dc*(tile/2-.065),2.18,p.z);
+    else{group.position.set(p.x,2.18,p.z+dr*(tile/2-.065));group.rotation.y=Math.PI/2;}
+    scene.add(group);placed++;if(placed>=panelCount)break;
+  }
+  const cableMat=new THREE.MeshStandardMaterial({color:0x090d0f,metalness:.38,roughness:.72});
+  const cableCount=quality==="low"?2:Math.min(8,3+Math.floor(n/7));
+  for(let i=0;i<cableCount;i++){
+    const cell=cells[(i*7+2)%Math.max(1,cells.length)]||[3,3],p=gridWorld(cell[0],cell[1],n,tile),side=i%2===0?-1:1;
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(p.x-side*1.4,3.88,p.z-1.5),new THREE.Vector3(p.x-side*.35,3.5,p.z-.25),
+      new THREE.Vector3(p.x+side*.55,3.64,p.z+.6),new THREE.Vector3(p.x+side*1.45,3.89,p.z+1.45)
+    ]);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve,18,.022,5,false),cableMat));
+  }
+  const stainCount=quality==="low"?8:Math.min(34,Math.floor(n*.72));
+  for(let i=0;i<stainCount;i++){
+    const cell=cells[(i*11+5)%Math.max(1,cells.length)]||[2,2],p=gridWorld(cell[0],cell[1],n,tile),radius=.28+rng()*.72;
+    const material=new THREE.MeshBasicMaterial({color:stage==="level-37"?0x527c80:stage==="level-2"?0x201713:0x272116,transparent:true,opacity:stage==="level-37"?.09:.075,depthWrite:false,side:THREE.DoubleSide});
+    const stain=new THREE.Mesh(new THREE.CircleGeometry(radius,20),material);
+    stain.rotation.x=-Math.PI/2;stain.rotation.z=rng()*Math.PI;stain.position.set(p.x,-.047,p.z);scene.add(stain);
+  }
+  const stripCount=quality==="low"?1:Math.min(5,2+Math.floor(n/12));
+  const stripMat=new THREE.MeshStandardMaterial({color:stage==="level-0"?0x81764f:0x333936,roughness:1,side:THREE.DoubleSide});
+  for(let i=0;i<stripCount;i++){
+    const cell=cells[(i*17+8)%Math.max(1,cells.length)]||[4,4],p=gridWorld(cell[0],cell[1],n,tile);
+    const strip=new THREE.Mesh(new THREE.PlaneGeometry(.38,1.35+rng()*.7),stripMat);
+    strip.position.set(p.x+(rng()-.5)*1.4,2.95,p.z+(rng()-.5)*1.4);
+    strip.rotation.y=rng()*Math.PI;strip.rotation.z=(rng()-.5)*.12;scene.add(strip);
+  }
+}
 function buildMonster(kind="stalker"){
   const profiles={
     stalker:{body:0x010203,second:0x080b0e,eye:0xff3328,scale:[1.12,1.10,1.12]},
@@ -667,7 +714,7 @@ function buildMazeStage(stage){
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
     if(grid[r][c]===0){
       openCells.push([r,c]);
-      if((r+c)%5===0){const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);}
+      if((r*7+c*11)%13===0){const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);}
       continue;
     }
     const p=gridWorld(r,c,n,tile),x0=p.x-tile/2,x1=p.x+tile/2,z0=p.z-tile/2,z1=p.z+tile/2;
@@ -709,7 +756,8 @@ function buildMazeStage(stage){
   }
   const ceilingGeo=new THREE.BufferGeometry().setFromPoints(ceilingLines);
   scene.add(new THREE.LineSegments(ceilingGeo,new THREE.LineBasicMaterial({color:stage==="level-37"?0x638084:0x686148,transparent:true,opacity:.18})));
-  const fixturePoints=game.fixturePoints||[],maxLights=quality==="low"?3:quality==="medium"?6:11;
+  addMazeSetDressing(grid,openCells,n,tile,rng,stage);
+  const fixturePoints=game.fixturePoints||[],maxLights=quality==="low"?3:quality==="medium"?7:13;
   const lightCount=Math.min(maxLights,fixturePoints.length);
   for(let i=0;i<lightCount;i++){
     const p=fixturePoints[Math.min(fixturePoints.length-1,Math.floor((i+.5)*fixturePoints.length/lightCount))];
