@@ -168,8 +168,10 @@ async function refreshServers(){
   const ids=data.map(s=>s.id);
   const {data:members}=await supabase.from("backrooms_members").select("server_id,user_id").in("server_id",ids).gte("last_seen",new Date(Date.now()-120000).toISOString());
   const counts={};(members||[]).forEach(m=>counts[m.server_id]=(counts[m.server_id]||0)+1);
+  const liveServers=data.filter(server=>(counts[server.id]||0)>0);
+  if(!liveServers.length){box.innerHTML='<div class="empty-state">現在、参加可能な公開サーバーはありません。<br>最初のサーバーを作成して、他の探索者を待ちましょう。</div>';$("server-count").textContent="0 PUBLIC SESSIONS";return;}
   box.innerHTML="";
-  data.forEach(server=>{
+  liveServers.forEach(server=>{
     const row=document.createElement("div");row.className="server-row";
     const info=document.createElement("div");const strong=document.createElement("strong");strong.textContent=server.name;
     const small=document.createElement("small");small.textContent=(stageNames[server.stage_id]||server.stage_id.toUpperCase())+" · "+(counts[server.id]||0)+"/"+server.max_players+" PLAYERS";
@@ -177,7 +179,7 @@ async function refreshServers(){
     const join=document.createElement("button");join.className="btn";join.textContent="参加する";join.addEventListener("click",()=>joinServer(server));
     row.append(info,join);box.append(row);
   });
-  $("server-count").textContent=data.length+" PUBLIC SESSIONS / REALTIME DIRECTORY";
+  $("server-count").textContent=liveServers.length+" PUBLIC SESSIONS / REALTIME DIRECTORY";
 }
 async function createServer(){
   const name=$("server-name").value.trim(),stage=$("server-stage").value,max=Number($("server-capacity").value),button=$("server-create");
