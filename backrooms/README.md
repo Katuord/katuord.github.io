@@ -1,20 +1,28 @@
 # BACKROOMS : LOST SIGNAL
 
-Public URL: https://katuord.github.io/backrooms/
+**Live game:** https://katuord.github.io/backrooms/
 
-This directory hosts the game under /backrooms/ so the repository's existing root page remains untouched.
+A browser-based 3D Backrooms escape-horror game, published under `/backrooms/` so the repository root site and Katucord remain untouched.
 
-## Files
-- index.html — GitHub Pages bootstrap / loader
-- backrooms-source.zip.b64 — base64-encoded ZIP containing the full game build
+## Current build
 
-The loader fetches the archive, decodes it in the browser with JSZip, and starts the game without changing the repository root app.
+- Account creation and sign-in with username + password.
+- Trusted-device flow: a valid Supabase session is reused on the same browser; passwords are never stored locally.
+- Title → Solo / Multiplayer → stage / character selection.
+- 3D first-person exploration, flashlight, sprint, crouch, collectible objectives, exit interaction, enemy pursuit, HP and stamina.
+- Levels 0, ! (Run for your life), 1, 2 and 37.
+- Three survivors with distinct abilities: Mika / Overdrive, Ren / Echo Pulse, Yui / First Aid.
+- Player-created global public sessions, waiting rooms, host start, join/leave, host transfer and realtime player-position broadcasts.
+- Graphics presets with device-aware defaults and automatic downshift on sustained low FPS.
 
-## Backend
-- Supabase Project Ref: azfwtsnjkqsodnggqtbq
-- API URL: https://azfwtsnjkqsodnggqtbq.supabase.co
-- The browser uses only a publishable key. Never put a service-role / secret key in this repository.
-- The Supabase dashboard project display name still needs to be changed to main-katuo. The Project Ref and API URL remain unchanged.
+## Source files
 
-## Multiplayer
-Players create rooms; there are no seeded/default Backrooms rooms. The global list is backed by Supabase tables and Realtime. This is currently a host-led Realtime session, not a dedicated server process; the host needs to remain connected.
+- `index.html` — entry point, layout and UI.
+- `app.js` — Three.js game and Supabase client.
+- `favicon.svg` — site icon.
+
+## Multiplayer backend
+
+The game uses a separate set of `backrooms_*` tables and the `backrooms-auth` Edge Function in the existing Supabase project `azfwtsnjkqsodnggqtbq`. Existing Island Survival tables and functions were left in place. The frontend contains only the public anon key; service-role credentials remain server-side.
+
+Public rooms are created by players. No demo or default rooms are seeded. Multiplayer currently uses Supabase Realtime for presence and position broadcasts; the host's browser remains the authoritative session starter.
