@@ -199,7 +199,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 .run-pause-card p{margin:0 auto 26px;max-width:330px;color:#c9b7b1;font-size:13px;line-height:1.9}
 #run-pause-resume{width:100%;padding:15px 18px;border:1px solid rgba(255,139,116,.8);background:linear-gradient(110deg,#8e211e,#c53a30);color:#fff8f4;font:700 13px var(--mono);letter-spacing:.08em;cursor:pointer;box-shadow:0 8px 28px rgba(160,30,25,.24);transition:filter .15s,transform .15s}
 #run-pause-resume:hover{filter:brightness(1.2);transform:translateY(-1px)}
-.run-pause-card small{display:block;margin-top:16px;color:#826d68;font:9px var(--mono);letter-spacing:.18em}
+#run-pause-resume:disabled{opacity:.48;cursor:wait;filter:grayscale(.45);transform:none;box-shadow:none}\n.run-pause-card small{display:block;margin-top:16px;color:#826d68;font:9px var(--mono);letter-spacing:.18em}
 </style>
 </head>
 <body>
@@ -227,7 +227,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
    <div class="title-copy"><div class="title-mark">NO EXIT / NO MAP / NO SIGNAL</div><div class="page-title">THE PLACE<br>BETWEEN <span>WALLS.</span></div><p class="subline">あなたは見知らぬ場所で目を覚ました。黄色い壁紙、低く唸る蛍光灯、終わりのない廊下。ここは地図に存在しない。</p><div class="title-actions"><button class="btn primary" data-go="mode">探索を開始する <span class="arrow">→</span></button><button class="btn" data-go="stages">ステージ情報 <span class="arrow">↗</span></button></div></div>
    <div class="side-index"><div class="eyebrow">FIELD RECORD / 0001</div><div class="index-row"><span>LOCATION</span><b>UNKNOWN</b></div><div class="index-row"><span>THREAT LEVEL</span><b>UNSTABLE</b></div><div class="index-row"><span>LAST SIGNAL</span><b>00:00:00</b></div><div class="index-row"><span>KNOWN EXITS</span><b>0</b></div><p class="tiny" style="margin-top:22px">「もし蛍光灯が消えたら、走れ。」</p></div>
   </div>
-  <div class="bottom-note">BACKROOMS : LOST SIGNAL　/　BUILD 1.8.1　/　MUSIC-LOCKED RUN + SPACE RESUME</div>
+  <div class="bottom-note">BACKROOMS : LOST SIGNAL　/　BUILD 1.8.2　/　BUTTON-STARTED SOUNDTRACK</div>
  </section>
  <section id="page-mode" class="page hidden"><div class="page-content"><div class="eyebrow">SELECT YOUR CONNECTION</div><div class="page-title">HOW WILL YOU <span>ENTER?</span></div><p class="subline">ひとりで深部へ進むか、他の遭難者と合流するか。</p><div class="choice-grid"><button class="choice-card" data-go="characters" data-mode="solo"><div class="choice-number">01 / OFFLINE SESSION</div><h3>SOLO EXPLORATION</h3><p>一人で探索する。静寂の中で、あなた自身の判断だけを頼りに進め。</p></button><button class="choice-card" data-go="multiplayer"><div class="choice-number">02 / ONLINE SESSION</div><h3>MULTIPLAYER</h3><p>世界中のプレイヤーが作成したセッションを探す、または自分のサーバーを作成する。</p></button></div><button class="btn" style="margin-top:20px" data-go="title">← 戻る</button></div></section>
  <section id="page-characters" class="page hidden"><div class="page-content"><div class="eyebrow">SURVIVOR REGISTRATION</div><div class="page-title">CHOOSE YOUR <span>IDENTITY.</span></div><p class="subline">それぞれの生存者は異なる特性を持つ。能力は探索中に Q キーで使用できる。</p><div id="character-grid" class="character-grid">
@@ -263,9 +263,9 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 <div id="run-pause-screen" class="run-pause-screen hidden" aria-live="polite">
  <div class="run-pause-card">
   <span class="run-pause-kicker">LEVEL ! // RUN FOR YOUR LIFE</span>
-  <div class="run-pause-title">TRACK PAUSED</div>
-  <p id="run-pause-message">音楽が停止しています。再生して逃走を再開してください。</p>
-  <button id="run-pause-resume" type="button">▶　再生して再開</button>
+  <div class="run-pause-title">READY TO RUN?</div>
+  <p id="run-pause-message">音楽の準備ができたら、専用ボタンを押して逃走を開始してください。</p>
+  <button id="run-pause-resume" type="button" disabled>準備中...</button>
   <small>SPACE KEY ALSO RESUMES</small>
  </div>
 </div>
