@@ -1094,11 +1094,31 @@ function handleReviveComplete(payload){
   else setRemoteDowned(payload.targetId,false,0,null);
 }
 function cancelRevive(){
-  if(!game?.reviveTarget)return;
+  if(!game?.reviveTarget||game.reviveCompleting)return;
   sendRoomEvent("revive_cancel",{targetId:game.reviveTarget,reviverId:user.id});
   const remote=remotes.get(game.reviveTarget);
   if(remote&&remote.reviveBy===user.id)setRemoteDowned(game.reviveTarget,true,0,null);
   game.reviveTarget=null;game.reviveProgress=0;game.reviveSendTimer=0;
+}
+async function completeRevive(targetId){
+  if(!game?.reviveTarget||game.reviveTarget!==targetId||game.reviveCompleting)return;
+  game.reviveCompleting=true;
+  try{
+    const {data,error}=await supabase.rpc("backrooms_revive_member",{p_server:activeServer.id,p_target:targetId});
+    if(error)throw error;
+    if(data!==true)throw new Error("対象プレイヤーはすでに復活しているか、救助できません。");
+    sendRoomEvent("revive_complete",{targetId,reviverId:user.id});
+    setRemoteDowned(targetId,false,0,null);
+    const remote=remotes.get(targetId);
+    toast("RESCUE COMPLETE // "+(remote?.name||"SURVIVOR").toUpperCase(),2600);
+    if($("revive-hud"))$("revive-hud").classList.add("hidden");
+  }catch(error){
+    toast("救助に失敗しました: "+(error?.message||"通信エラー"),3600);
+    const remote=remotes.get(targetId);if(remote)setRemoteDowned(targetId,true,0,null);
+    const bar=$("revive-progress");if(bar)bar.style.width="0%";
+  }finally{
+    game.reviveTarget=null;game.reviveProgress=0;game.reviveSendTimer=0;game.reviveCompleting=false;
+  }
 }
 function updateRevive(dt){
   const hud=$("revive-hud"),bar=$("revive-progress"),label=$("revive-label");
@@ -1136,12 +1156,8 @@ function updateRevive(dt){
     game.reviveSendTimer=.18;
     sendRoomEvent("revive_progress",{targetId:best.uid,reviverId:user.id,progress:game.reviveProgress});
   }
-  if(game.reviveProgress>=1){
-    sendRoomEvent("revive_complete",{targetId:best.uid,reviverId:user.id});
-    setRemoteDowned(best.uid,false,0,null);
-    toast("RESCUE COMPLETE // "+best.remote.name.toUpperCase(),2600);
-    game.reviveTarget=null;game.reviveProgress=0;game.reviveSendTimer=0;
-    if(hud)hud.classList.add("hidden");
+  if(game.reviveProgress>=1&&!game.reviveCompleting){
+    completeRevive(best.uid);
   }
 }
 function updateHUD(){
