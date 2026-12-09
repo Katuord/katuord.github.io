@@ -4,9 +4,16 @@ let THREE = null, supabase = null, librariesPromise = null;
 async function ensureLibraries(){
   if(THREE && supabase) return true;
   if(!librariesPromise){
+    const importWithFallback=async(primary,backup)=>{
+      try{return await import(primary);}
+      catch(firstError){
+        console.warn("Primary CDN unavailable, trying fallback:",firstError);
+        return await import(backup);
+      }
+    };
     librariesPromise=Promise.all([
-      import("https://esm.sh/three@0.164.1"),
-      import("https://esm.sh/@supabase/supabase-js@2?bundle")
+      importWithFallback("https://esm.sh/three@0.164.1","https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"),
+      importWithFallback("https://esm.sh/@supabase/supabase-js@2?bundle","https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
     ]).then(([three,supa])=>{
       THREE=three;
       supabase=supa.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
@@ -647,15 +654,18 @@ $("world-canvas").addEventListener("pointermove",e=>{
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&gameActive)stopAmbient();else if(!document.hidden&&gameActive&&settings.audio)startAmbient();});
 
 async function bootApplication(){
-  window.__BACKROOMS_MODULE_READY__=true;
   try{
+    $("auth-error").textContent="ゲームエンジンを起動しています...";
     await ensureLibraries();
     init3D();
+    window.__BACKROOMS_MODULE_READY__=true;
+    $("auth-error").textContent="";
     await restoreSession();
     animate();
   }catch(error){
     console.error("BACKROOMS boot error:",error);
     showAuth();
+    window.__BACKROOMS_MODULE_READY__=true;
     const message=error?.message||"起動時にエラーが発生しました。";
     $("auth-error").textContent=message;
     toast(message,7000);
