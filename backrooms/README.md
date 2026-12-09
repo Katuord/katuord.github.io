@@ -2,27 +2,35 @@
 
 **Live game:** https://katuord.github.io/backrooms/
 
-A browser-based 3D Backrooms escape-horror game, published under `/backrooms/` so the repository root site and Katucord remain untouched.
+A first-person 3D escape-horror game published under `/backrooms/`. The root site and Katucord directory are kept untouched.
 
-## Current build
+## Current build — 1.1.0
 
-- Account creation and sign-in with username + password.
-- Trusted-device flow: a valid Supabase session is reused on the same browser; passwords are never stored locally.
+- Account sign-up and login use a **Backrooms-only username registry** and auth endpoint.
+- Trusted-device flow reuses an existing valid browser session; passwords are not stored in local storage.
 - Title → Solo / Multiplayer → stage / character selection.
-- 3D first-person exploration, flashlight, sprint, crouch, collectible objectives, exit interaction, enemy pursuit, HP and stamina.
-- Levels 0, ! (Run for your life), 1, 2 and 37.
-- Three survivors with distinct abilities: Mika / Overdrive, Ren / Echo Pulse, Yui / First Aid.
-- Player-created global public sessions, waiting rooms, host start, join/leave, host transfer and realtime player-position broadcasts.
-- Graphics presets with device-aware defaults and automatic downshift on sustained low FPS.
+- First-person 3D exploration with N-key pointer lock, mouse-look, WASD, sprint, crouch, flashlight toggle, battery cells, skill and interaction controls.
+- Five stages: Level 0, Level ! (long escape run), Level 1, Level 2 and Level 37.
+- Four-phase missions: collect signal fragments → restore relays → find the master key → reach the exit.
+- Cooperative mission target scales with active server members. Shared progress is stored atomically by Supabase RPC and replicated through Realtime.
+- Three characters / original skills:
+  - Mika — **Afterburn** (burst movement + stamina recovery)
+  - Ren — **Sixth Sense** (temporary threat and objective scan)
+  - Yui — **Lifeline** (health + stamina recovery)
+- Threat settings: Casual / Standard / Nightmare. Enemy pursuit navigates maze corridors; proximity feedback, audio cues and screen danger effects are active.
+- Continuous maze floor and ceiling surfaces, instanced wall geometry, flashlight spot beam + visible cone, and low-end quality scaling.
+- Player-created public sessions only. Waiting-room member heartbeats prevent active sessions from going stale in the directory.
 
-## Source files
+## Source
 
-- `index.html` — entry point, layout and UI.
-- `app.js` — Three.js game and Supabase client.
+- `index.html` — UI, styling, controls and loader shell.
+- `app.js` — Three.js renderer, game logic and Supabase integration.
 - `favicon.svg` — site icon.
 
 ## Multiplayer backend
 
-The game uses a separate set of `backrooms_*` tables and the `backrooms-auth` Edge Function in the existing Supabase project `azfwtsnjkqsodnggqtbq`. Existing Island Survival tables and functions were left in place. The frontend contains only the public anon key; service-role credentials remain server-side.
+The game uses isolated `backrooms_*` tables and the `backrooms-auth` Edge Function in Supabase project `azfwtsnjkqsodnggqtbq`. The existing Island Survival and Katucord tables and auth function were not modified by this game update.
 
-Public rooms are created by players. No demo or default rooms are seeded. Multiplayer currently uses Supabase Realtime for presence and position broadcasts; the host's browser remains the authoritative session starter.
+The frontend uses only a public anon key. Service-role credentials remain server-side.
+
+Multiplayer uses Supabase Realtime for presence and position broadcasts, with Supabase RPC/database state for shared mission progress. This is a host-led browser session rather than a dedicated game-server process, so the host must remain connected.
