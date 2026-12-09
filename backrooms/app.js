@@ -9,6 +9,7 @@ const pages = ["title","mode","characters","stages","multiplayer","lobby"];
 const stageNames = {
  "level-0":"LEVEL 0 / THE LOBBY",
  "level-!":"LEVEL ! / RUN FOR YOUR LIFE",
+ "level-!":"LEVEL ! / RUN FOR YOUR LIFE",
  "level-1":"LEVEL 1 / HABITABLE ZONE",
  "level-2":"LEVEL 2 / PIPE DREAMS",
  "level-37":"LEVEL 37 / THE POOLROOMS"
@@ -92,11 +93,16 @@ async function restoreSession(){
 }
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{
   const target=b.dataset.go;
-  if(b.dataset.mode==="solo")gameMode="solo";
+  if(b.dataset.mode==="solo"){gameMode="solo";showPage("stages");return;}
   if(target==="characters")gameMode="solo";
   showPage(target);
   if(target==="multiplayer")refreshServers();
 }));
+document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>{
+  selectedStage=b.dataset.stage;
+  document.querySelectorAll("[data-stage]").forEach(x=>x.classList.toggle("selected",x===b));
+}));
+$("stage-continue").addEventListener("click",()=>showPage("characters"));
 document.querySelectorAll("[data-character]").forEach(b=>b.addEventListener("click",()=>{
   selectedCharacter=b.dataset.character;
   document.querySelectorAll("[data-character]").forEach(x=>x.classList.toggle("active",x===b));
@@ -326,8 +332,10 @@ function buildMonster(){
 function addFixture(x,z,color=0xe4dfb7){
   const fixture=new THREE.Mesh(new THREE.BoxGeometry(1.65,.07,.42),new THREE.MeshStandardMaterial({color:0xdedbc4,emissive:color,emissiveIntensity:1.45}));
   fixture.position.set(x,3.75,z);scene.add(fixture);
-  const light=new THREE.PointLight(color,quality==="low"?.55:.9,13,2);light.position.set(x,3.35,z);scene.add(light);
-  if(game)game.flickers.push({light,base:light.intensity,seed:Math.random()*10});
+  if(game&&game.flickers.length<(quality==="low"?2:quality==="medium"?5:8)){
+    const light=new THREE.PointLight(color,quality==="low"?.55:.9,13,2);light.position.set(x,3.35,z);scene.add(light);
+    game.flickers.push({light,base:light.intensity,seed:Math.random()*10});
+  }
 }
 function createExit(x,z,color=0xa3c493){
   const group=new THREE.Group();
@@ -404,7 +412,7 @@ function buildRunStage(){
   for(const x of [-5.9,5.9]){const w=new THREE.Mesh(new THREE.BoxGeometry(.5,4.4,230),wallMat);w.position.set(x,2.2,-62);scene.add(w);}
   for(let z=22;z>-170;z-=10){
     const bar=new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,.42),new THREE.MeshStandardMaterial({color:0xe6a8a0,emissive:0xff180b,emissiveIntensity:2.2}));bar.position.set(0,4.15,z);scene.add(bar);
-    const l=new THREE.PointLight(0xff261b,quality==="low"?.65:1.2,15,2);l.position.set(0,3.75,z);scene.add(l);game.flickers.push({light:l,base:l.intensity,seed:Math.random()*10});
+    if(game.flickers.length<(quality==="low"?2:quality==="medium"?5:8)){const l=new THREE.PointLight(0xff261b,quality==="low"?.65:1.2,15,2);l.position.set(0,3.75,z);scene.add(l);game.flickers.push({light:l,base:l.intensity,seed:Math.random()*10});}
   }
   const obstacleMat=new THREE.MeshStandardMaterial({color:0x35302a,roughness:.96});
   for(let i=0;i<12;i++){
@@ -421,12 +429,14 @@ function buildRunStage(){
 function startGame(stage, multiplayer){
   if(!renderer||!scene)return toast("3Dエンジンがまだ準備できていません。");
   if(!stage)stage="level-0";
+  if(camera)camera.children.slice().filter(o=>o.name==="playerTorch"||o.name==="playerTorchTarget").forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();
   gameMode=multiplayer?"multi":"solo";
   game={stage,multiplayer,hp:100,stamina:100,fuses:0,required:3,abilityCooldown:0,abilityTime:0,monster:null,exit:null,pickups:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
+  toggleFlashlight();
   $("hud-level").textContent=stageNames[stage]||stage.toUpperCase();
   $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"RUNNER",ren:"OBSERVER",yui:"MEDIC"}[selectedCharacter]);
   updateHUD();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
@@ -451,7 +461,7 @@ function updateHUD(){
   if(!game)return;
   $("hp-fill").style.width=game.hp+"%";$("stamina-fill").style.width=game.stamina+"%";
   if(game.levelBang){$("hud-objective-title").textContent="RUN FOR YOUR LIFE";$("hud-objective-text").textContent="背後の存在から逃げて、通路の最奥まで走れ。";}
-  else{$("hud-objective-title").textContent=game.fuses>=3?"EXIT ACTIVATED":"FIND THE WAY OUT";$("hud-objective-text").textContent=game.fuses+" / 3 電源部品を回収"+(game.fuses>=3?" · 非常口へ向かえ":"");}
+  else{const item=({"level-0":"電源部品","level-1":"アクセスキー","level-2":"冷却バルブ","level-37":"水晶片"}[game.stage]||"部品");$("hud-objective-title").textContent=game.fuses>=3?"EXIT ACTIVATED":"FIND THE WAY OUT";$("hud-objective-text").textContent=game.fuses+" / 3 "+item+"を回収"+(game.fuses>=3?" · 非常口へ向かえ":"");}
 }
 function interact(){
   if(!game||!gameActive)return;
@@ -520,7 +530,7 @@ function updateGame(dt){
     if(!blocked(nx,camera.position.z))camera.position.x=nx;
     if(!blocked(camera.position.x,nz))camera.position.z=nz;
     game.stepTimer-=dt;
-    if(game.stepTimer<=0){game.stepTimer=sprint?.28:.48;playTone(48+Math.random()*20,.035,"triangle");}
+    if(game.stepTimer<=0){game.stepTimer=sprint ? .28 : .48;playTone(48+Math.random()*20,.035,"triangle");}
   }
   if(game.levelBang){if(camera.position.z< -158)interact();}
   else{
@@ -571,8 +581,7 @@ document.addEventListener("keydown",e=>{
   keys[e.code]=true;
   if(gameActive){
     if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();
-    if(e.code==="KeyF"&&!e.repeat&&game?.flashlight){game.flashlight.visible=!game.flashlight.visible;toast(game.flashlight.visible?"ライト点灯":"ライト消灯");}
-    if(e.code==="KeyF"&&!e.repeat&&!game?.flashlight&&camera){toggleFlashlight();}
+    if(e.code==="KeyF"&&!e.repeat)toggleFlashlight();
     if(e.code==="KeyQ"&&!e.repeat)useAbility();
     if(e.code==="KeyE"&&!e.repeat)interact();
     if(e.code==="Escape"&&!e.repeat){gamePaused=!gamePaused;}
@@ -590,6 +599,7 @@ function toggleFlashlight(){
   if(!game.flashlight){
     const light=new THREE.SpotLight(0xfff3d5,quality==="low"?35:55,25,Math.PI/7,.3,1.3);
     light.position.set(0,0,0);light.target.position.set(0,0,-1);
+    light.name="playerTorch";light.target.name="playerTorchTarget";
     camera.add(light);camera.add(light.target);game.flashlight=light;
   }else game.flashlight.visible=!game.flashlight.visible;
   toast(game.flashlight.visible?"ライト点灯":"ライト消灯");
