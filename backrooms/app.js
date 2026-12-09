@@ -817,7 +817,7 @@ function updateGame(dt){
   if(game.monster){
     const dangerDistance=Math.hypot(camera.position.x-game.monster.position.x,camera.position.z-game.monster.position.z);
     const overlay=$("threat-overlay");if(overlay)overlay.style.opacity=String(Math.max(0,Math.min(.72,(13-dangerDistance)/18)));
-    const alert=$("hud-alert");if(alert)alert.textContent=dangerDistance<7?"ENTITY // CRITICAL":dangerDistance<15?"ENTITY // NEAR":"SIGNAL // UNSTABLE";
+    const alert=$("hud-alert");if(alert){alert.textContent=dangerDistance<7?"ENTITY // CRITICAL":dangerDistance<15?"ENTITY // NEAR":"SIGNAL // UNSTABLE";alert.dataset.danger=dangerDistance<7?"critical":dangerDistance<15?"near":"safe";}
     threatBeatTimer-=dt;if(dangerDistance<10&&threatBeatTimer<=0){threatBeatTimer=1.05+dangerDistance*.08;playTone(42,.18,"sine");}
   }else{const overlay=$("threat-overlay");if(overlay)overlay.style.opacity="0";}
   updateHUD();
