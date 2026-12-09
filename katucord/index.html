@@ -151,9 +151,80 @@ function saveProfile(){state.profile.name=$('#profileName').value.trim()||'Katu'
 function addFriend(){let name=$('#friendName').value.trim();if(!name){toast('ユーザー名を入力してね');return}state.friends.push({id:uid(),name,tag:name.toLowerCase().replace(/\s/g,''),avatar:name[0].toUpperCase(),status:'招待中'});closeModal();render();toast(name+' にフレンド招待を送信しました（デモ）')}
 function updateRolePreview(){$('#rolePreview').style.background=`linear-gradient(90deg,${$('#roleFrom').value},${$('#roleTo').value})`}function createRole(){let name=$('#roleName').value.trim();if(!name){toast('ロール名を入力してね');return}let r={id:uid(),name,from:$('#roleFrom').value,to:$('#roleTo').value};currentServer().roles=currentServer().roles||[];currentServer().roles.push(r);closeModal();toast('グラデーションロールを作成しました')}
 function copyInvite(){let v=$('#inviteLink').value;navigator.clipboard?.writeText(v).then(()=>toast('招待リンクをコピーしました')).catch(()=>toast(v))}
-function settingsTab(t,btn){$('.tabs button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');let p=$('#settingsPane');if(t==='account')p.innerHTML=`<form id="authForm" onsubmit="event.preventDefault();authAction('login')"><div class="field"><label>ユーザー名</label><input id="authUsername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="your_username"></div><div class="field"><label>パスワード</label><input id="authPassword" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8文字以上"></div><div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="trustDevice" checked style="width:auto"> この端末を信頼して次回からログインを省略</label></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" onclick="authAction('signup')">新規登録</button><button type="submit" class="secondary">ログイン</button><button type="button" class="secondary" onclick="authAction('logout')">ログアウト</button></div></form><p class="hint">メールアドレス不要。パスワードマネージャーの自動入力・保存・生成に対応しています。</p>`;else if(t==='appearance')p.innerHTML=appearanceSettingsHTML();else p.innerHTML=`<div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div><div class="field"><label>Supabase Publishable Key</label><input id="sbKey" placeholder="sb_publishable_..." autocomplete="off"></div><div class="modal-actions"><button class="primary" onclick="connectBackend()">接続する</button></div>`}let sb=null;async function connectBackend(){let url=$('#sbUrl')?.value.trim(),key=$('#sbKey')?.value.trim();if(!url||!key){toast('URLとPublishable Keyを入力してください');return}try{await loadSupabase();sb=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,storage:katucordAuthStorage}});let {data,error}=await sb.auth.getSession();if(error)throw error;localStorage.setItem('katucord_sb_url',url);localStorage.setItem('katucord_sb_key',key);$('#connectionLabel').textContent=data.session?'オンライン接続':'接続済み・未ログイン';$('#connectionDot').style.background='#52d6a0';closeModal();toast('Supabaseに接続しました。ログインしてください。')}catch(e){toast('接続エラー: '+(e.message||e))}}
-function loadSupabase(){return new Promise((resolve,reject)=>{if(window.supabase)return resolve();let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0';s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}
-async function authAction(action){try{if(!sb){let u=localStorage.getItem('katucord_sb_url'),k=localStorage.getItem('katucord_sb_key');if(!u||!k)throw Error('先にSupabase接続を設定してください');await loadSupabase();sb=window.supabase.createClient(u,k)}let email=$('#authEmail').value.trim(),password=$('#authPassword').value;if(!email)throw Error('メールアドレスを入力してください');let res;if(action==='signup')res=await sb.auth.signUp({email,password});else if(action==='login')res=await sb.auth.signInWithPassword({email,password});else res=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});if(res.error)throw res.error;toast(action==='magic'?'ログインリンクをメールに送信しました':'認証リクエストを送信しました')}catch(e){toast(e.message||'認証に失敗しました')}}
+function settingsTab(t,btn){
+ $$('.tabs button').forEach(b=>b.classList.remove('active'));
+ btn?.classList.add('active');
+ const pane=$('#settingsPane');
+ if(!pane)return;
+ if(t==='account'){
+  if(onlineUser){
+   const username=state.profile?.tag||'';
+   const identity=state.profile?.name||username||'Katucord User';
+   pane.innerHTML='<div class="profile-preview"><div class="avatar">'+esc((identity||'K').slice(0,1).toUpperCase())+'</div><div><b>'+esc(identity)+'</b><small>@'+esc(username)+'</small></div></div>'+
+    '<p class="hint">このアカウントはユーザー名とパスワードでログインします。メールアドレスは任意で追加できます。</p>'+
+    '<div class="field"><label>メールアドレス（任意）</label><input id="accountEmailInput" type="email" autocomplete="email" placeholder="you@example.com"></div>'+
+    '<div class="modal-actions"><button type="button" class="secondary" onclick="registerKatucordPasskey()">パスキーを登録</button><button type="button" class="primary" onclick="addKatucordEmail()">メールを追加</button></div>'+
+    '<div class="modal-actions"><button type="button" class="danger" onclick="authAction(\'logout\')">ログアウト</button></div>';
+  }else{
+   pane.innerHTML='<p class="hint">現在ログインしていません。ログイン画面からユーザー名とパスワードでログインしてください。</p>';
+  }
+ }else if(t==='appearance'){
+  pane.innerHTML=appearanceSettingsHTML();
+ }else{
+  pane.innerHTML='<div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div>'+
+   '<div class="field"><label>Supabase Publishable Key</label><input id="sbKey" placeholder="sb_publishable_..." autocomplete="off"></div>'+
+   '<div class="field"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="trusted" checked style="width:auto"> このブラウザにログイン状態を保持する</label></div>'+
+   '<div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">あとで</button><button type="button" class="primary" onclick="connectBackend()">接続する</button></div>';
+ }
+}
+let sb=null;
+let katucordSupabaseScriptPromise=null;
+let katucordClientPromise=null;
+let katucordAuthStateSubscription=null;
+let katucordAuthBusy=false;
+function loadSupabase(){
+ if(window.supabase?.createClient)return Promise.resolve();
+ if(katucordSupabaseScriptPromise)return katucordSupabaseScriptPromise;
+ katucordSupabaseScriptPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0';
+  script.async=true;
+  script.onload=()=>{
+   if(window.supabase?.createClient)resolve();
+   else{katucordSupabaseScriptPromise=null;reject(new Error('Supabaseライブラリを読み込めませんでした。ページを再読み込みしてください。'));}
+  };
+  script.onerror=()=>{katucordSupabaseScriptPromise=null;reject(new Error('Supabaseライブラリの読み込みに失敗しました。通信を確認してください。'));};
+  document.head.appendChild(script);
+ });
+ return katucordSupabaseScriptPromise;
+}
+function createKatucordSupabaseClient(url,key){
+ return window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});
+}
+async function ensureKatucordSupabase(){
+ if(sb)return sb;
+ if(katucordClientPromise)return katucordClientPromise;
+ const cfg=window.KATUCORD_CONFIG;
+ if(!cfg?.url||!cfg?.publishableKey)throw new Error('オンライン接続設定が見つかりません。config.jsを確認してください。');
+ katucordClientPromise=(async()=>{await loadSupabase();if(!sb)sb=createKatucordSupabaseClient(cfg.url,cfg.publishableKey);return sb;})();
+ try{return await katucordClientPromise;}finally{katucordClientPromise=null;}
+}
+async function connectBackend(){
+ const url=$('#sbUrl')?.value.trim(),key=$('#sbKey')?.value.trim();
+ if(!url||!key){toast('URLとPublishable Keyを入力してください');return;}
+ try{await loadSupabase();sb=createKatucordSupabaseClient(url,key);const {data,error}=await sb.auth.getSession();if(error)throw error;localStorage.setItem('katucord_sb_url',url);localStorage.setItem('katucord_sb_key',key);$('#connectionLabel').textContent=data.session?'オンライン・ログイン中':'接続済み・未ログイン';$('#connectionDot').style.background='#52d6a0';closeModal();toast('Supabaseに接続しました。');}
+ catch(e){toast('接続エラー: '+(e?.message||e));}
+}
+async function invokeKatucordAccount(client,payload){
+ const {data,error}=await client.functions.invoke('katucord-account',{body:payload});
+ if(error){
+  let details=null;
+  try{const response=error.context;if(response?.clone)details=await response.clone().json();else if(response?.json)details=await response.json();}catch(_){}
+  throw new Error(details?.error||details?.message||error.message||'認証サーバーへの接続に失敗しました。');
+ }
+ if(data?.error)throw new Error(data.error);
+ return data;
+}
 function toggleMicUI(){micOn=!micOn;toast(micOn?'マイク状態: ON（デモ）':'マイク状態: OFF')}
 async function startVoice(){if(!navigator.mediaDevices?.getUserMedia){toast('このブラウザではマイクを利用できません');return}try{localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});micOn=true;isVoice=true;toast('マイクを許可しました。現在はローカルの音声確認モードです');let banner=document.createElement('div');banner.className='voice-banner';banner.innerHTML='<span style="font-size:20px">🎙️</span><div><b>ボイスチャンネルに参加中（ローカル確認）</b><small>オンライン通話の接続にはSupabaseのRealtimeシグナリング設定が必要です。</small></div><button class="secondary" onclick="stopVoice()">退出</button>';$('#stage').prepend(banner)}catch(e){toast('マイクへのアクセスが許可されませんでした')}}function stopVoice(){localStream?.getTracks().forEach(t=>t.stop());localStream=null;isVoice=false;micOn=false;$$('.voice-banner').forEach(x=>x.remove());toast('ボイスチャンネルから退出しました')}
 function toggleMembers(){$('#memberbar').classList.toggle('hidden')}
@@ -174,26 +245,38 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 // Auto-connect the public Supabase project config. Authentication is still user-initiated.
 async function autoConnectKatucord(){
  const cfg=window.KATUCORD_CONFIG;
- if(!cfg||!cfg.url||!cfg.publishableKey)return;
+ if(!cfg?.url||!cfg?.publishableKey){const note=$('#gateAuthNote');if(note)note.textContent='接続設定を読み込めませんでした。config.jsを確認してください。';return;}
  try{
-  await loadSupabase();
-  sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});
-  const {data,error}=await sb.auth.getSession();
+  const client=await ensureKatucordSupabase();
+  const {data,error}=await client.auth.getSession();
   if(error)throw error;
-  localStorage.setItem('katucord_sb_url',cfg.url);
-  localStorage.setItem('katucord_sb_key',cfg.publishableKey);
-  $('#connectionLabel').textContent=data.session?'オンライン・ログイン中':'オンライン基盤接続済み';
-  $('#connectionDot').style.background='#52d6a0';
-  sb.auth.onAuthStateChange((_event,session)=>{
-   $('#connectionLabel').textContent=session?'オンライン・ログイン中':'オンライン基盤接続済み';
-   $('#connectionDot').style.background='#52d6a0';
-  });
+  localStorage.setItem('katucord_sb_url',cfg.url);localStorage.setItem('katucord_sb_key',cfg.publishableKey);
+  onlineUser=data.session?.user||null;
+  $('#connectionLabel').textContent=onlineUser?'オンライン・ログイン中':'オンライン基盤接続済み';$('#connectionDot').style.background='#52d6a0';
+  if(!katucordAuthStateSubscription){
+   const result=client.auth.onAuthStateChange((event,session)=>{
+    onlineUser=session?.user||null;
+    $('#connectionLabel').textContent=onlineUser?'オンライン・ログイン中':'オンライン基盤接続済み';$('#connectionDot').style.background='#52d6a0';
+    if(event==='SIGNED_OUT'){
+     activeRealtimeKey='';if(activeRealtimeSub)client.removeChannel(activeRealtimeSub);activeRealtimeSub=null;
+     state.servers=[];state.friends=[];state.dms=[];state.dmId=null;state.serverId=null;state.channelId=null;state.space='home';
+     showAuthGate();render();
+    }
+   });
+   katucordAuthStateSubscription=result?.data?.subscription||null;
+  }
+  if(onlineUser){
+   hideAuthGate();
+   try{await refreshKatucordOnline();}
+   catch(loadError){console.error('Katucord session restored but data hydration failed',loadError);render();toast('ログイン状態は復元できましたが、データ読み込みに失敗しました: '+(loadError?.message||'不明なエラー'));}
+  }
  }catch(e){
-  $('#connectionLabel').textContent='オンライン接続エラー';
-  $('#connectionDot').style.background='#ff6f88';
+  $('#connectionLabel').textContent='オンライン接続エラー';$('#connectionDot').style.background='#ff6f88';
+  const note=$('#gateAuthNote');if(note)note.textContent='接続エラー: '+(e?.message||'不明なエラー');
   console.error('Katucord Supabase connection failed',e);
  }
 }
+
 // Katucord online data layer — browser-safe Supabase publishable key only.
 let onlineUser = null;
 let activeRealtimeSub = null;
@@ -267,7 +350,39 @@ async function openDM(friendId){const f=state.friends.find(x=>x.id===friendId);i
 async function sendMessage(){const t=$('#composer').value.trim();if(!t)return;const target=state.dmId?state.dms.find(x=>x.id===state.dmId):currentChannel();if(!target){toast('送信先がありません');return;}if(!onlineUser){if(!target.messages)target.messages=[];target.messages.push({id:uid(),user:state.profile.name,avatar:state.profile.avatar,role:'',time:now(),text:t,reactions:[]});$('#composer').value='';$('#composer').style.height='26px';renderMain();save();return;}try{const table=state.dmId?'dm_messages':'messages';const payload=state.dmId?{conversation_id:target.id,author_id:onlineUser.id,content:t}:{channel_id:target.id,author_id:onlineUser.id,content:t};const {data,error}=await sb.from(table).insert(payload).select().single();if(error)throw error;const msg=toChatMessage(data,state.profile?{display_name:state.profile.name,username:state.profile.tag}:null);if(!target.messages.some(m=>m.id===data.id))target.messages.push(msg);$('#composer').value='';$('#composer').style.height='26px';renderMain();$('#stage').scrollTop=$('#stage').scrollHeight;save();}catch(e){onlineError(e)}}
 async function createRole(){const name=$('#roleName').value.trim();if(!name){toast('ロール名を入力してね');return;}if(!onlineUser){const r={id:uid(),name,from:$('#roleFrom').value,to:$('#roleTo').value};currentServer().roles=currentServer().roles||[];currentServer().roles.push(r);closeModal();toast('グラデーションロールを作成しました');return;}try{const {error}=await sb.from('roles').insert({server_id:currentServer().id,name,color_from:$('#roleFrom').value,color_to:$('#roleTo').value,position:currentServer().roles?.length||0});if(error)throw error;closeModal();await refreshKatucordOnline();toast('グラデーションロールを作成しました');}catch(e){onlineError(e)}}
 // Realtime auth bootstrap. Each signed-in browser loads its own private server/DM data.
-async function autoConnectKatucord(){const cfg=window.KATUCORD_CONFIG;if(!cfg?.url||!cfg?.publishableKey)return;try{await loadSupabase();sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});const {data,error}=await sb.auth.getSession();if(error)throw error;localStorage.setItem('katucord_sb_url',cfg.url);localStorage.setItem('katucord_sb_key',cfg.publishableKey);onlineUser=data.session?.user||null;$('#connectionLabel').textContent=onlineUser?'オンライン・ログイン中':'オンライン基盤接続済み';$('#connectionDot').style.background='#52d6a0';sb.auth.onAuthStateChange((_event,session)=>{onlineUser=session?.user||null;$('#connectionLabel').textContent=onlineUser?'オンライン・ログイン中':'オンライン基盤接続済み';$('#connectionDot').style.background='#52d6a0';if(onlineUser)refreshKatucordOnline().catch(onlineError);else{activeRealtimeKey='';if(activeRealtimeSub)sb.removeChannel(activeRealtimeSub);activeRealtimeSub=null;state.servers=[];state.friends=[];state.dms=[];state.dmId=null;state.space='home';render();}});if(onlineUser){await refreshKatucordOnline();hideAuthGate();}}catch(e){$('#connectionLabel').textContent='オンライン接続エラー';$('#connectionDot').style.background='#ff6f88';console.error('Katucord Supabase connection failed',e);}}
+async function autoConnectKatucord(){
+ const cfg=window.KATUCORD_CONFIG;
+ if(!cfg?.url||!cfg?.publishableKey){const note=$('#gateAuthNote');if(note)note.textContent='接続設定を読み込めませんでした。config.jsを確認してください。';return;}
+ try{
+  const client=await ensureKatucordSupabase();
+  const {data,error}=await client.auth.getSession();
+  if(error)throw error;
+  localStorage.setItem('katucord_sb_url',cfg.url);localStorage.setItem('katucord_sb_key',cfg.publishableKey);
+  onlineUser=data.session?.user||null;
+  $('#connectionLabel').textContent=onlineUser?'オンライン・ログイン中':'オンライン基盤接続済み';$('#connectionDot').style.background='#52d6a0';
+  if(!katucordAuthStateSubscription){
+   const result=client.auth.onAuthStateChange((event,session)=>{
+    onlineUser=session?.user||null;
+    $('#connectionLabel').textContent=onlineUser?'オンライン・ログイン中':'オンライン基盤接続済み';$('#connectionDot').style.background='#52d6a0';
+    if(event==='SIGNED_OUT'){
+     activeRealtimeKey='';if(activeRealtimeSub)client.removeChannel(activeRealtimeSub);activeRealtimeSub=null;
+     state.servers=[];state.friends=[];state.dms=[];state.dmId=null;state.serverId=null;state.channelId=null;state.space='home';
+     showAuthGate();render();
+    }
+   });
+   katucordAuthStateSubscription=result?.data?.subscription||null;
+  }
+  if(onlineUser){
+   hideAuthGate();
+   try{await refreshKatucordOnline();}
+   catch(loadError){console.error('Katucord session restored but data hydration failed',loadError);render();toast('ログイン状態は復元できましたが、データ読み込みに失敗しました: '+(loadError?.message||'不明なエラー'));}
+  }
+ }catch(e){
+  $('#connectionLabel').textContent='オンライン接続エラー';$('#connectionDot').style.background='#ff6f88';
+  const note=$('#gateAuthNote');if(note)note.textContent='接続エラー: '+(e?.message||'不明なエラー');
+  console.error('Katucord Supabase connection failed',e);
+ }
+}
 
 var katucordAuthStorage={getItem(key){return localStorage.getItem('katucord_trust_choice')!=='no'?localStorage.getItem(key):sessionStorage.getItem(key)},setItem(key,value){if(localStorage.getItem('katucord_trust_choice')!=='no'){localStorage.setItem(key,value);sessionStorage.removeItem(key)}else{sessionStorage.setItem(key,value);localStorage.removeItem(key)}},removeItem(key){localStorage.removeItem(key);sessionStorage.removeItem(key)}};
 applyAppearance(localStorage.getItem('katucord_theme')||'midnight',localStorage.getItem('katucord_font')||'system');
@@ -286,7 +401,7 @@ function appearanceSettingsHTML(){
 function showGateStart(){$('#gateStart').classList.remove('hidden');$('#accountChooser').classList.add('hidden')}
 function showAccountChooser(){const users=JSON.parse(localStorage.getItem('katucord_recent_accounts')||'[]');$('#recentAccounts').innerHTML=users.length?users.map(u=>'<button class="account-choice" onclick="chooseRecentAccount(\''+u+'\')"><span class="account-avatar">'+u.slice(0,1).toUpperCase()+'</span><span><b>'+u+'</b><small>@'+u+'</small></span></button>').join(''):'<p class="hint">この端末に保存されたアカウントはありません。</p>';$('#gateStart').classList.add('hidden');$('#accountChooser').classList.remove('hidden')}
 function chooseRecentAccount(u){openModal('settings');settingsTab('account',$$('.tabs button')[1]);setTimeout(()=>{if($('#authUsername'))$('#authUsername').value=u},0)}
-function hideAuthGate(){$('#authGate')?.classList.add('hidden')}
+function hideAuthGate(){$('#authGate')?.classList.add('hidden')}function showAuthGate(){$('#authGate')?.classList.remove('hidden')}
 function searchGif(){const q=$('#gifQuery').value.trim();if(!q){toast('検索ワードを入力してください');return;}window.open('https://giphy.com/search/'+encodeURIComponent(q),'_blank','noopener');closeModal()}
 async function copyServerCode(){const code=$('#serverJoinCode')?.value;if(!code)return;await navigator.clipboard.writeText(code);toast('サーバーコードをコピーしました')}
 async function joinServerByCode(){try{if(!onlineUser)throw Error('ログインしてください');const code=$('#joinServerCode').value.trim();if(!code)throw Error('コードを入力してください');const {data,error}=await sb.rpc('katucord_join_server_by_code',{p_code:code});if(error)throw error;state.serverId=data;state.space='server';state.dmId=null;closeModal();await refreshKatucordOnline();toast('サーバーに参加しました')}catch(e){onlineError(e)}}
@@ -296,50 +411,33 @@ async function uploadKatucordAsset(file,folder){if(!onlineUser)throw Error('ア�
 async function createServer(){const name=$('#serverName').value.trim();if(!name){toast('サーバー名を入力してね');return;}if(!onlineUser){toast('サーバー作成にはログインしてください');return;}try{const uploaded=await uploadKatucordAsset($('#serverIconFile')?.files?.[0],'server-icons');const iconUrl=uploaded||$('#serverIconUrl').value.trim()||null;const visibility=$('#serverVisibility').value;const tags=$('#serverTags').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).slice(0,10);const {data:server,error}=await sb.from('servers').insert({owner_id:onlineUser.id,name,icon:'✦',icon_url:iconUrl,visibility,tags}).select().single();if(error)throw error;const {error:memberInsertError}=await sb.from('server_members').insert({server_id:server.id,user_id:onlineUser.id});if(memberInsertError)throw memberInsertError;const {data:cat,error:ce}=await sb.from('categories').insert({server_id:server.id,name:'GENERAL',position:0}).select().single();if(ce)throw ce;const {error:ch}=await sb.from('channels').insert([{server_id:server.id,category_id:cat.id,name:'general',channel_type:'text',position:0},{server_id:server.id,category_id:cat.id,name:'voice',channel_type:'voice',position:1}]);if(ch)throw ch;state.serverId=server.id;state.space='server';closeModal();await refreshKatucordOnline();toast('サーバー作成完了。参加コード: '+server.join_code)}catch(e){onlineError(e)}}
 async function saveProfile(){if(!onlineUser)throw Error('ログインしてください');try{const display_name=$('#profileName').value.trim()||'Katucord User',username=$('#profileTag').value.trim().toLowerCase(),password=$('#profilePassword').value;let avatarUrl=$('#profileAvatarUrl').value.trim()||null;const file=$('#profileAvatarFile')?.files?.[0];if(file)avatarUrl=await uploadKatucordAsset(file,'avatars');if(username!==state.profile.tag){if(!password)throw Error('ユーザー名変更には現在のパスワードが必要です');const {data,error}=await sb.functions.invoke('katucord-account',{body:{action:'change-username',username,password}});if(error)throw error;if(data?.error)throw Error(data.error)}const {error}=await sb.from('profiles').update({display_name,avatar_url:avatarUrl,about:$('#profileAbout').value,status:$('#profileStatus').value}).eq('id',onlineUser.id);if(error)throw error;onlineProfileCache.clear();closeModal();await refreshKatucordOnline();toast('プロフィールを更新しました')}catch(e){onlineError(e)}}
 async function authAction(action){
+ if(katucordAuthBusy)return;
+ katucordAuthBusy=true;
+ const submit=$('#gateAuthSubmit');const oldLabel=submit?.textContent||'ログイン';
+ if(submit){submit.disabled=true;submit.textContent=action==='signup'?'登録中…':action==='logout'?'ログアウト中…':'ログイン中…';}
  try{
-  if(!sb){
-   const cfg=window.KATUCORD_CONFIG;
-   if(!cfg?.url||!cfg?.publishableKey)throw Error('オンライン接続を確認できません。再読み込みしてください。');
-   await loadSupabase();
-   sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});
-  }
-  if(action==='logout'){
-   await sb.auth.signOut();
-   localStorage.removeItem('katucord_trusted_device');
-   localStorage.removeItem('katucord_trust_choice');
-   onlineUser=null;
-   location.reload();
-   return;
-  }
-  const username=($('#authUsername')?.value||'').trim().toLowerCase();
-  const password=$('#authPassword')?.value||'';
-  if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('ユーザー名は英小文字・数字・_の3〜24文字で入力してください。');
-  if(password.length<8||password.length>72)throw Error('パスワードは8〜72文字にしてください。');
-  const trusted=$('#trustDevice')?.checked!==false;
-  localStorage.setItem('katucord_trust_choice',trusted?'yes':'no');
-  if(action==='signup'){
-   const {data,error}=await sb.functions.invoke('katucord-account',{body:{action:'register',username,password,displayName:username}});
-   if(error)throw error;
-   if(data?.error)throw Error(data.error);
-  }
-  const {data,error}=await sb.functions.invoke('katucord-account',{body:{action:'login',username,password}});
-  if(error)throw error;
-  if(data?.error)throw Error(data.error);
-  if(!data?.session?.access_token||!data?.session?.refresh_token)throw Error('ログインセッションを作成できませんでした。');
-  if(trusted)localStorage.setItem('katucord_trusted_device',crypto.randomUUID());
-  else localStorage.removeItem('katucord_trusted_device');
-  const {error:setError}=await sb.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+  const client=await ensureKatucordSupabase();
+  if(action==='logout'){await client.auth.signOut();localStorage.removeItem('katucord_trusted_device');localStorage.removeItem('katucord_trust_choice');onlineUser=null;location.reload();return;}
+  const username=($('#authUsername')?.value||'').trim().toLowerCase();const password=$('#authPassword')?.value||'';
+  if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error('ユーザー名は英小文字・数字・_の3〜24文字で入力してください。');
+  if(password.length<8||password.length>72)throw new Error('パスワードは8〜72文字にしてください。');
+  const trusted=$('#trustDevice')?.checked!==false;localStorage.setItem('katucord_trust_choice',trusted?'yes':'no');
+  if(action==='signup')await invokeKatucordAccount(client,{action:'register',username,password,displayName:username});
+  const data=await invokeKatucordAccount(client,{action:'login',username,password});
+  if(!data?.session?.access_token||!data?.session?.refresh_token)throw new Error('ログインセッションを作成できませんでした。');
+  if(trusted)localStorage.setItem('katucord_trusted_device',crypto.randomUUID());else localStorage.removeItem('katucord_trusted_device');
+  const {data:sessionData,error:setError}=await client.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
   if(setError)throw setError;
-  const recent=JSON.parse(localStorage.getItem('katucord_recent_accounts')||'[]').filter(x=>x!==username);
-  recent.unshift(username);
-  localStorage.setItem('katucord_recent_accounts',JSON.stringify(recent.slice(0,8)));
-  await refreshKatucordOnline();
-  hideAuthGate();
-  toast(action==='signup'?'アカウントを作成しました！':'ログインしました！');
+  onlineUser=sessionData?.session?.user||data.session.user||null;
+  const recent=JSON.parse(localStorage.getItem('katucord_recent_accounts')||'[]').filter(x=>x!==username);recent.unshift(username);localStorage.setItem('katucord_recent_accounts',JSON.stringify(recent.slice(0,8)));
+  hideAuthGate();$('#connectionLabel').textContent='オンライン・ログイン中';$('#connectionDot').style.background='#52d6a0';
+  try{await refreshKatucordOnline();toast(action==='signup'?'アカウントを作成しました！':'ログインしました！');}
+  catch(loadError){console.error('Katucord signed in but data hydration failed',loadError);render();toast('認証は成功しましたが、データの読み込みに失敗しました: '+(loadError?.message||'不明なエラー'));}
  }catch(e){
   console.error('Katucord auth error',e);
+  const note=$('#gateAuthNote');if(note){note.textContent=e?.message||'認証に失敗しました。';note.classList.add('error');}
   toast(e?.message||'認証に失敗しました。');
- }
+ }finally{katucordAuthBusy=false;if(submit?.isConnected){submit.disabled=false;submit.textContent=window.katucordGateMode==='signup'?'アカウントを作成':oldLabel==='ログイン中…'?'ログイン':oldLabel;}}
 }
 async function uploadAndSend(){try{if(!onlineUser)throw Error('ログインしてください');const file=$('#fileInput')?.files?.[0];if(!file)throw Error('ファイルを選択してください');const url=await uploadKatucordAsset(file,'messages');const target=state.dmId?state.dms.find(x=>x.id===state.dmId):currentChannel();if(!target)throw Error('送信先がありません');const table=state.dmId?'dm_messages':'messages';const payload=state.dmId?{conversation_id:target.id,author_id:onlineUser.id,content:'',attachments:[{url,type:file.type,name:file.name}]}:{channel_id:target.id,author_id:onlineUser.id,content:'',attachments:[{url,type:file.type,name:file.name}]};const {data,error}=await sb.from(table).insert(payload).select().single();if(error)throw error;target.messages.push(toChatMessage(data,{display_name:state.profile.name,username:state.profile.tag}));closeModal();renderMain();toast('メディアを送信しました')}catch(e){onlineError(e)}}
 
@@ -380,21 +478,13 @@ function setGateMode(mode){
 }
 async function signInWithKatucordPasskey(){
  try{
-  if(!window.PublicKeyCredential)throw Error('このブラウザはパスキーに対応していません。');
-  if(!sb){
-   const cfg=window.KATUCORD_CONFIG;
-   if(!cfg?.url||!cfg?.publishableKey)throw Error('オンライン接続を確認できません。');
-   await loadSupabase();
-   sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:katucordAuthStorage,experimental:{passkey:true}}});
-  }
-  const trusted=$('#trustDevice')?.checked!==false;
-  localStorage.setItem('katucord_trust_choice',trusted?'yes':'no');
-  const {data,error}=await sb.auth.signInWithPasskey();
-  if(error)throw error;
+  if(!window.PublicKeyCredential)throw new Error('このブラウザはパスキーに対応していません。');
+  const client=await ensureKatucordSupabase();const trusted=$('#trustDevice')?.checked!==false;localStorage.setItem('katucord_trust_choice',trusted?'yes':'no');
+  const {data,error}=await client.auth.signInWithPasskey();if(error)throw error;
   if(trusted)localStorage.setItem('katucord_trusted_device',crypto.randomUUID());
-  await refreshKatucordOnline();
-  hideAuthGate();
-  toast('パスキーでログインしました！');
+  onlineUser=data?.user||data?.session?.user||(await client.auth.getUser()).data.user||null;hideAuthGate();
+  try{await refreshKatucordOnline();toast('パスキーでログインしました！');}
+  catch(loadError){console.error('Katucord passkey data hydration failed',loadError);render();toast('パスキー認証は成功しましたが、データ読み込みに失敗しました: '+(loadError?.message||'不明なエラー'));}
  }catch(e){console.error('Katucord passkey sign-in failed',e);toast(e?.message||'パスキーでログインできませんでした。');}
 }
 async function registerKatucordPasskey(){
