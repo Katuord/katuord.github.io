@@ -497,7 +497,7 @@ function buildMazeStage(stage){
   const span=n*tile+.35;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;scene.add(ceiling);
-  const wallRuns=new Map();
+  const wallRuns=new Map(),openCells=[];
   for(let r=0;r<n;r++){
     let c=0;
     while(c<n){
@@ -508,8 +508,9 @@ function buildMazeStage(stage){
         if(!wallRuns.has(length))wallRuns.set(length,[]);
         const centerC=(begin+c)/2;
         wallRuns.get(length).push({x:(centerC-(n-1)/2)*tile,z:(r-(n-1)/2)*tile});
-      }else if((r+c)%5===0){
-        const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
+      }else{
+        openCells.push([r,c]);
+        if((r+c)%5===0){const p=gridWorld(r,c,n,tile);addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);}
       }
       c++;
     }
@@ -524,7 +525,7 @@ function buildMazeStage(stage){
   const dustCount=quality==="low"?80:quality==="medium"?150:240;
   const dustPositions=new Float32Array(dustCount*3);
   for(let i=0;i<dustCount;i++){
-    const cell=open[Math.floor(Math.random()*Math.max(1,open.length))]||[1,1];
+    const cell=openCells[Math.floor(Math.random()*Math.max(1,openCells.length))]||[1,1];
     const p=gridWorld(cell[0],cell[1],n,tile);
     dustPositions[i*3]=p.x+(Math.random()-.5)*tile*.85;
     dustPositions[i*3+1]=.35+Math.random()*2.7;
