@@ -214,10 +214,11 @@ async function openRoomChannel(){
     .on("postgres_changes",{event:"*",schema:"public",table:"backrooms_missions",filter:"server_id=eq."+activeServer.id},payload=>{
       if(payload.new)applyMissionSnapshot(payload.new);
     })
-    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"backrooms_servers",filter:"id=eq."+activeServer.id},payload=>{
-      if(payload.new){activeServer.owner_id=payload.new.owner_id;activeServer.status=payload.new.status;isHost=payload.new.owner_id===user.id;updateLobby();}
-      if(payload.new?.status==="playing"&&!gameActive)startGame(payload.new.stage_id,true);
-      if(payload.new?.status==="closed")toast("ホストがセッションを終了しました。");
+    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"backrooms_servers",filter:"id=eq."+activeServer.id},async payload=>{
+      if(payload.new){activeServer.owner_id=payload.new.owner_id;activeServer.status=payload.new.status;isHost=payload.new.owner_id===user.id;}
+      if(payload.new?.status==="playing"&&!gameActive){await updateLobby();if(!gameActive)startGame(payload.new.stage_id,true);}
+      else if(payload.new?.status==="closed")toast("ホストがセッションを終了しました。");
+      else updateLobby();
     })
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"backrooms_members",filter:"server_id=eq."+activeServer.id},()=>updateLobby())
     .on("postgres_changes",{event:"DELETE",schema:"public",table:"backrooms_members",filter:"server_id=eq."+activeServer.id},()=>updateLobby())
