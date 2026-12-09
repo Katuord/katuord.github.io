@@ -206,6 +206,9 @@ async function openRoomChannel(){
   realtimeChannel
     .on("broadcast",{event:"position"},({payload})=>receiveRemotePosition(payload))
     .on("presence",{event:"sync"},syncPresence)
+    .on("postgres_changes",{event:"*",schema:"public",table:"backrooms_missions",filter:"server_id=eq."+activeServer.id},payload=>{
+      if(payload.new)applyMissionSnapshot(payload.new);
+    })
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"backrooms_servers",filter:"id=eq."+activeServer.id},payload=>{
       if(payload.new){activeServer.owner_id=payload.new.owner_id;activeServer.status=payload.new.status;isHost=payload.new.owner_id===user.id;updateLobby();}
       if(payload.new?.status==="playing"&&!gameActive)startGame(payload.new.stage_id,true);
@@ -255,6 +258,7 @@ async function updateLobby(){
   $("lobby-status").textContent=activeServer.status==="playing"?"IN PROGRESS":"WAITING";
   $("lobby-start").classList.toggle("hidden",!isHost);
   const {data:members,error}=await supabase.from("backrooms_members").select("user_id,character_id,last_seen").eq("server_id",activeServer.id).gte("last_seen",new Date(Date.now()-120000).toISOString());
+  activeServer.current_players=members?.length||1;
   const ids=(members||[]).map(m=>m.user_id);
   const {data:profiles}=ids.length?await supabase.from("backrooms_profiles").select("user_id,username").in("user_id",ids):{data:[]};
   const names=new Map((profiles||[]).map(p=>[p.user_id,p.username]));
@@ -271,6 +275,10 @@ async function updateLobby(){
 }
 async function startHostedGame(){
   if(!activeServer||!isHost)return;
+  await updateLobby();
+  const {data:mission,error:missionError}=await supabase.rpc("backrooms_init_mission",{p_server:activeServer.id,p_stage:activeServer.stage_id});
+  if(missionError){toast("MISSION INIT ERROR // "+missionError.message,4500);return;}
+  if(mission)applyMissionSnapshot(mission);
   const {error}=await supabase.rpc("backrooms_start_server",{p_server:activeServer.id});
   if(error){toast("開始できませんでした: "+error.message);return;}
   activeServer.status="playing";startGame(activeServer.stage_id,true);
@@ -681,64 +689,102 @@ function finishGame(success){
   playTone(success?520:75,.55,success?"sine":"triangle");
   if(success&&game.multiplayer&&realtimeChannel)realtimeChannel.send({type:"broadcast",event:"event",payload:{type:"escaped",userId:user.id,username}});
 }
+function findMazePath(fromX,fromZ,toX,toZ){
+  const {grid,n,tile}=game,cell=(x,z)=>({c:Math.round(x/tile+(n-1)/2),r:Math.round(z/tile+(n-1)/2)});
+  const start=cell(fromX,fromZ),goal=cell(toX,toZ);
+  if(start.r<0||start.c<0||goal.r<0||goal.c<0||start.r>=n||start.c>=n||goal.r>=n||goal.c>=n)return [];
+  const key=(r,c)=>r*n+c,queue=[[start.r,start.c]],parent=new Int32Array(n*n).fill(-1),seen=new Uint8Array(n*n);
+  seen[key(start.r,start.c)]=1;
+  for(let head=0;head<queue.length;head++){
+    const [r,c]=queue[head];if(r===goal.r&&c===goal.c)break;
+    for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nr=r+dr,nc=c+dc,k=key(nr,nc);
+      if(nr<0||nc<0||nr>=n||nc>=n||grid[nr][nc]!==0||seen[k])continue;
+      seen[k]=1;parent[k]=key(r,c);queue.push([nr,nc]);
+    }
+  }
+  const target=key(goal.r,goal.c);if(!seen[target])return [];
+  const path=[];let cur=target;
+  while(cur!==-1){const r=Math.floor(cur/n),c=cur%n;path.push(gridWorld(r,c,n,tile));cur=parent[cur];}
+  return path.reverse();
+}
 function updateGame(dt){
   if(!game||!gameActive||gamePaused)return;
-  const sprint=(keys.ShiftLeft||keys.ShiftRight)&&game.stamina>0;
-  const crouch=keys.ControlLeft||keys.ControlRight;
-  let speed=crouch?2.25:sprint?8.1:5.05;
-  if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.75;}
+  const sprint=(keys.ShiftLeft||keys.ShiftRight)&&game.stamina>0,crouch=keys.ControlLeft||keys.ControlRight;
+  let speed=crouch?2.35:sprint?9.25:5.25;
+  if(game.abilityTime>0){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
+  if(game.scanTime>0){game.scanTime-=dt;if(game.scanTime<=0){game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
-  if(sprint)game.stamina=Math.max(0,game.stamina-26*dt);else game.stamina=Math.min(100,game.stamina+17*dt);
-  let fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
-  let right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
-  let move=new THREE.Vector3();
-  if(keys.KeyW||keys.ArrowUp)move.add(fwd);
-  if(keys.KeyS||keys.ArrowDown)move.sub(fwd);
-  if(keys.KeyD||keys.ArrowRight)move.add(right);
-  if(keys.KeyA||keys.ArrowLeft)move.sub(right);
+  if(sprint)game.stamina=Math.max(0,game.stamina-30*dt);else game.stamina=Math.min(100,game.stamina+23*dt);
+  const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);fwd.y=0;fwd.normalize();
+  const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
+  const move=new THREE.Vector3();
+  if(keys.KeyW||keys.ArrowUp)move.add(fwd);if(keys.KeyS||keys.ArrowDown)move.sub(fwd);
+  if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);
   if(move.lengthSq()>0){
     move.normalize().multiplyScalar(speed*dt);
     const nx=camera.position.x+move.x,nz=camera.position.z+move.z;
     if(!blocked(nx,camera.position.z))camera.position.x=nx;
     if(!blocked(camera.position.x,nz))camera.position.z=nz;
     game.stepTimer-=dt;
-    if(game.stepTimer<=0){game.stepTimer=sprint ? .28 : .48;playTone(48+Math.random()*20,.035,"triangle");}
+    if(game.stepTimer<=0){game.stepTimer=sprint?.31:.5;if(settings.audio)playTone(42+Math.random()*20,.035,"triangle");}
   }
-  if(game.levelBang){if(camera.position.z< -158)interact();}
-  else{
-    game.pickups.forEach(p=>{
-      if(!p.collected){p.group.rotation.y+=dt*1.4;p.group.position.y=p.baseY+Math.sin(performance.now()*.002+p.index)*.12;
-        if(camera.position.distanceTo(p.group.position)<1.5){p.collected=true;scene.remove(p.group);game.fuses++;playTone(720,.12);toast("電源部品を回収した ("+game.fuses+"/3)");updateHUD();if(realtimeChannel)realtimeChannel.send({type:"broadcast",event:"event",payload:{type:"pickup",userId:user.id,count:game.fuses}});}
+  const player2=new THREE.Vector2(camera.position.x,camera.position.z);
+  if(game.mission?.phase==="collect"){
+    game.pickups.forEach(item=>{
+      if(item.collected)return;
+      item.group.rotation.y+=dt*1.3;item.group.position.y=item.baseY+Math.sin(performance.now()*.002+item.index)*.12;
+      if(player2.distanceTo(new THREE.Vector2(item.group.position.x,item.group.position.z))<1.55){
+        item.collected=true;scene.remove(item.group);playTone(710,.12);advanceMission("item");
       }
     });
   }
+  if(game.mission?.phase==="relay"){
+    game.relays.forEach(relay=>{
+      if(!relay.activated){relay.group.rotation.y+=dt*.45;const core=relay.group.children[2];if(core)core.rotation.y+=dt*1.8;}
+    });
+  }
+  if(game.mission?.phase==="key"&&game.keyItem&&!game.keyItem.collected){
+    game.keyItem.group.visible=true;game.keyItem.group.rotation.y+=dt*1.8;game.keyItem.group.position.y=.95+Math.sin(performance.now()*.0025)*.12;
+    if(player2.distanceTo(new THREE.Vector2(game.keyItem.group.position.x,game.keyItem.group.position.z))<1.8){
+      game.keyItem.collected=true;scene.remove(game.keyItem.group);advanceMission("key");playTone(880,.22);
+    }
+  }
   if(game.monster){
-    const m=game.monster.position,target=camera.position,dx=target.x-m.x,dz=target.z-m.z,dist=Math.hypot(dx,dz);
-    game.monster.lookAt(target.x,1.25,target.z);
-    const base=game.levelBang?7.5:game.stage==="level-37"?1.35:1.9;
-    const panic=dist<8?1.3:1;
-    const step=base*panic*dt;
-    if(dist>1.05){
+    const m=game.monster.position;let tx=camera.position.x,tz=camera.position.z;
+    if(game.grid&&!game.levelBang){
+      game.monsterPathTimer-=dt;
+      if(game.monsterPathTimer<=0){game.monsterPathTimer=.48;game.monsterPath=findMazePath(m.x,m.z,tx,tz).slice(1);}
+      const next=game.monsterPath?.[0];
+      if(next){tx=next.x;tz=next.z;if(Math.hypot(tx-m.x,tz-m.z)<.45)game.monsterPath.shift();}
+    }
+    const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz),playerDist=Math.hypot(camera.position.x-m.x,camera.position.z-m.z);
+    game.monster.lookAt(camera.position.x,1.2,camera.position.z);
+    const difficulty=game.stage==="level-37"?1.75:2.15;
+    const base=game.levelBang?6.15:difficulty+(game.fuses>=3?.35:0);
+    const step=base*(playerDist<8?1.22:1)*dt;
+    if(dist>.45){
       const nx=m.x+dx/Math.max(dist,.01)*step,nz=m.z+dz/Math.max(dist,.01)*step;
-      if(!blocked(nx,m.z))m.x=nx;
-      if(!blocked(m.x,nz))m.z=nz;
-      if(game.levelBang&&!blocked(nx,nz)){m.x=nx;m.z=nz;}
-    }else if(game.hitCooldown<=0){game.hp-=game.levelBang?75:36;game.hitCooldown=2.1;playTone(58,.45,"sawtooth");if(game.hp<=0){finishGame(false);return;}}
-    if(dist<2.5&&game.levelBang&&game.hitCooldown<=0){game.hp=0;finishGame(false);return;}
-    if(game.levelBang&&dist<3.2&&game.hp>0&&game.hitCooldown<=0){finishGame(false);return;}
+      if(game.levelBang){if(!blocked(nx,m.z))m.x=nx;if(!blocked(m.x,nz))m.z=nz;}
+      else{if(!blocked(nx,m.z))m.x=nx;if(!blocked(m.x,nz))m.z=nz;}
+    }
+    if(playerDist<1.35&&game.hitCooldown<=0){
+      game.hp-=game.levelBang?100:28;game.hitCooldown=game.levelBang?1.2:2.2;
+      playTone(54,.38,"sawtooth");if(game.hp<=0){finishGame(false);return;}
+    }
   }
   if(game.hitCooldown>0)game.hitCooldown-=dt;
-  game.flickers.forEach(o=>{o.light.intensity=o.base*(Math.random()<.012?.08:(.82+Math.sin(performance.now()*.006+o.seed)*.18));});
+  game.flickers.forEach(o=>{o.light.intensity=o.base*(Math.random()<.008?.04:(.86+Math.sin(performance.now()*.006+o.seed)*.14));});
   game.sendTimer-=dt;
   if(game.multiplayer&&realtimeChannel&&game.sendTimer<=0){
-    game.sendTimer=.12;
-    realtimeChannel.send({type:"broadcast",event:"position",payload:{userId:user.id,username,characterId:selectedCharacter,x:camera.position.x,z:camera.position.z,yaw,ts:Date.now()}});
+    game.sendTimer=.1;realtimeChannel.send({type:"broadcast",event:"position",payload:{userId:user.id,username,characterId:selectedCharacter,x:camera.position.x,z:camera.position.z,yaw,ts:Date.now()}});
   }
   game.heartbeat-=dt;
-  if(game.multiplayer&&game.heartbeat<=0){
-    game.heartbeat=12;
+  if(game.multiplayer&&game.heartbeat<=0&&activeServer){
+    game.heartbeat=9;
     supabase.from("backrooms_members").update({x:camera.position.x,z:camera.position.z,yaw,hp:Math.max(0,Math.round(game.hp)),alive:true,last_seen:new Date().toISOString()}).eq("server_id",activeServer.id).eq("user_id",user.id).then(({error})=>{if(error)console.warn(error.message);});
   }
+  if(game.monster&&game.mission?.phase==="collect"&&Math.random()<dt*.14){playTone(38+Math.random()*18,.24,"sawtooth");}
   updateHUD();
 }
 function animate(){
