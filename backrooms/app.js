@@ -292,7 +292,7 @@ async function startHostedGame(){
   if(mission)applyMissionSnapshot(mission);
   const {error}=await supabase.rpc("backrooms_start_server",{p_server:activeServer.id});
   if(error){toast("開始できませんでした: "+error.message);return;}
-  activeServer.status="playing";startGame(activeServer.stage_id,true);
+  activeServer.status="playing";if(!gameActive)startGame(activeServer.stage_id,true);
 }
 function restoreMenuScene(){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
@@ -496,14 +496,14 @@ function buildMazeStage(stage){
   const span=n*tile+.35;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;scene.add(ceiling);
-  const cube=new THREE.BoxGeometry(tile+.12,3.96,tile+.12),wallCells=[];
+  const cube=new THREE.BoxGeometry(tile+.12,4.08,tile+.12),wallCells=[];
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
     const p=gridWorld(r,c,n,tile);
     if(grid[r][c]===1)wallCells.push(p);
     else if((r+c)%5===0)addFixture(p.x,p.z,stage==="level-37"?0xc8f6ff:pal.accent);
   }
   const wallInstances=new THREE.InstancedMesh(cube,wallMat,wallCells.length),dummy=new THREE.Object3D();
-  wallCells.forEach((p,i)=>{dummy.position.set(p.x,1.94,p.z);dummy.updateMatrix();wallInstances.setMatrixAt(i,dummy.matrix);});
+  wallCells.forEach((p,i)=>{dummy.position.set(p.x,1.97,p.z);dummy.updateMatrix();wallInstances.setMatrixAt(i,dummy.matrix);});
   wallInstances.instanceMatrix.needsUpdate=true;wallInstances.computeBoundingSphere();scene.add(wallInstances);
   if(stage==="level-1"||stage==="level-2"){
     const pipeMat=new THREE.MeshStandardMaterial({color:stage==="level-1"?0x7e8781:0x8c5741,metalness:.7,roughness:.4});
