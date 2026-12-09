@@ -45,7 +45,7 @@ let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performa
 const keys = Object.create(null), remotes = new Map();
 const RUN_SONG_BPM=158;
 const RUN_SONG_BEAT_MS=60000/RUN_SONG_BPM;
-let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false,runTrackWidgetReady=false;
+let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false,runTrackWidgetReady=false,runTrackWidgetFailed=false;
 
 const toast = (message, ms=2800) => {
   const el=$("toast"); el.textContent=message; el.classList.remove("hidden");
@@ -1040,6 +1040,21 @@ function loadRunTrackApi(){
   }).catch(error=>{runTrackApiPromise=null;throw error;});
   return runTrackApiPromise;
 }
+function prewarmRunTrackWidget(){
+  loadRunTrackApi().then(SC=>{
+    const frame=$("run-track-frame");
+    if(!frame||runTrackWidget)return;
+    runTrackWidget=SC.Widget(frame);
+    runTrackWidget.bind(SC.Widget.Events.READY,()=>{
+      runTrackWidgetReady=true;runTrackWidgetFailed=false;
+      try{runTrackWidget.setVolume(78);}catch(error){}
+    });
+    runTrackWidget.bind(SC.Widget.Events.ERROR,()=>{
+      runTrackWidgetFailed=true;
+      console.warn("SoundCloud widget reported a preload error.");
+    });
+  }).catch(error=>console.warn("SoundCloud widget preload:",error));
+}
 function refreshRunTrackMeta(){
   const sync=game?.trackSync;if(!sync)return;
   const progress=Math.max(0,Math.min(1,sync.progress||0));
@@ -1290,8 +1305,10 @@ function initRunTrackWidget(){
   panel.setAttribute("aria-hidden","true");
   const startButton=$("run-pause-resume");
   if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再生して開始";}
-  setRunFallbackAvailable(false);
-  setRunPauseScreen(true,"下のボタンを押すと音楽の再生を開始します。");
+  setRunFallbackAvailable(runTrackWidgetFailed);
+  setRunPauseScreen(true,runTrackWidgetFailed
+    ?"SoundCloudの読み込みに問題があります。再試行するか、音楽なしで逃走を開始できます。"
+    :"下のボタンを押すと音楽の再生を開始します。");
   const sync=game.trackSync;
   setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // PREPARING");
   refreshRunTrackMeta();
@@ -1313,6 +1330,7 @@ function initRunTrackWidget(){
       runTrackWidget.bind(E.PLAY,()=>{
         if(!game?.levelBang||!game.trackSync||!gameActive)return;
         const state=game.trackSync;
+        runTrackWidgetFailed=false;
         if(state.manual){try{runTrackWidget.pause();}catch(error){}return;}
         game.runStartQueued=false;clearRunStartWatchdog();
         if(game.multiplayer&&!isHost){
@@ -1380,7 +1398,7 @@ function initRunTrackWidget(){
       });
       runTrackWidget.bind(E.ERROR,()=>{
         if(!game?.levelBang||!gameActive)return;
-        game.runStartQueued=false;clearRunStartWatchdog();
+        game.runStartQueued=false;clearRunStartWatchdog();runTrackWidgetFailed=true;
         game.trackSync.playing=false;gamePaused=true;
         setRunFallbackAvailable(true);
         setRunPauseScreen(true,"SoundCloudの音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
@@ -2390,7 +2408,7 @@ async function bootApplication(){
     $("auth-error").textContent="ゲームエンジンを起動しています...";
     await ensureLibraries();
     init3D();
-    loadRunTrackApi().catch(error=>console.warn("SoundCloud API preload:",error));
+    prewarmRunTrackWidget();
     window.__BACKROOMS_MODULE_READY__=true;
     $("auth-error").textContent="";
     await restoreSession();
