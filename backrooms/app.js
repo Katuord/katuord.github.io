@@ -1027,6 +1027,7 @@ function refreshRunTrackMeta(){
 function receiveRunMusicSync(payload){
   if(!game?.levelBang||!game.multiplayer||isHost||!payload)return;
   const sync=game.trackSync||(game.trackSync={});
+  const wasRemote=!!sync.remoteAuthoritative;
   const oldRemotePosition=sync.remoteAuthoritative&&sync.playing
     ?sync.remotePositionMs+Math.max(0,performance.now()-(sync.remoteReceivedAt||performance.now()))
     :sync.remotePositionMs||0;
@@ -1042,8 +1043,14 @@ function receiveRunMusicSync(payload){
   }
   sync.durationMs=Math.max(0,Number(payload.durationMs)||sync.durationMs||199000);
   sync.progress=Math.max(0,Math.min(1,Number(payload.progress)||0));
-  sync.started=!!payload.started;sync.playing=!!payload.playing;sync.finished=!!payload.finished;
+  sync.started=!!payload.started;sync.playing=!!payload.playing;sync.finished=!!payload.finished;sync.manual=!!payload.manual;
   sync.audioFinished=sync.finished;
+  if(!wasRemote||Math.abs(sync.remotePositionMs-oldRemotePosition)>1350){
+    sync.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>sync.progress);
+    if(sync.cueIndex<0)sync.cueIndex=RUN_MUSIC_CUES.length;
+    sync.beatIndex=Math.floor(sync.remotePositionMs/RUN_SONG_BEAT_MS);
+    if(runTrackWidget)try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
+  }
   setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // WAITING");
   refreshRunTrackMeta();
 }
@@ -1054,7 +1061,7 @@ function broadcastRunMusicSync(force=false){
   sync.lastBroadcastAt=now;
   realtimeChannel.send({type:"broadcast",event:"run_music_sync",payload:{
     positionMs:Math.round(sync.positionMs||0),durationMs:Math.round(sync.durationMs||0),
-    progress:Number(sync.progress)||0,playing:!!sync.playing,started:!!sync.started,finished:!!sync.finished
+    progress:Number(sync.progress)||0,playing:!!sync.playing,started:!!sync.started,finished:!!sync.finished,manual:!!sync.manual
   }});
 }
 function fireRunMusicCue(cue,index){
@@ -1140,6 +1147,9 @@ function initRunTrackWidget(){
         const state=game.trackSync;
         if(game.multiplayer&&!isHost){
           state.localAudioPlaying=true;
+          if(state.remoteAuthoritative&&!state.manual&&Number(state.remotePositionMs)>0){
+            try{runTrackWidget.seekTo(state.remotePositionMs);}catch(e){}
+          }
           if(!state.remoteAuthoritative)setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST SYNC");
           else setRunTrackStatus("HOST SYNC // LOCAL AUDIO PLAYING");
           return;
