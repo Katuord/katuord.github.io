@@ -142,6 +142,41 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 
 /* Enemy proximity is intentionally not disclosed in the HUD. */
 #hud-alert{display:none!important}
+
+/* RUN FOR YOUR LIFE / soundtrack-timed sequence */
+.run-track-panel{
+ position:fixed;z-index:13;top:68px;right:20px;width:min(340px,calc(100vw - 28px));
+ padding:10px 11px 9px;border:1px solid rgba(231,119,100,.34);border-top:2px solid rgba(229,91,77,.75);
+ border-radius:5px;background:linear-gradient(145deg,rgba(20,13,13,.96),rgba(5,7,8,.94));
+ box-shadow:0 16px 48px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.035);
+ color:#e7d8d1;pointer-events:auto;backdrop-filter:blur(14px)
+}
+.run-track-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.run-track-brand{min-width:0;display:grid;gap:4px}
+.run-track-kicker{font:8px var(--mono);letter-spacing:.2em;color:#cf746b}
+.run-track-brand a{color:#f1e6dd;text-decoration:none;font:10px var(--mono);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-track-brand a:hover{color:#ffaaa0}
+#run-track-collapse{width:25px;height:23px;border:1px solid rgba(231,119,100,.35);border-radius:3px;background:#291615;color:#edc1b5;font:15px var(--mono);cursor:pointer;flex:0 0 auto}
+#run-track-body iframe{display:block;border:0;border-radius:3px;background:#090909;height:116px}
+.run-track-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 1px 6px;font:8px var(--mono);letter-spacing:.09em;color:#a99c94}
+#run-track-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d18b7e}
+#run-track-clock{font-variant-numeric:tabular-nums;white-space:nowrap;color:#d7d1c6}
+.run-track-meter{height:3px;border-radius:6px;background:rgba(230,220,205,.12);overflow:hidden}
+.run-track-meter i{display:block;width:0;height:100%;background:linear-gradient(90deg,#9f2722,#ef9c7f);box-shadow:0 0 10px rgba(234,83,66,.58);transition:width .16s linear}
+#run-track-manual{display:block;margin-top:8px;margin-left:auto;padding:5px 8px;border:1px solid rgba(217,183,150,.18);border-radius:3px;background:rgba(43,37,30,.68);color:#a99d8e;font:8px var(--mono);letter-spacing:.1em;cursor:pointer}
+#run-track-manual:hover{border-color:rgba(236,168,134,.5);color:#f0d8c6}
+.run-track-panel.collapsed{width:min(265px,calc(100vw - 28px));padding-bottom:10px}
+.run-track-panel.collapsed #run-track-body{display:none}
+.run-track-panel.collapsed #run-track-collapse{font-size:11px}
+.run-track-panel.is-playing{border-top-color:#ff6e58;box-shadow:0 16px 48px rgba(0,0,0,.52),0 0 22px rgba(181,45,35,.12)}
+.run-track-panel.is-playing .run-track-kicker{color:#ff9887}
+@media(max-width:800px){
+ .run-track-panel{top:auto;bottom:192px;right:10px;left:10px;width:auto;max-width:340px;margin-left:auto;padding:8px 9px 8px}
+ #run-track-body iframe{height:104px}
+ .run-track-panel.collapsed{width:auto;max-width:265px}
+ .run-track-kicker{font-size:7px}
+ .run-track-brand a{font-size:9px}
+}
 </style>
 </head>
 <body>
@@ -186,6 +221,21 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 </section>
 <div id="settings-modal" class="modal-backdrop hidden"><div class="modal"><div class="eyebrow">SYSTEM CONFIGURATION</div><h3>SETTINGS</h3><div class="field"><label for="quality">GRAPHICS QUALITY</label><select id="quality"><option value="high">High — 高品質</option><option value="medium">Medium — 標準</option><option value="low">Low — 軽量</option></select></div><button id="performance-mode-button" class="btn full" type="button">通常モードへ切り替える</button><div class="field"><label for="sensitivity">MOUSE SENSITIVITY</label><input id="sensitivity" type="range" min="0.4" max="2.4" step=".1" value="1"></div><div class="field"><label for="threat-level">THREAT LEVEL / 脅威レベル</label><select id="threat-level"><option value="casual">Casual — やさしい</option><option value="normal" selected>Standard — 標準</option><option value="nightmare">Nightmare — 悪夢</option></select></div>
 <div class="field"><label><input id="audio-toggle" type="checkbox" checked style="width:auto;vertical-align:middle;margin-right:8px">環境音を有効にする</label></div><button id="settings-close" class="btn primary full">保存して閉じる</button></div></div>
+</div>
+<div id="run-track-panel" class="run-track-panel hidden">
+ <div class="run-track-head">
+  <div class="run-track-brand">
+   <span class="run-track-kicker">LIVE SOUNDTRACK // RUN SEQUENCE</span>
+   <a href="https://soundcloud.com/vystelmusic/level-but-its-actually-a-soundtrack-remastered-remix" target="_blank" rel="noopener noreferrer">VYSTEL — RUN FOR YOUR LIFE ↗</a>
+  </div>
+  <button id="run-track-collapse" type="button" aria-label="プレイヤーを折りたたむ">−</button>
+ </div>
+ <div id="run-track-body">
+  <iframe id="run-track-frame" title="Backrooms Level ! - Run For Your Life (Vystel Remix)" width="100%" height="116" scrolling="no" frameborder="no" allow="autoplay" loading="lazy" src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/vystelmusic/level-but-its-actually-a-soundtrack-remastered-remix&amp;color=%23b42c26&amp;auto_play=false&amp;hide_related=true&amp;show_comments=false&amp;show_user=true&amp;show_reposts=false&amp;show_teaser=false&amp;visual=false"></iframe>
+  <div class="run-track-meta"><span id="run-track-status">SOUNDCLOUD // WAITING FOR PLAYBACK</span><span id="run-track-clock">00:00 / --:--</span></div>
+  <div class="run-track-meter"><i id="run-track-progress-fill"></i></div>
+  <button id="run-track-manual" type="button">SYNC WITHOUT AUDIO</button>
+ </div>
 </div>
 <div id="game-ui" class="hidden"><div class="hud-top"><div class="hud-chip hud-level" id="hud-level">LEVEL 0 / THE LOBBY</div><div class="hud-chip hud-alert" id="hud-alert">SIGNAL // UNSTABLE</div><div class="hud-chip" id="hud-character">MIKA / AFTERIMAGE</div><div class="hud-chip hud-counts">PARTY <b id="hud-party-count">01</b><i></i> ENTITIES <b id="hud-enemy-count">02</b></div><button id="hud-performance-toggle" class="hud-mode" type="button">通常モードへ</button></div><div id="crosshair"></div><div class="hud-objective">
  <strong id="hud-objective-title">01 / RECOVER SIGNALS</strong>
