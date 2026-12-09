@@ -40,7 +40,7 @@ let user = null, username = "SURVIVOR", authMode = "login", selectedCharacter = 
 let selectedStage = "level-0", activeServer = null, isHost = false, realtimeChannel = null, gameMode = "solo";
 let renderer, scene, camera, clock, game = null, gameActive = false, quality = localStorage.getItem("br_quality") || (((navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))?"low":"medium");
 let yaw = 0, pitch = 0, mouseDrag = false, lastPointer = null, settings = {sensitivity:Number(localStorage.getItem("br_sensitivity")||1),audio:localStorage.getItem("br_audio")!=="off"};
-let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performance.now(), fpsAverage = 60, lowFpsTime = 0;
+let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performance.now(), fpsAverage = 60, lowFpsTime = 0, lobbyHeartbeatTimer = null, threatBeatTimer = 0;
 const keys = Object.create(null), remotes = new Map();
 const toast = (message, ms=2800) => {
   const el=$("toast"); el.textContent=message; el.classList.remove("hidden");
@@ -135,10 +135,13 @@ $("solo-start").addEventListener("click",async()=>{
 });
 $("settings-open").addEventListener("click",()=>{
   $("quality").value=quality;$("sensitivity").value=settings.sensitivity;$("audio-toggle").checked=settings.audio;
+  $("threat-level").value=localStorage.getItem("br_threat")||"normal";
   $("settings-modal").classList.remove("hidden");
 });
 $("settings-close").addEventListener("click",()=>{
   quality=$("quality").value;settings.sensitivity=Number($("sensitivity").value);settings.audio=$("audio-toggle").checked;
+  const threat=$("threat-level").value||"normal";localStorage.setItem("br_threat",threat);
+  if(game)game.threatScale=threat==="casual"?.82:threat==="nightmare"?1.4:1;
   localStorage.setItem("br_quality",quality);localStorage.setItem("br_sensitivity",settings.sensitivity);localStorage.setItem("br_audio",settings.audio?"on":"off");
   $("settings-modal").classList.add("hidden");applyQuality();if(!settings.audio)stopAmbient();else if(gameActive)startAmbient();toast("設定を保存しました。");
 });
@@ -219,6 +222,12 @@ async function openRoomChannel(){
     .subscribe(async status=>{
       if(status==="SUBSCRIBED"){
         await realtimeChannel.track({user_id:user.id,username,character_id:selectedCharacter,online_at:new Date().toISOString()});
+        if(lobbyHeartbeatTimer)clearInterval(lobbyHeartbeatTimer);
+        lobbyHeartbeatTimer=setInterval(()=>{
+          if(!activeServer||!user)return;
+          supabase.from("backrooms_members").update({last_seen:new Date().toISOString()}).eq("server_id",activeServer.id).eq("user_id",user.id)
+            .then(({error})=>{if(error)console.warn("lobby heartbeat:",error.message);});
+        },18000);
         updateLobby();
       }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
         toast("リアルタイム接続が不安定です。再接続を試みています。",3500);
@@ -288,6 +297,7 @@ function restoreMenuScene(){
   disposeScene();scene=new THREE.Scene();buildMenuWorld();
 }
 async function leaveRoom(returnToDirectory=true){
+  if(lobbyHeartbeatTimer){clearInterval(lobbyHeartbeatTimer);lobbyHeartbeatTimer=null;}
   if(realtimeChannel){await supabase.removeChannel(realtimeChannel);realtimeChannel=null;}
   if(activeServer&&user){await supabase.rpc("backrooms_leave_server",{p_server:activeServer.id}).catch(()=>{});}
   activeServer=null;isHost=false;remotes.clear();gameActive=false;game=null;gamePaused=false;restoreMenuScene();
@@ -781,7 +791,7 @@ function updateGame(dt){
     const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz),playerDist=Math.hypot(camera.position.x-m.x,camera.position.z-m.z);
     game.monster.lookAt(camera.position.x,1.2,camera.position.z);
     const difficulty=game.stage==="level-37"?1.75:2.15;
-    const base=game.levelBang?6.15:difficulty+(game.fuses>=3?.35:0);
+    const base=(game.levelBang?6.15:difficulty+(game.fuses>=3?.35:0))*game.threatScale;
     const step=base*(playerDist<8?1.22:1)*dt;
     if(dist>.45){
       const nx=m.x+dx/Math.max(dist,.01)*step,nz=m.z+dz/Math.max(dist,.01)*step;
@@ -789,7 +799,7 @@ function updateGame(dt){
       else{if(!blocked(nx,m.z))m.x=nx;if(!blocked(m.x,nz))m.z=nz;}
     }
     if(playerDist<1.35&&game.hitCooldown<=0){
-      game.hp-=game.levelBang?100:28;game.hitCooldown=game.levelBang?1.2:2.2;
+      game.hp-=Math.ceil((game.levelBang?85:24)*game.threatScale);game.hitCooldown=game.levelBang?1.2:2.2;
       playTone(54,.38,"sawtooth");if(game.hp<=0){finishGame(false);return;}
     }
   }
@@ -804,7 +814,12 @@ function updateGame(dt){
     game.heartbeat=9;
     supabase.from("backrooms_members").update({x:camera.position.x,z:camera.position.z,yaw,hp:Math.max(0,Math.round(game.hp)),alive:true,last_seen:new Date().toISOString()}).eq("server_id",activeServer.id).eq("user_id",user.id).then(({error})=>{if(error)console.warn(error.message);});
   }
-  if(game.monster&&game.mission?.phase==="collect"&&Math.random()<dt*.14){playTone(38+Math.random()*18,.24,"sawtooth");}
+  if(game.monster){
+    const dangerDistance=Math.hypot(camera.position.x-game.monster.position.x,camera.position.z-game.monster.position.z);
+    const overlay=$("threat-overlay");if(overlay)overlay.style.opacity=String(Math.max(0,Math.min(.72,(13-dangerDistance)/18)));
+    const alert=$("hud-alert");if(alert)alert.textContent=dangerDistance<7?"ENTITY // CRITICAL":dangerDistance<15?"ENTITY // NEAR":"SIGNAL // UNSTABLE";
+    threatBeatTimer-=dt;if(dangerDistance<10&&threatBeatTimer<=0){threatBeatTimer=1.05+dangerDistance*.08;playTone(42,.18,"sine");}
+  }else{const overlay=$("threat-overlay");if(overlay)overlay.style.opacity="0";}
   updateHUD();
 }
 function animate(){
