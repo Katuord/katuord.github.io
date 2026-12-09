@@ -1406,6 +1406,7 @@ function initRunTrackWidget(){
         setRunFallbackAvailable(true);
         setRunPauseScreen(true,"SoundCloudの音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
         setRunTrackStatus("SOUNDCLOUD ERROR // FALLBACK AVAILABLE");
+        broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidgetBound=true;
     }
