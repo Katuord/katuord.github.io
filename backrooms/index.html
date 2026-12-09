@@ -49,7 +49,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
   <p class="auth-sub">出口は存在する。だが、そこへ辿り着けるとは限らない。<br>続行するにはアカウントにログインしてください。</p>
   <div class="tabs"><button class="tab active" data-auth-tab="login">ログイン</button><button class="tab" data-auth-tab="register">新規アカウント</button></div>
   <form id="auth-form">
-   <div class="field"><label for="auth-username">USERNAME / ユーザー名</label><input id="auth-username" autocomplete="username" minlength="2" maxlength="20" placeholder="ユーザー名" required></div>
+   <div class="field"><label for="auth-username">USERNAME / ユーザー名</label><input id="auth-username" autocomplete="username" minlength="3" maxlength="20" placeholder="3〜20文字（日本語・英数字・_-）" required></div>
    <div class="field"><label for="auth-password">PASSWORD / パスワード</label><input id="auth-password" type="password" autocomplete="current-password" minlength="8" placeholder="8文字以上" required></div>
    <div id="auth-error" class="auth-error" aria-live="polite"></div>
    <button id="auth-submit" class="btn primary full" type="submit">ログイン <span>→</span></button>
