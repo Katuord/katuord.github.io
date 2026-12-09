@@ -933,9 +933,15 @@ function addRunFluorescent(z,x,kind="cold"){
   shell.position.set(x,4.31,z);scene.add(shell);
   const diffuser=new THREE.Mesh(new THREE.BoxGeometry(warm?.66:2.12,.035,warm?.3:.56),diffuserMat);
   diffuser.position.set(x,4.225,z);scene.add(diffuser);
-  const light=new THREE.PointLight(warm?0xff3025:0xd9dfd1,warm?1.0:.82,warm?13:18,2);
-  light.position.set(x,3.94,z);scene.add(light);
-  game.flickers.push({light,material:diffuserMat,base:light.intensity,materialBase:diffuserMat.emissiveIntensity,seed:Math.random()*10,timer:.2+Math.random()*2.8,burst:0,step:0,value:1,kind:warm?"emergency":"fluorescent"});
+  const lightCap=quality==="low"?5:quality==="medium"?9:14;
+  const makeLight=(game.runLightCount||0)<lightCap;
+  let light=null;
+  if(makeLight){
+    game.runLightCount=(game.runLightCount||0)+1;
+    light=new THREE.PointLight(warm?0xff3025:0xd9dfd1,warm?1.0:.82,warm?13:18,2);
+    light.position.set(x,3.94,z);scene.add(light);
+  }
+  game.flickers.push({light,material:diffuserMat,base:light?.intensity||0,materialBase:diffuserMat.emissiveIntensity,seed:Math.random()*10,timer:.2+Math.random()*2.8,burst:0,step:0,value:1,kind:warm?"emergency":"fluorescent"});
   return {shell,diffuser,light};
 }
 function addRunConduit(x,z,runLength){
@@ -978,7 +984,7 @@ function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
   const targets=missionTargets("level-!",players),runLength=460+extra*52,runEnd=-410-extra*52,runWidth=12.2+extra*1.2;
   game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
-  game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;
+  game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;game.runLightCount=0;
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   scene.background=new THREE.Color(0x100506);scene.fog=new THREE.Fog(0x210708,18,112);
   const floorTex=makeRunCarpetTexture();
