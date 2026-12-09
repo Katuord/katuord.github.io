@@ -974,7 +974,7 @@ function addRunObstacle(z,side,index,rng){
   const group=new THREE.Group();
   const dark=new THREE.MeshStandardMaterial({color:index%3===0?0x171918:0x252522,metalness:.22,roughness:.9});
   const metal=new THREE.MeshStandardMaterial({color:0x353a38,metalness:.68,roughness:.48});
-  const x=side*(3.15+rng()*.4);
+  const x=side*(Math.max(1.55,(game.runHalfWidth||3.6)*.62)+rng()*.22);
   if(index%4===0){
     const crate=new THREE.Mesh(new THREE.BoxGeometry(1.25,.9,1.1),dark);crate.position.y=.45;group.add(crate);
     for(let y=0;y<2;y++)for(let zc=-.36;zc<=.36;zc+=.72){
@@ -1195,6 +1195,7 @@ function initRunTrackWidget(){
   const panel=$("run-track-panel");
   if(!game?.levelBang||!panel)return;
   panel.classList.remove("hidden","collapsed");
+  panel.setAttribute("aria-hidden","true");
   const sync=game.trackSync;
   setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // CLICK PLAY TO START RUN");
   refreshRunTrackMeta();
@@ -1301,7 +1302,7 @@ $("run-track-manual")?.addEventListener("click",()=>{
 });
 function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
-  const targets=missionTargets("level-!",players),runLength=1080+extra*18,runEnd=28-runLength,runWidth=12.2+extra*1.2;
+  const targets=missionTargets("level-!",players),runLength=1080+extra*18,runEnd=28-runLength,runWidth=9.0+extra*.55;
   game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
   game.levelBang=true;game.fuses=0;game.required=0;game.relayRequired=0;game.runLightCount=0;
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];
@@ -1366,12 +1367,12 @@ function buildRunStage(){
   }
   const hazardMetal=new THREE.MeshStandardMaterial({color:0x343633,metalness:.62,roughness:.46});
   const hazardWarning=new THREE.MeshStandardMaterial({color:0x6f211b,emissive:0xff2819,emissiveIntensity:1.3,roughness:.4});
-  const obstacleCount=18+extra*2;
+  const obstacleCount=32+extra*3;
   for(let i=0;i<obstacleCount;i++){
     const z=2-i*((runLength-74)/Math.max(1,obstacleCount-1)),side=i%2===0?-1:1;
     game.obstacles.push(addRunObstacle(z,side,i,rng));
   }
-  const hazardCount=5+extra;
+  const hazardCount=7+extra;
   for(let i=0;i<hazardCount;i++){
     const z=-12-i*((runLength-92)/Math.max(1,hazardCount-1));
     const kind=i%2===0?"falling-beam":"crossing-cart",group=new THREE.Group();
@@ -1417,7 +1418,7 @@ function startGame(stage,multiplayer){
   $("hud-character").textContent=stage==="level-!"?"RUN SEQUENCE / ALWAYS SPRINT":(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
   $("game-ui").classList.toggle("run-mode",stage==="level-!");
   $("touch-controls")?.classList.toggle("run-mode",stage==="level-!");
-  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // ALWAYS SPRINT<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>SPACE　RESUME MUSIC / RUN　/　E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
+  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // ALWAYS SPRINT<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>SPACE　START / RESUME MUSIC + RUN　/　E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
   updateHUD();renderPerformanceToggle();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
@@ -1425,7 +1426,7 @@ function startGame(stage,multiplayer){
     loadSharedMission();
     if(realtimeChannel)syncPresence();
   }
-  toast(stage==="level-!"?"W A S D：常時ダッシュ / SPACE：音楽・ゲーム再開 / N：マウス固定 / F：ライト / Qスキル無効":"N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
+  toast(stage==="level-!"?"W A S D：常時ダッシュ / SPACE：音楽スタート／再開 / N：マウス固定 / F：ライト / Qスキル無効":"N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
 }
 function blocked(x,z){
   if(!game)return true;
@@ -1922,7 +1923,7 @@ function updateGame(dt){
   const crouch=!runMode&&(keys.ControlLeft||keys.ControlRight);
   if(runMode){game.stamina=100;game.exhausted=false;}
   const sprint=!game.downed&&(runMode||(sprintInput&&game.stamina>0));
-  let speed=game.downed?1.05:runMode?(6.4+runDrive*1.9):(crouch?2.35:sprint?9.25:5.25);
+  let speed=game.downed?1.05:runMode?(8.4+runDrive*5.6):(crouch?2.35:sprint?9.25:5.25);
   if(game.abilityTime>0&&!runMode){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0&&!runMode){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.dust)game.dust.rotation.y+=dt*.004;
@@ -2042,11 +2043,11 @@ function updateGame(dt){
     const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz);
     group.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
     const difficulty=game.stage==="level-37"?1.82:2.15;
-    let base=(game.levelBang?4.7:chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
+    let base=(game.levelBang?(7.6+runDrive*5.5):chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
     if(enemy.kind==="crawler")base*=.84+.3*(.5+.5*Math.sin(monsterTime*.8));
     if(enemy.kind==="hollow")base*=.78+.16*Math.sin(monsterTime*.42);
     if(enemy.kind==="warden")base*=.92;
-    if(game.levelBang)base*=Math.max(.88,1-runDrive*.12)*(enemy.musicBoost||1);
+    if(game.levelBang)base*=(1+runDrive*.08)*(enemy.musicBoost||1);
     const desiredX=dist>.45?dx/Math.max(dist,.01)*base:0;
     const desiredZ=dist>.45?dz/Math.max(dist,.01)*base:0;
     const accel=chasing?(enemy.kind==="crawler"?5.8:enemy.kind==="warden"?2.2:3.8):1.15;
