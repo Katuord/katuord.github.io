@@ -177,6 +177,17 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
  .run-track-kicker{font-size:7px}
  .run-track-brand a{font-size:9px}
 }
+
+/* RUN FOR YOUR LIFE / auto-run, music drive and stage flow */
+#game-ui.run-mode .hud-bars #stamina-meter,
+#game-ui.run-mode #hud-skill-state{display:none!important}
+#game-ui.run-mode .hud-objective:before{content:"MUSIC DRIVEN PURSUIT / ACTIVE";color:#ef988b}
+#game-ui.run-mode .hud-objective{border-left-color:#bb5147}
+#game-ui.run-mode .hud-fatigue{color:#f0a28e!important}
+#touch-controls.run-mode [data-key="ShiftLeft"],
+#touch-controls.run-mode [data-action="ability"]{display:none!important}
+#result-next{border-color:rgba(212,105,86,.6);background:linear-gradient(135deg,rgba(110,31,26,.72),rgba(48,17,16,.9));color:#ffe4dc}
+#result-next:hover{border-color:#f29a87;box-shadow:0 0 22px rgba(212,77,58,.18)}
 </style>
 </head>
 <body>
@@ -204,7 +215,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
    <div class="title-copy"><div class="title-mark">NO EXIT / NO MAP / NO SIGNAL</div><div class="page-title">THE PLACE<br>BETWEEN <span>WALLS.</span></div><p class="subline">あなたは見知らぬ場所で目を覚ました。黄色い壁紙、低く唸る蛍光灯、終わりのない廊下。ここは地図に存在しない。</p><div class="title-actions"><button class="btn primary" data-go="mode">探索を開始する <span class="arrow">→</span></button><button class="btn" data-go="stages">ステージ情報 <span class="arrow">↗</span></button></div></div>
    <div class="side-index"><div class="eyebrow">FIELD RECORD / 0001</div><div class="index-row"><span>LOCATION</span><b>UNKNOWN</b></div><div class="index-row"><span>THREAT LEVEL</span><b>UNSTABLE</b></div><div class="index-row"><span>LAST SIGNAL</span><b>00:00:00</b></div><div class="index-row"><span>KNOWN EXITS</span><b>0</b></div><p class="tiny" style="margin-top:22px">「もし蛍光灯が消えたら、走れ。」</p></div>
   </div>
-  <div class="bottom-note">BACKROOMS : LOST SIGNAL　/　BUILD 1.7.0　/　MUSIC-SYNCED RUN SEQUENCE</div>
+  <div class="bottom-note">BACKROOMS : LOST SIGNAL　/　BUILD 1.8.0　/　MUSIC-DRIVEN RUN + STAGE FLOW</div>
  </section>
  <section id="page-mode" class="page hidden"><div class="page-content"><div class="eyebrow">SELECT YOUR CONNECTION</div><div class="page-title">HOW WILL YOU <span>ENTER?</span></div><p class="subline">ひとりで深部へ進むか、他の遭難者と合流するか。</p><div class="choice-grid"><button class="choice-card" data-go="characters" data-mode="solo"><div class="choice-number">01 / OFFLINE SESSION</div><h3>SOLO EXPLORATION</h3><p>一人で探索する。静寂の中で、あなた自身の判断だけを頼りに進め。</p></button><button class="choice-card" data-go="multiplayer"><div class="choice-number">02 / ONLINE SESSION</div><h3>MULTIPLAYER</h3><p>世界中のプレイヤーが作成したセッションを探す、または自分のサーバーを作成する。</p></button></div><button class="btn" style="margin-top:20px" data-go="title">← 戻る</button></div></section>
  <section id="page-characters" class="page hidden"><div class="page-content"><div class="eyebrow">SURVIVOR REGISTRATION</div><div class="page-title">CHOOSE YOUR <span>IDENTITY.</span></div><p class="subline">それぞれの生存者は異なる特性を持つ。能力は探索中に Q キーで使用できる。</p><div id="character-grid" class="character-grid">
@@ -212,7 +223,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
    <button class="character-card" data-character="ren"><div class="character-avatar"></div><div class="eyebrow">02 / OBSERVER</div><h3>REN</h3><p>信号片・中継器・脅威の残響を一時的に可視化する索敵役。</p><div class="character-skill">Q : CLAIRVOYANCE</div></button>
    <button class="character-card" data-character="yui"><div class="character-avatar"></div><div class="eyebrow">03 / MEDIC</div><h3>YUI</h3><p>体力とスタミナを同時に回復する。長期探索を支える支援役。</p><div class="character-skill">Q : SANCTUARY</div></button>
   </div><div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap"><button class="btn" data-go="mode">← 戻る</button><button class="btn primary" id="solo-start">探索に入る →</button></div></div></section>
- <section id="page-stages" class="page hidden"><div class="page-content"><div class="eyebrow">ARCHIVED LOCATIONS</div><div class="page-title">KNOWN <span>LEVELS.</span></div><div class="choice-grid"><div class="choice-card stage-choice selected" data-stage="level-0"><div class="choice-number">LEVEL 0 / THE LOBBY</div><h3>THE LOBBY</h3><p>広大な迷路を捜索。信号片を回収し、複数の中継器を復旧してマスターキーを探す。</p></div><div class="choice-card stage-choice" data-stage="level-!"><div class="choice-number">LEVEL ! / RUN FOR YOUR LIFE</div><h3>RUN FOR YOUR LIFE</h3><p>約400mの逃走区間。信号片の回収、非常中継器、マスターキー。追跡者から逃げ切れ。</p></div><div class="choice-card stage-choice" data-stage="level-1"><div class="choice-number">LEVEL 1 / HABITABLE ZONE</div><h3>HABITABLE ZONE</h3><p>暗い倉庫を調査。アクセス信号を集め、遮断された中継器を復旧せよ。</p></div><div class="choice-card stage-choice" data-stage="level-2"><div class="choice-number">LEVEL 2 / PIPE DREAMS</div><h3>PIPE DREAMS</h3><p>蒸気の噴出する配管区画。冷却バルブを回収し、複数系統の中継器を再起動する。</p></div><div class="choice-card stage-choice" data-stage="level-37"><div class="choice-number">LEVEL 37 / THE POOLROOMS</div><h3>THE POOLROOMS</h3><p>広大な水没空間。反響で位置を見失わないよう、水晶片と中継器を探す。</p></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px"><button class="btn" data-go="title">← 戻る</button><button id="stage-continue" class="btn primary">このステージを選択 →</button></div></div></section>
+ <section id="page-stages" class="page hidden"><div class="page-content"><div class="eyebrow">ARCHIVED LOCATIONS</div><div class="page-title">KNOWN <span>LEVELS.</span></div><div class="choice-grid"><div class="choice-card stage-choice selected" data-stage="level-0"><div class="choice-number">LEVEL 0 / THE LOBBY</div><h3>THE LOBBY</h3><p>広大な迷路を捜索。信号片を回収し、複数の中継器を復旧してマスターキーを探す。</p></div><div class="choice-card stage-choice" data-stage="level-!"><div class="choice-number">LEVEL ! / RUN FOR YOUR LIFE</div><h3>RUN FOR YOUR LIFE</h3><p>音楽と連動して走行速度・照明・追跡者の動きが変化する。収集ミッションなし。走り抜けろ。</p></div><div class="choice-card stage-choice" data-stage="level-1"><div class="choice-number">LEVEL 1 / HABITABLE ZONE</div><h3>HABITABLE ZONE</h3><p>暗い倉庫を調査。アクセス信号を集め、遮断された中継器を復旧せよ。</p></div><div class="choice-card stage-choice" data-stage="level-2"><div class="choice-number">LEVEL 2 / PIPE DREAMS</div><h3>PIPE DREAMS</h3><p>蒸気の噴出する配管区画。冷却バルブを回収し、複数系統の中継器を再起動する。</p></div><div class="choice-card stage-choice" data-stage="level-37"><div class="choice-number">LEVEL 37 / THE POOLROOMS</div><h3>THE POOLROOMS</h3><p>広大な水没空間。反響で位置を見失わないよう、水晶片と中継器を探す。</p></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px"><button class="btn" data-go="title">← 戻る</button><button id="stage-continue" class="btn primary">このステージを選択 →</button></div></div></section>
  <section id="page-multiplayer" class="page hidden"><div class="page-content"><div class="eyebrow">GLOBAL SESSION DIRECTORY</div><div class="page-title">FIND A <span>SIGNAL.</span></div><p class="subline">ここにはプレイヤーが作成した公開サーバーだけが表示されます。初期サーバーやダミーのセッションはありません。</p><div class="lobby-layout">
   <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>WORLDWIDE SERVERS</h3><button id="servers-refresh" class="btn">↻ 更新</button></div><div id="server-list" class="server-list"><div class="empty-state">サーバー情報を取得しています...</div></div><p class="tiny" id="server-count" style="margin-top:12px">同期中...</p></div>
   <div class="panel"><h3>CREATE A SESSION</h3><div class="field"><label for="server-name">SERVER NAME</label><input id="server-name" maxlength="32" minlength="3" placeholder="例：Lost Signal - JP"></div><div class="field"><label for="server-stage">STARTING LEVEL</label><select id="server-stage"><option value="level-0">Level 0 — The Lobby</option><option value="level-!">Level ! — Run for your life</option><option value="level-1">Level 1 — Habitable Zone</option><option value="level-2">Level 2 — Pipe Dreams</option><option value="level-37">Level 37 — Poolrooms</option></select></div><div class="field"><label for="server-capacity">MAX PLAYERS</label><select id="server-capacity"><option value="2">2 Players</option><option value="4" selected>4 Players</option><option value="6">6 Players</option><option value="8">8 Players</option></select></div><button id="server-create" class="btn primary full">サーバーを作成して待機する →</button><p class="tiny" style="margin-top:13px">作成者が開始するまで参加者を待ちます。参加者がいない場合は一人でも開始できます。</p></div>
@@ -245,11 +256,11 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
  <div class="hud-status"><span id="hud-light-state">LIGHT // ON</span><span id="hud-skill-state">Q // READY</span><span id="hud-fatigue" class="hud-fatigue"></span><button id="hud-lamp" class="hud-lamp">F  LIGHT  ON</button></div>
  <div class="hud-bars">
   <div class="hud-meter"><span>VITAL</span><div class="bar red"><i id="hp-fill"></i></div><b id="hp-value">100</b></div>
-  <div class="hud-meter"><span>STAMINA</span><div class="bar"><i id="stamina-fill"></i></div><b id="stamina-value">100</b></div>
+  <div class="hud-meter" id="stamina-meter"><span>STAMINA</span><div class="bar"><i id="stamina-fill"></i></div><b id="stamina-value">100</b></div>
   <div class="hud-meter"><span>BATTERY</span><div class="bar battery"><i id="battery-fill"></i></div><b id="battery-value">100%</b></div>
  </div>
 </div>
-<div class="hud-help">W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE</div></div>
+<div class="hud-help" id="hud-help">W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE</div></div>
 <div id="touch-controls" class="touch-controls">
  <div class="touch-row"><button data-key="KeyW">▲</button></div>
  <div class="touch-row"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
@@ -270,7 +281,7 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
  <strong id="revive-label">E を長押しして救助</strong>
  <div class="revive-track"><i id="revive-progress"></i></div>
 </div>
-<div id="game-result" class="hidden"><div class="result-card"><div class="eyebrow" id="result-eyebrow">SIGNAL RESTORED</div><h2 id="result-title">ESCAPED.</h2><p id="result-text">あなたはこの場所から脱出した。</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button id="result-retry" class="btn">もう一度挑戦</button><button id="result-exit" class="btn primary">メニューへ戻る →</button></div></div></div>
+<div id="game-result" class="hidden"><div class="result-card"><div class="eyebrow" id="result-eyebrow">SIGNAL RESTORED</div><h2 id="result-title">ESCAPED.</h2><p id="result-text">あなたはこの場所から脱出した。</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button id="result-next" class="btn primary hidden">次のステージへ進む →</button><button id="result-retry" class="btn">もう一度挑戦</button><button id="result-exit" class="btn">メニューへ戻る →</button></div></div></div>
 <div id="toast" class="hidden" role="status"></div>
 <script>
 window.__BACKROOMS_MODULE_READY__=false;
