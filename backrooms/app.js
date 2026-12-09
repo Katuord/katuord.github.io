@@ -1555,7 +1555,7 @@ function startGame(stage,multiplayer){
   $("touch-controls")?.classList.toggle("run-mode",stage==="level-!");
   const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // ALWAYS SPRINT<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>SPACE　START / RESUME MUSIC + RUN　/　E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
   updateHUD();renderPerformanceToggle();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
-  if(settings.audio)startAmbient();
+  if(settings.audio&&!game.levelBang)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
   if(multiplayer){
     loadSharedMission();
@@ -1915,10 +1915,6 @@ function stopAmbient(){
 }
 function finishGame(success){
   if(!game||!gameActive)return;
-  if(game.levelBang&&game.multiplayer&&isHost&&game.trackSync){
-    game.trackSync.playing=false;
-    broadcastRunMusicSync(true);
-  }
   gameActive=false;gamePaused=false;
   if(game.levelBang){
     clearRunStartWatchdog();game.runStartQueued=false;
