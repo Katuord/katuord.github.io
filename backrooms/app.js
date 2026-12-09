@@ -239,12 +239,20 @@ async function openRoomChannel(){
 }
 async function syncPresence(){
   if(!realtimeChannel)return;
-  const state=realtimeChannel.presenceState();
+  const state=realtimeChannel.presenceState(),online=new Set(Object.keys(state));
   Object.keys(state).forEach(uid=>{
     if(uid===user?.id)return;
     const p=state[uid]?.[0]||{};
     ensureRemote(uid,p.username||"SURVIVOR",p.character_id||"mika");
   });
+  for(const [uid,remote] of remotes){
+    if(!online.has(uid)){
+      scene?.remove(remote.group);
+      remote.tex?.dispose();
+      remote.group.traverse(o=>{o.geometry?.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});
+      remotes.delete(uid);
+    }
+  }
 }
 function ensureRemote(uid,name,charId){
   if(!game||!scene||!gameActive)return;
