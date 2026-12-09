@@ -147,7 +147,7 @@ $("settings-close").addEventListener("click",()=>{
   if(game)game.threatScale=threat==="casual"?.82:threat==="nightmare"?1.4:1;
   localStorage.setItem("br_quality",quality);localStorage.setItem("br_sensitivity",settings.sensitivity);localStorage.setItem("br_audio",settings.audio?"on":"off");
   $("settings-modal").classList.add("hidden");applyQuality();renderPerformanceToggle();
-  if(game?.flashlight)game.flashlight.castShadow=quality!=="low";
+  syncFlashlightQuality();
   if(!settings.audio)stopAmbient();else if(gameActive)startAmbient();toast("設定を保存しました。");
 });
 $("settings-modal").addEventListener("click",e=>{if(e.target===$("settings-modal"))$("settings-modal").classList.add("hidden");});
@@ -379,7 +379,7 @@ function togglePerformanceMode(){
   quality=quality==="low"?"medium":"low";
   localStorage.setItem("br_quality",quality);
   applyQuality();
-  if(game?.flashlight)game.flashlight.castShadow=quality!=="low";
+  syncFlashlightQuality();
   const selector=$("quality");if(selector)selector.value=quality;
   renderPerformanceToggle();
   toast(quality==="low"?"軽量モードに切り替えました。":"通常モードに切り替えました。");
@@ -938,9 +938,10 @@ function updateGame(dt){
     game.battery=Math.max(0,game.battery-.24*dt);
     const charge=game.battery/100;
     const unstable=charge<.14?(.72+.28*Math.abs(Math.sin(performance.now()*.047))):1;
-    game.flashlight.intensity=(quality==="low"?66:quality==="medium"?78:90)*(.62+.38*charge)*unstable;
-    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=.010+.013*charge;
-    if(game.flashlightFill)game.flashlightFill.intensity=.10+.14*charge;
+    const baseIntensity=quality==="low"?240:quality==="medium"?310:370;
+    game.flashlight.intensity=baseIntensity*(.72+.28*charge)*unstable;
+    if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=(quality==="low"?.022:.026)+.008*charge;
+    if(game.flashlightFill)game.flashlightFill.intensity=(quality==="low"?1.1:1.35)*(.72+.28*charge);
     if(game.battery<=0){toggleFlashlight(false);toast("FLASHLIGHT BATTERY EMPTY // FIND CELLS");}
   }
   if(game.abilityCooldown>0)game.abilityCooldown-=dt;
@@ -1096,22 +1097,38 @@ document.querySelectorAll("#touch-controls button").forEach(b=>{
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>{keys[code]=false;}));
 });
 let gamePaused=false;
+function syncFlashlightQuality(){
+  if(!game?.flashlight)return;
+  const low=quality==="low";
+  game.flashlight.intensity=low?240:quality==="medium"?310:370;
+  game.flashlight.distance=low?44:52;
+  game.flashlight.angle=.68;
+  game.flashlight.penumbra=.84;
+  game.flashlight.decay=1.2;
+  game.flashlight.castShadow=!low;
+  if(game.flashlightFill){
+    game.flashlightFill.intensity=low?1.1:1.35;
+    game.flashlightFill.distance=low?8.5:10;
+  }
+  if(game.flashlightBeam?.material)game.flashlightBeam.material.opacity=low?.026:.03;
+}
 function toggleFlashlight(force=null){
   if(!camera||!game)return;
   if(force!==false&&game.battery<=0&&(!game.flashlight||!game.flashlight.visible)){toast("BATTERY EMPTY // FIND A CELL");return;}
   if(!game.flashlight){
-    const intensity=quality==="low"?66:quality==="medium"?78:90;
-    const light=new THREE.SpotLight(0xffe9cf,intensity,quality==="low"?29:35,.58,.86,1.55);
+    const intensity=quality==="low"?240:quality==="medium"?310:370;
+    const light=new THREE.SpotLight(0xffecd8,intensity,quality==="low"?44:52,.68,.84,1.2);
     light.position.set(0,-.015,.035);light.target.position.set(0,0,-1);
     light.name="playerTorch";light.target.name="playerTorchTarget";light.castShadow=quality!=="low";
     light.shadow.mapSize.set(quality==="high"?1024:512,quality==="high"?1024:512);
-    light.shadow.bias=-.00025;light.shadow.normalBias=.025;light.shadow.radius=quality==="high"?5:3;
-    light.shadow.camera.near=.08;light.shadow.camera.far=38;
-    const beam=new THREE.Mesh(new THREE.ConeGeometry(8.2,27,48,1,true),new THREE.MeshBasicMaterial({color:0xffe9d0,transparent:true,opacity:.021,depthWrite:false,depthTest:true,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
-    beam.name="playerTorchBeam";beam.rotation.x=Math.PI/2;beam.position.set(0,0,-13.5);beam.renderOrder=2;
-    const fill=new THREE.PointLight(0xffe8d0,.24,3.6,2);fill.name="playerTorchFill";fill.position.set(0,-.02,-.08);
+    light.shadow.bias=-.00025;light.shadow.normalBias=.025;light.shadow.radius=quality==="high"?6:4;
+    light.shadow.camera.near=.08;light.shadow.camera.far=54;
+    const beam=new THREE.Mesh(new THREE.ConeGeometry(18,38,56,1,true),new THREE.MeshBasicMaterial({color:0xffecd8,transparent:true,opacity:.028,depthWrite:false,depthTest:true,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+    beam.name="playerTorchBeam";beam.rotation.x=Math.PI/2;beam.position.set(0,0,-19);beam.renderOrder=2;
+    const fill=new THREE.PointLight(0xffe8d8,1.35,10,1.35);fill.name="playerTorchFill";fill.position.set(0,-.02,-.18);
     camera.add(light);camera.add(light.target);camera.add(beam);camera.add(fill);
     game.flashlight=light;game.flashlightBeam=beam;game.flashlightFill=fill;
+    syncFlashlightQuality();
   }
   const visible=force===null?!game.flashlight.visible:!!force;
   game.flashlight.visible=visible;if(game.flashlightBeam)game.flashlightBeam.visible=visible;if(game.flashlightFill)game.flashlightFill.visible=visible;
