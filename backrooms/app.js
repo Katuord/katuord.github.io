@@ -273,7 +273,7 @@ function ensureRemote(uid,name,charId){
   const labelCanvas=document.createElement("canvas");labelCanvas.width=256;labelCanvas.height=64;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="rgba(4,7,6,.72)";ctx.fillRect(0,8,256,48);ctx.fillStyle="#e4eadb";ctx.font="24px sans-serif";ctx.textAlign="center";ctx.fillText(String(name).slice(0,18),128,40);
   const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.y=2;sprite.scale.set(2.1,.52,1);group.add(sprite);
-  scene.add(group);const entry={group,name,charId,tex,body,nameSprite:sprite,downed:false,reviveProgress:0,reviveBy:null};remotes.set(uid,entry);return entry;
+  scene.add(group);const entry={group,name,charId,tex,body,nameSprite:sprite,nameCtx:ctx,downed:false,reviveProgress:0,reviveBy:null};remotes.set(uid,entry);return entry;
 }
 function receiveRemotePosition(p){
   if(!p||p.userId===user?.id||!game)return;
@@ -1024,6 +1024,14 @@ function setRemoteDowned(uid,downed,progress=0,reviverId=null){
   if(remote.nameSprite){
     remote.nameSprite.rotation.z=remote.downed?Math.PI/2:0;
     remote.nameSprite.position.y=remote.downed?1.45:2;
+  }
+  if(remote.nameCtx&&remote.tex){
+    const ctx=remote.nameCtx;ctx.clearRect(0,0,256,64);
+    ctx.fillStyle=remote.downed?"rgba(38,7,7,.92)":"rgba(4,7,6,.72)";ctx.fillRect(0,8,256,48);
+    ctx.strokeStyle=remote.downed?"rgba(220,94,82,.85)":"rgba(186,204,158,.42)";ctx.strokeRect(5,9,246,46);
+    ctx.fillStyle=remote.downed?"#ff9e91":"#e4eadb";ctx.font=remote.downed?"bold 17px monospace":"24px sans-serif";ctx.textAlign="center";
+    ctx.fillText(remote.downed?"DOWNED // "+String(remote.name).slice(0,10):String(remote.name).slice(0,18),128,40);
+    remote.tex.needsUpdate=true;
   }
   if(remote.body?.material){
     remote.body.material.color.set(remote.downed?0x6e3934:(remote.charId==="ren"?0x7b9b9c:remote.charId==="yui"?0xc1b7a0:0x98a67c));
