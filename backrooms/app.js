@@ -254,7 +254,7 @@ function ensureRemote(uid,name,charId){
   const labelCanvas=document.createElement("canvas");labelCanvas.width=256;labelCanvas.height=64;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="rgba(4,7,6,.72)";ctx.fillRect(0,8,256,48);ctx.fillStyle="#e4eadb";ctx.font="24px sans-serif";ctx.textAlign="center";ctx.fillText(String(name).slice(0,18),128,40);
   const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.y=2;sprite.scale.set(2.1,.52,1);group.add(sprite);
-  game.scene.add(group);const entry={group,name,charId,tex};remotes.set(uid,entry);return entry;
+  scene.add(group);const entry={group,name,charId,tex};remotes.set(uid,entry);return entry;
 }
 function receiveRemotePosition(p){
   if(!p||p.userId===user?.id||!game)return;
