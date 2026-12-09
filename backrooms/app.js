@@ -756,8 +756,8 @@ function buildMazeStage(stage){
     }
     const length=len+.04;
     const trimPos=run.axis==="v"
-      ?new THREE.Vector3(run.pos+run.inward*.135,.105,mid)
-      :new THREE.Vector3(mid,.105,run.pos+run.inward*.135);
+      ?new THREE.Vector3(run.pos+run.inward*.135,.035,mid)
+      :new THREE.Vector3(mid,.035,run.pos+run.inward*.135);
     const trimScale=run.axis==="v"?new THREE.Vector3(.085,.21,length):new THREE.Vector3(length,.21,.085);
     trimMatrices.push(new THREE.Matrix4().compose(trimPos,new THREE.Quaternion(),trimScale));
     const crownPos=trimPos.clone();crownPos.y=3.86;
@@ -997,9 +997,9 @@ function buildRunStage(){
   const baseMat=new THREE.MeshStandardMaterial({color:0x191719,metalness:.48,roughness:.7});
   for(const side of [-1,1]){
     const base=new THREE.Mesh(new THREE.BoxGeometry(.12,.32,runLength),baseMat);
-    base.position.set(side*(runWidth/2-.57),.16,runCenter);scene.add(base);
+    base.position.set(side*(runWidth/2-.57),.08,runCenter);scene.add(base);
     const redLine=new THREE.Mesh(new THREE.BoxGeometry(.035,.12,runLength),new THREE.MeshStandardMaterial({color:0x652421,emissive:0x2a0808,emissiveIntensity:.32}));
-    redLine.position.set(side*(runWidth/2-.49),.36,runCenter);scene.add(redLine);
+    redLine.position.set(side*(runWidth/2-.49),.30,runCenter);scene.add(redLine);
     addRunConduit(side*(runWidth/2-.65),runEnd,runLength);
   }
   // Doors, room plaques and emergency markers repeat irregularly down the run.
