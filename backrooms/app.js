@@ -331,6 +331,7 @@ function buildMenuWorld(){
   }
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(11,70),new THREE.MeshStandardMaterial({color:0x25271e,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.1,-25);scene.add(ceiling);
   const ambient=new THREE.HemisphereLight(0xc6c3a5,0x211b12,.68);scene.add(ambient);
+  scene.add(camera);
   camera.position.set(0,1.72,10);camera.lookAt(0,1.8,-8);
 }
 function seededRandom(seedText){
@@ -526,28 +527,29 @@ function buildRunStage(){
   const red=new THREE.PointLight(0xff120a,1.7,45,2);red.position.set(0,3,-205);scene.add(red);
   const back=new THREE.PointLight(0xff392b,1.8,20,2);back.position.set(0,2,35);scene.add(back);
 }
-function startGame(stage, multiplayer){
+function startGame(stage,multiplayer){
   if(!renderer||!scene)return toast("3Dエンジンがまだ準備できていません。");
   if(!stage)stage="level-0";
-  if(camera)camera.children.slice().filter(o=>o.name==="playerTorch"||o.name==="playerTorchTarget").forEach(o=>camera.remove(o));
-  disposeScene();scene=new THREE.Scene();
+  if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
+  disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,hp:100,stamina:100,fuses:0,required:3,abilityCooldown:0,abilityTime:0,monster:null,exit:null,pickups:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
-  toggleFlashlight();
+  toggleFlashlight(true);
   $("hud-level").textContent=stageNames[stage]||stage.toUpperCase();
-  $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"RUNNER",ren:"OBSERVER",yui:"MEDIC"}[selectedCharacter]);
+  $("hud-character").textContent=(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERBURN",ren:"SIXTH SENSE",yui:"LIFELINE"}[selectedCharacter]);
   updateHUD();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
-  setTimeout(()=>{try{$("world-canvas").requestPointerLock?.();}catch(e){}},80);
+  if(multiplayer)loadSharedMission();
+  toast("N：マウス固定 / F：ライト / Q："+({mika:"AFTERBURN",ren:"SIXTH SENSE",yui:"LIFELINE"}[selectedCharacter]),3800);
 }
 function blocked(x,z){
   if(!game)return true;
   if(game.levelBang){
-    if(Math.abs(x)>5.1||z>32||z< -170)return true;
+    if(Math.abs(x)>5.1||z>32||z< -424)return true;
     return game.obstacles.some(o=>Math.abs(x-o.x)<o.hx&&Math.abs(z-o.z)<o.hz);
   }
   const {grid,gridSize:n,tile}=game;
@@ -557,26 +559,96 @@ function blocked(x,z){
     return r<0||c<0||r>=n||c>=n||grid[r][c]===1;
   });
 }
+function applyMissionSnapshot(row){
+  if(!game||!row)return;
+  const previous=game.mission?.phase;
+  game.mission={...row,activated_relays:Array.isArray(row.activated_relays)?row.activated_relays:[]};
+  game.fuses=Number(row.item_count)||0;game.required=Number(row.item_target)||game.required;
+  game.relayRequired=Number(row.relay_target)||game.relayRequired;
+  if(game.mission.phase!=="collect")game.pickups.forEach(p=>{if(!p.collected){p.collected=true;scene.remove(p.group);}});
+  game.relays.forEach(r=>{
+    r.activated=game.mission.activated_relays.includes(r.id);
+    r.group.visible=game.mission.phase==="relay";
+    r.group.traverse(o=>{if(o.material?.emissive){o.material.emissive.set(r.activated?0x4d5a55:0x8cf2a3);o.material.emissiveIntensity=r.activated?.18:1.4;}});
+    if(r.gate)r.gate.visible=!r.activated;
+  });
+  if(game.keyItem)game.keyItem.group.visible=game.mission.phase==="key";
+  if(previous&&previous!==game.mission.phase){
+    const labels={collect:"SIGNAL FRAGMENTS",relay:"REACTIVATE THE RELAYS",key:"FIND THE MASTER KEY",escape:"REACH THE EXIT"};
+    toast("MISSION UPDATED // "+(labels[game.mission.phase]||game.mission.phase.toUpperCase()),4200);
+    playTone(game.mission.phase==="escape"?740:540,.16);
+  }
+  updateHUD();
+}
+async function loadSharedMission(){
+  if(!activeServer||!game?.multiplayer)return;
+  const {data,error}=await supabase.from("backrooms_missions").select("*").eq("server_id",activeServer.id).maybeSingle();
+  if(error){console.warn("mission sync:",error.message);return;}
+  if(data)applyMissionSnapshot(data);
+}
+async function advanceMission(kind,objectiveId=null){
+  if(!game?.mission)return;
+  if(game.multiplayer&&activeServer){
+    const {data,error}=await supabase.rpc("backrooms_progress_mission",{p_server:activeServer.id,p_kind:kind,p_objective_id:objectiveId});
+    if(error){toast("MISSION SYNC ERROR // "+error.message,3600);return;}
+    if(data)applyMissionSnapshot(data);
+    return;
+  }
+  const m=game.mission;
+  if(kind==="item"&&m.phase==="collect"){
+    m.item_count=Math.min(m.item_target,m.item_count+1);game.fuses=m.item_count;
+    if(m.item_count>=m.item_target)m.phase="relay";
+  }else if(kind==="relay"&&m.phase==="relay"&&!m.activated_relays.includes(objectiveId)){
+    m.activated_relays.push(objectiveId);m.relay_count++;
+    if(m.relay_count>=m.relay_target)m.phase="key";
+  }else if(kind==="key"&&m.phase==="key"){m.key_found=true;m.phase="escape";}
+  applyMissionSnapshot(m);
+}
 function updateHUD(){
   if(!game)return;
   $("hp-fill").style.width=game.hp+"%";$("stamina-fill").style.width=game.stamina+"%";
-  if(game.levelBang){$("hud-objective-title").textContent="RUN FOR YOUR LIFE";$("hud-objective-text").textContent="背後の存在から逃げて、通路の最奥まで走れ。";}
-  else{const item=({"level-0":"電源部品","level-1":"アクセスキー","level-2":"冷却バルブ","level-37":"水晶片"}[game.stage]||"部品");$("hud-objective-title").textContent=game.fuses>=3?"EXIT ACTIVATED":"FIND THE WAY OUT";$("hud-objective-text").textContent=game.fuses+" / 3 "+item+"を回収"+(game.fuses>=3?" · 非常口へ向かえ":"");}
+  const m=game.mission||{phase:"collect",item_count:game.fuses||0,item_target:game.required||3,relay_count:0,relay_target:game.relayRequired||3};
+  const labels={collect:["01 / RECOVER","残留シグナルを回収"],relay:["02 / RESTORE","中継装置を再起動"],key:["03 / MASTER KEY","マスターキーを探す"],escape:["04 / ESCAPE","出口まで移動する"],complete:["COMPLETE","脱出成功"]};
+  const [phase,title]=labels[m.phase]||labels.collect;
+  $("hud-objective-title").textContent=game.levelBang?"RUN FOR YOUR LIFE // "+title:title;
+  let count=0,total=1,detail="";
+  if(m.phase==="collect"){count=m.item_count;total=m.item_target;detail=count+" / "+total+" 信号片";}
+  else if(m.phase==="relay"){count=m.relay_count;total=m.relay_target;detail=count+" / "+total+" 中継装置";}
+  else if(m.phase==="key"){count=m.key_found?1:0;total=1;detail="マスターキーを回収";}
+  else{count=1;total=1;detail="出口を目指せ";}
+  $("hud-objective-text").textContent=(game.levelBang?"追跡者を振り切れ　・　":"")+detail;
+  const phaseEl=$("mission-phase"),progressText=$("mission-progress-text"),bar=$("mission-progress-bar"),lamp=$("hud-light-state");
+  if(phaseEl)phaseEl.textContent=phase;
+  if(progressText)progressText.textContent=detail;
+  if(bar)bar.style.width=Math.max(0,Math.min(100,count/Math.max(1,total)*100))+"%";
+  if(lamp)lamp.textContent=game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF";
 }
 function interact(){
   if(!game||!gameActive)return;
-  const p=new THREE.Vector2(camera.position.x,camera.position.z),e=new THREE.Vector2(game.exit.position.x,game.exit.position.z);
-  if(p.distanceTo(e)<3.2){
-    if(game.levelBang||game.fuses>=game.required)finishGame(true);
-    else toast("非常口の電源が足りない。部品を "+(game.required-game.fuses)+" 個探せ。");
-  }else toast("近くに調べられるものはない。");
+  const p=new THREE.Vector2(camera.position.x,camera.position.z);
+  if(game.mission?.phase==="relay"){
+    const relay=game.relays.filter(r=>!r.activated).map(r=>({...r,distance:p.distanceTo(new THREE.Vector2(r.group.position.x,r.group.position.z))})).sort((a,b)=>a.distance-b.distance)[0];
+    if(relay&&relay.distance<3.5){relay.activated=true;advanceMission("relay",relay.id);toast("RELAY ONLINE // "+relay.id.toUpperCase());playTone(610,.18);return;}
+    toast("近くに起動できる中継装置がない。");return;
+  }
+  const e=new THREE.Vector2(game.exit.position.x,game.exit.position.z);
+  if(p.distanceTo(e)<4.2){
+    if(game.mission?.phase==="escape"||game.mission?.phase==="complete")finishGame(true);
+    else toast("出口はロックされている。現在の目標を完了しろ。");
+  }else toast("調べられるものが近くにない。");
 }
 function useAbility(){
   if(!game||!gameActive)return;
-  if(game.abilityCooldown>0){toast("能力はまだ使用できません。");return;}
-  if(selectedCharacter==="mika"){game.abilityTime=3.5;game.abilityCooldown=24;toast("OVERDRIVE — 加速！");playTone(240,.13);}
-  if(selectedCharacter==="ren"){game.abilityTime=5;game.abilityCooldown=26;toast("ECHO PULSE — 周囲をスキャン");game.pickups.forEach(p=>p.group.children.forEach(c=>{if(c.material?.emissive)c.material.emissiveIntensity=4;}));if(game.monster)game.monster.traverse(o=>{if(o.material?.emissive)o.material.emissive.set(0x551111);});playTone(640,.2);}
-  if(selectedCharacter==="yui"){game.hp=Math.min(100,game.hp+32);game.abilityCooldown=38;toast("FIRST AID — 体力を回復");playTone(420,.15);}
+  if(game.abilityCooldown>0){toast("ABILITY RECHARGING // "+Math.ceil(game.abilityCooldown)+"s");return;}
+  if(selectedCharacter==="mika"){game.abilityTime=5.2;game.abilityCooldown=27;game.stamina=Math.min(100,game.stamina+38);toast("AFTERBURN // VELOCITY UNBOUND");playTone(265,.24,"sawtooth");}
+  else if(selectedCharacter==="ren"){
+    game.scanTime=7.5;game.abilityCooldown=31;
+    game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;}));
+    game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;}));
+    if(game.monster)game.monster.traverse(o=>{if(o.material?.emissive){o.material.emissive.set(0xff1717);o.material.emissiveIntensity=2;}});
+    toast("SIXTH SENSE // ECHO REVEALED");playTone(690,.28);
+  }else if(selectedCharacter==="yui"){game.hp=Math.min(100,game.hp+42);game.stamina=Math.min(100,game.stamina+28);game.abilityCooldown=39;toast("LIFELINE // VITALITY RESTORED");playTone(455,.32);}
+  updateHUD();
 }
 function playTone(freq=300,duration=.1,type="sine"){
   if(!settings.audio)return;
@@ -679,13 +751,23 @@ function animate(){
   if(renderer&&scene&&camera)renderer.render(scene,camera);
 }
 document.addEventListener("keydown",e=>{
+  if(e.code==="KeyN"&&gameActive&&!e.repeat){
+    e.preventDefault();
+    if(document.pointerLockElement===$("world-canvas")){document.exitPointerLock();gamePaused=true;toast("MOUSE UNLOCKED");}
+    else{
+      try{const request=$("world-canvas").requestPointerLock?.();if(request?.then)request.then(()=>{gamePaused=false;}).catch(()=>toast("マウス固定を許可してください。"));else gamePaused=false;}
+      catch(error){toast("マウス固定を許可してください。");}
+      toast("MOUSE LOCKED // LOOK WITH MOUSE");
+    }
+    return;
+  }
   keys[e.code]=true;
   if(gameActive){
     if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();
     if(e.code==="KeyF"&&!e.repeat)toggleFlashlight();
     if(e.code==="KeyQ"&&!e.repeat)useAbility();
     if(e.code==="KeyE"&&!e.repeat)interact();
-    if(e.code==="Escape"&&!e.repeat){gamePaused=!gamePaused;}
+    if(e.code==="Escape"&&!e.repeat){gamePaused=true;if(document.pointerLockElement)document.exitPointerLock();}
   }
 });
 document.addEventListener("keyup",e=>{keys[e.code]=false;});
@@ -695,17 +777,26 @@ document.querySelectorAll("#touch-controls button").forEach(b=>{
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>{keys[code]=false;}));
 });
 let gamePaused=false;
-function toggleFlashlight(){
+function toggleFlashlight(force=null){
   if(!camera||!game)return;
   if(!game.flashlight){
-    const light=new THREE.SpotLight(0xfff3d5,quality==="low"?35:55,25,Math.PI/7,.3,1.3);
+    const light=new THREE.SpotLight(0xfff3dc,quality==="low"?48:82,quality==="low"?28:42,.43,.58,1.15);
     light.position.set(0,0,0);light.target.position.set(0,0,-1);
-    light.name="playerTorch";light.target.name="playerTorchTarget";
-    camera.add(light);camera.add(light.target);game.flashlight=light;
-  }else game.flashlight.visible=!game.flashlight.visible;
-  toast(game.flashlight.visible?"ライト点灯":"ライト消灯");
+    light.name="playerTorch";light.target.name="playerTorchTarget";light.castShadow=false;
+    const beam=new THREE.Mesh(new THREE.ConeGeometry(5.2,22,32,1,true),new THREE.MeshBasicMaterial({color:0xffedc9,transparent:true,opacity:.065,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+    beam.name="playerTorchBeam";beam.rotation.x=Math.PI/2;beam.position.set(0,0,-11);
+    const fill=new THREE.PointLight(0xffe9c7,2.0,7,2);fill.name="playerTorchFill";fill.position.set(0,0,-.1);
+    camera.add(light);camera.add(light.target);camera.add(beam);camera.add(fill);
+    game.flashlight=light;game.flashlightBeam=beam;game.flashlightFill=fill;
+  }
+  const visible=force===null?!game.flashlight.visible:!!force;
+  game.flashlight.visible=visible;if(game.flashlightBeam)game.flashlightBeam.visible=visible;if(game.flashlightFill)game.flashlightFill.visible=visible;
+  const button=$("hud-lamp");if(button)button.textContent=visible?"F  LIGHT  ON":"F  LIGHT  OFF";
+  const lamp=$("hud-light-state");if(lamp)lamp.textContent=visible?"LIGHT // ON":"LIGHT // OFF";
+  toast(visible?"FLASHLIGHT // ON":"FLASHLIGHT // OFF");
 }
-$("world-canvas").addEventListener("click",()=>{if(gameActive&&!document.pointerLockElement){gamePaused=false;$("world-canvas").requestPointerLock?.();}});
+$("hud-lamp")?.addEventListener("click",()=>toggleFlashlight());
+$("world-canvas").addEventListener("click",()=>{if(gameActive&&!document.pointerLockElement)toast("Nキーでマウスを固定してください。");});
 document.addEventListener("pointerlockchange",()=>{mouseDrag=false;});
 document.addEventListener("mousemove",e=>{
   if(!gameActive)return;
