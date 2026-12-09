@@ -822,7 +822,10 @@ function updateGame(dt){
     }
   });
   if(game.monster){
-    const m=game.monster.position;let tx=camera.position.x,tz=camera.position.z;
+    const m=game.monster.position,monsterTime=performance.now()*.005;
+    if(game.monster.userData.arms)game.monster.userData.arms.forEach((arm,i)=>{arm.rotation.z=arm.userData.side*(.08+Math.sin(monsterTime+i*Math.PI)*.24);arm.rotation.x=Math.sin(monsterTime*.7+i)*.12;});
+    game.monster.position.y=.025+Math.sin(monsterTime*1.6)*.035;
+    let tx=camera.position.x,tz=camera.position.z;
     if(game.grid&&!game.levelBang){
       game.monsterPathTimer-=dt;
       if(game.monsterPathTimer<=0){game.monsterPathTimer=.48;game.monsterPath=findMazePath(m.x,m.z,tx,tz).slice(1);}
