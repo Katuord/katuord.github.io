@@ -1061,9 +1061,9 @@ function receiveRunMusicSync(payload){
   if(sync.localAudioPlaying&&runTrackWidget&&Math.abs(sync.remotePositionMs-oldRemotePosition)>1350){
     try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
   }
-  if(!payload.playing&&sync.localAudioPlaying&&runTrackWidget){
+  if((!payload.playing||payload.manual)&&sync.localAudioPlaying&&runTrackWidget){
     try{runTrackWidget.pause();}catch(e){}
-    sync.localAudioPlaying=false;
+    sync.localAudioPlaying=false;sync.localAudioRequested=false;
   }
   sync.durationMs=Math.max(0,Number(payload.durationMs)||sync.durationMs||199000);
   sync.progress=Math.max(0,Math.min(1,Number(payload.progress)||0));
@@ -1292,7 +1292,6 @@ function initRunTrackWidget(){
   const startButton=$("run-pause-resume");
   if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再生して開始";}
   setRunFallbackAvailable(false);
-  game.runStartQueued=false;
   setRunPauseScreen(true,"下のボタンを押すと音楽の再生を開始します。");
   const sync=game.trackSync;
   setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // PREPARING");
@@ -1314,8 +1313,9 @@ function initRunTrackWidget(){
       });
       runTrackWidget.bind(E.PLAY,()=>{
         if(!game?.levelBang||!game.trackSync||!gameActive)return;
-        game.runStartQueued=false;clearRunStartWatchdog();
         const state=game.trackSync;
+        if(state.manual){try{runTrackWidget.pause();}catch(error){}return;}
+        game.runStartQueued=false;clearRunStartWatchdog();
         if(game.multiplayer&&!isHost){
           state.localAudioPlaying=true;
           if(state.remoteAuthoritative&&!state.manual&&Number(state.remotePositionMs)>0){
@@ -1334,6 +1334,10 @@ function initRunTrackWidget(){
       });
       runTrackWidget.bind(E.PAUSE,()=>{
         if(!game?.levelBang||!game.trackSync||!gameActive)return;
+        if(game.trackSync.manual){
+          game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;
+          return;
+        }
         if(game.multiplayer&&!isHost){
           if(game.trackSync){game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;}
           return;
