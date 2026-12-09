@@ -481,53 +481,62 @@ function buildMaze(n=21,rng=Math.random){
 function gridWorld(r,c,n,tile){return {x:(c-(n-1)/2)*tile,z:(r-(n-1)/2)*tile};}
 function buildMonster(kind="stalker"){
   const profiles={
-    stalker:{body:0x070908,second:0x171311,eye:0xff3025,scale:[1.12,1.10,1.12]},
-    crawler:{body:0x101718,second:0x1c2928,eye:0xb9ffe3,scale:[1.38,.72,1.34]},
-    warden:{body:0x130c11,second:0x2a171a,eye:0xffa24b,scale:[.96,1.34,.96]},
-    hollow:{body:0x0b0d19,second:0x171b32,eye:0xa8a1ff,scale:[1.08,1.18,1.08]}
+    stalker:{body:0x010203,second:0x080b0e,eye:0xff3328,scale:[1.12,1.10,1.12]},
+    crawler:{body:0x010405,second:0x081012,eye:0xb8ffe5,scale:[1.38,.72,1.34]},
+    warden:{body:0x020102,second:0x0b0708,eye:0xffa24b,scale:[.96,1.34,.96]},
+    hollow:{body:0x02020a,second:0x080914,eye:0xa8a1ff,scale:[1.08,1.18,1.08]}
   };
   const profile=profiles[kind]||profiles.stalker,g=new THREE.Group();
-  const hide=new THREE.MeshStandardMaterial({color:profile.body,roughness:.98,metalness:.02});
-  const hide2=new THREE.MeshStandardMaterial({color:profile.second,roughness:.94});
-  const bone=new THREE.MeshStandardMaterial({color:kind==="crawler"?0x9bbcaf:0x82776b,roughness:.94});
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.92,5,10),hide);
+  const hide=new THREE.MeshStandardMaterial({color:profile.body,roughness:.99,metalness:0,emissive:0x010203,emissiveIntensity:.12});
+  const hide2=new THREE.MeshStandardMaterial({color:profile.second,roughness:.96,metalness:.02,emissive:0x010203,emissiveIntensity:.08});
+  const bone=new THREE.MeshStandardMaterial({color:0x171c20,roughness:.94,metalness:.04});
+  const detail=new THREE.MeshStandardMaterial({color:0x10171b,roughness:.88,metalness:.08});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(kind==="warden"?.34:.29,kind==="hollow"?1.08:1.12,6,10),hide);
   torso.position.set(0,1.12,.02);torso.rotation.x=-.12;g.add(torso);
-  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.56,8),hide);neck.position.set(0,1.78,-.03);neck.rotation.x=-.2;g.add(neck);
-  const skull=new THREE.Mesh(new THREE.SphereGeometry(.235,12,10),hide);skull.scale.set(.76,1.28,.83);skull.position.set(0,2.07,-.1);g.add(skull);
-  const jaw=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.22),hide2);jaw.position.set(0,1.88,-.24);g.add(jaw);
-  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,.018),new THREE.MeshBasicMaterial({color:0x060202}));mouth.position.set(0,1.92,-.355);g.add(mouth);
-  g.userData.eyeLights=[];
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.075,.17,.62,9),hide);neck.position.set(0,1.82,-.03);neck.rotation.x=-.24;g.add(neck);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(kind==="warden"?.25:.22,14,12),hide);
+  skull.scale.set(kind==="crawler"?.92:.76,kind==="hollow"?1.5:1.28,.82);skull.position.set(0,2.12,-.1);g.add(skull);
+  const jaw=new THREE.Mesh(new THREE.BoxGeometry(.24,.14,.24),hide2);jaw.position.set(0,1.88,-.25);g.add(jaw);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.19,.045,.025),new THREE.MeshBasicMaterial({color:0x000000}));mouth.position.set(0,1.94,-.36);g.add(mouth);
+  for(let i=0;i<5;i++){
+    const rib=new THREE.Mesh(new THREE.TorusGeometry(.24+i*.012,.012,5,16,Math.PI*.76),detail);
+    rib.position.set(0,1.02+i*.16,-.02);rib.rotation.x=Math.PI/2.12;rib.scale.set(1,.56,1);g.add(rib);
+  }
   for(let side of [-1,1]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(kind==="warden"?.058:.048,10,8),new THREE.MeshBasicMaterial({color:profile.eye}));
-    eye.position.set(side*.105,2.13,-.287);g.add(eye);
-    const eyeGlow=new THREE.PointLight(profile.eye,kind==="hollow"?.58:.42,3.2,2);eyeGlow.position.copy(eye.position);g.add(eyeGlow);g.userData.eyeLights.push(eyeGlow);
-    const shoulder=new THREE.Group();shoulder.position.set(side*.32,1.45,0);g.add(shoulder);
-    const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.72,4,7),hide);upper.position.set(side*.08,-.43,-.02);upper.rotation.z=side*.1;shoulder.add(upper);
-    const elbow=new THREE.Mesh(new THREE.SphereGeometry(.09,8,7),hide2);elbow.position.set(side*.12,-.83,-.03);shoulder.add(elbow);
-    const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.68,4,7),hide);forearm.position.set(side*.17,-1.16,-.09);forearm.rotation.z=-side*.13;shoulder.add(forearm);
-    for(let claw=0;claw<3;claw++){
-      const finger=new THREE.Mesh(new THREE.ConeGeometry(.035,.28,5),bone);
-      finger.position.set(side*(.16+(claw-1)*.09),-1.58,-.16);finger.rotation.x=-.5;finger.rotation.z=side*.18;shoulder.add(finger);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(kind==="warden"?.062:.052,10,8),new THREE.MeshBasicMaterial({color:profile.eye}));
+    eye.position.set(side*.108,2.17,-.292);g.add(eye);
+    const eyeGlow=new THREE.PointLight(profile.eye,kind==="hollow"?.48:.34,2.4,2);
+    eyeGlow.position.copy(eye.position);g.add(eyeGlow);
+    if(!g.userData.eyeLights)g.userData.eyeLights=[];g.userData.eyeLights.push(eyeGlow);
+    const shoulder=new THREE.Group();shoulder.position.set(side*.32,1.47,0);g.add(shoulder);
+    const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.82,4,7),hide);upper.position.set(side*.09,-.47,-.02);upper.rotation.z=side*.12;shoulder.add(upper);
+    const elbow=new THREE.Mesh(new THREE.SphereGeometry(.09,8,7),hide2);elbow.position.set(side*.13,-.9,-.04);shoulder.add(elbow);
+    const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.06,.82,4,7),hide);forearm.position.set(side*.18,-1.25,-.1);forearm.rotation.z=-side*.14;shoulder.add(forearm);
+    for(let claw=0;claw<4;claw++){
+      const finger=new THREE.Mesh(new THREE.ConeGeometry(.032,.31,5),bone);
+      finger.position.set(side*(.17+(claw-1.5)*.075),-1.67,-.18);finger.rotation.x=-.5;finger.rotation.z=side*.18;shoulder.add(finger);
     }
     shoulder.userData.side=side;if(!g.userData.arms)g.userData.arms=[];g.userData.arms.push(shoulder);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.72,4,7),hide);leg.position.set(side*.16,.37,.02);leg.rotation.z=side*.08;g.add(leg);
-    const foot=new THREE.Mesh(new THREE.BoxGeometry(.19,.12,.36),hide2);foot.position.set(side*.16,.05,-.09);g.add(foot);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.82,4,7),hide);leg.position.set(side*.15,.36,.03);leg.rotation.z=side*.09;g.add(leg);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.18,.11,.38),hide2);foot.position.set(side*.16,.045,-.13);g.add(foot);
+    const tendon=new THREE.Mesh(new THREE.CylinderGeometry(.018,.032,.72,5),detail);tendon.position.set(side*.32,1.2,.1);tendon.rotation.z=side*.25;g.add(tendon);
   }
-  for(let i=0;i<(kind==="warden"?7:5);i++){
-    const spike=new THREE.Mesh(new THREE.ConeGeometry(kind==="warden"?.11:.085,kind==="warden"?.56:.42,5),hide2);
-    spike.position.set((i%2===0?-.14:.14),1.22+i*.19,.31);spike.rotation.x=Math.PI/2.7;spike.rotation.z=(i%2===0?-.3:.3);g.add(spike);
+  for(let i=0;i<(kind==="warden"?8:kind==="hollow"?3:5);i++){
+    const spike=new THREE.Mesh(new THREE.ConeGeometry(kind==="warden"?.12:.082,kind==="warden"?.62:.48,5),hide2);
+    spike.position.set((i%2===0?-.15:.15),1.22+i*.18,.31);spike.rotation.x=Math.PI/2.7;spike.rotation.z=(i%2===0?-.32:.32);g.add(spike);
   }
-  const tendrilMat=new THREE.MeshStandardMaterial({color:profile.body,roughness:1});
+  const tendrilMat=new THREE.MeshStandardMaterial({color:0x05080a,roughness:1});
   for(let side of [-1,1]){
-    const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.2,1.4,.24),new THREE.Vector3(side*.38,1.2,.58),new THREE.Vector3(side*.23,.78,.8),new THREE.Vector3(side*.5,.52,.92)]);
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.035,5,false),tendrilMat));
+    const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.2,1.4,.24),new THREE.Vector3(side*.42,1.2,.62),new THREE.Vector3(side*.25,.78,.88),new THREE.Vector3(side*.58,.48,1.02)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.04,5,false),tendrilMat));
   }
   if(kind==="crawler")for(let side of [-1,1]){
-    const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.95,3,6),hide2);limb.position.set(side*.58,.68,.08);limb.rotation.z=side*.9;g.add(limb);
+    const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.055,1.05,3,6),hide2);limb.position.set(side*.62,.68,.08);limb.rotation.z=side*.96;g.add(limb);
   }
+  const rim=new THREE.PointLight(0x263643,.2,3.8,2);rim.position.set(-.42,1.35,.32);g.add(rim);
   g.scale.set(...profile.scale);g.userData.kind=kind;scene.add(g);return g;
 }
-function enemyCountForPlayers(players=1){return 2+Math.min(6,Math.ceil((Math.max(1,Math.min(8,players))-1)*.85));}
+function enemyCountForPlayers(players=1){return Math.min(10,2+Math.ceil((Math.max(1,Math.min(8,players))-1)*1.15));}
 function spawnMazeEnemies(candidates,startPos,rng){
   game.enemies=[];
   const count=enemyCountForPlayers(game.playerCount||1),kinds=["stalker","crawler","warden","hollow","crawler"];
