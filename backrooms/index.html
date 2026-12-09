@@ -108,11 +108,42 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 .hud-fatigue{font:9px var(--mono)!important;letter-spacing:.08em!important;color:#e5b477!important;text-align:right;min-width:0}
 .hud-fatigue:empty{display:none}
 @media(max-width:520px){.hud-fatigue{width:100%;text-align:left}.hud-status{justify-content:flex-start;flex-wrap:wrap}}
+
+/* DOWNED / REVIVE */
+#horror-layer{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;mix-blend-mode:screen;transition:opacity .12s;background:
+ repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px),
+ radial-gradient(ellipse at center,transparent 30%,rgba(35,0,0,.22) 100%);}
+#horror-layer.pulse{animation:horrorPulse .16s steps(2,end) infinite}
+@keyframes horrorPulse{0%{filter:contrast(1);transform:translateX(0)}50%{filter:contrast(1.3);transform:translateX(1px)}100%{filter:contrast(1);transform:translateX(-1px)}}
+#threat-overlay{background:radial-gradient(ellipse at center,transparent 25%,rgba(20,0,0,.32) 72%,rgba(48,0,0,.82) 100%);mix-blend-mode:multiply}
+.downed-overlay{position:fixed;inset:0;z-index:24;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at center,rgba(35,5,7,.56),rgba(2,3,4,.92));backdrop-filter:blur(3px);pointer-events:none}
+.downed-card{width:min(460px,100%);padding:28px 30px 24px;border:1px solid rgba(190,75,72,.45);border-top:2px solid rgba(221,101,92,.8);background:linear-gradient(150deg,rgba(15,12,14,.96),rgba(3,5,6,.97));box-shadow:0 28px 90px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.035);text-align:center}
+.downed-kicker,.revive-kicker{font:10px var(--mono);letter-spacing:.24em;color:#d27d72}
+.downed-title{margin:12px 0 8px;color:#f0e7e1;font:900 clamp(52px,10vw,78px)/.9 var(--display);letter-spacing:.04em;text-shadow:0 0 26px rgba(182,40,36,.22)}
+.downed-title span{color:#b84e46}
+.downed-card p{margin:16px auto 20px;max-width:340px;color:#b9aaa8;font-size:12px;line-height:1.85}
+.downed-count{display:flex;align-items:baseline;justify-content:center;gap:9px;color:#a99b99}
+.downed-count b{font:700 32px var(--mono);color:#e58b7f;font-variant-numeric:tabular-nums}
+.downed-count span{font:9px var(--mono);letter-spacing:.12em}
+.downed-track,.revive-track{height:6px;overflow:hidden;border-radius:10px;background:rgba(220,220,220,.1)}
+.downed-track{margin-top:12px}
+.downed-track i,.revive-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#873a36,#e08b79);box-shadow:0 0 14px rgba(222,91,77,.3);transition:width .16s}
+.downed-help{margin-top:14px;font:10px var(--mono);letter-spacing:.08em;color:#d6b8ae}
+.revive-hud{position:fixed;z-index:16;left:50%;bottom:clamp(110px,17vh,180px);transform:translateX(-50%);width:min(330px,calc(100vw - 32px));padding:13px 16px 14px;border:1px solid rgba(194,211,166,.4);border-top:2px solid #baca91;background:rgba(8,13,10,.92);box-shadow:0 15px 45px rgba(0,0,0,.48);backdrop-filter:blur(12px);text-align:center;pointer-events:none}
+.revive-kicker{font-size:8px;color:#9eae82}
+.revive-hud strong{display:block;margin:6px 0 10px;color:#e8eddf;font:12px var(--mono);letter-spacing:.06em}
+.revive-track{height:5px}
+.revive-track i{background:linear-gradient(90deg,#839a69,#d5e7a5);box-shadow:0 0 12px rgba(196,222,150,.45)}
+@media(max-width:600px){
+ .downed-card{padding:24px 18px 21px}
+ .revive-hud{bottom:220px}
+ #touch-controls .touch-row:last-child{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
 <canvas id="world-canvas"></canvas><div class="vignette"></div>
-<div id="threat-overlay"></div><div id="app">
+<div id="threat-overlay"></div><div id="horror-layer"></div><div id="app">
 <section id="auth-view" class="auth-wrap">
  <div class="auth-card">
   <div class="eyebrow">UNKNOWN LOCATION / SIGNAL LOST</div>
@@ -169,7 +200,22 @@ body:after{content:"";pointer-events:none;position:fixed;inset:0;z-index:1;opaci
 <div id="touch-controls" class="touch-controls">
  <div class="touch-row"><button data-key="KeyW">▲</button></div>
  <div class="touch-row"><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
- <div class="touch-row"><button data-key="ShiftLeft">RUN</button><button data-action="ability">SKILL</button><button data-action="interact">USE</button><button data-action="flashlight">LIGHT</button></div>
+ <div class="touch-row"><button data-key="ShiftLeft">RUN</button><button data-action="ability">SKILL</button><button data-action="interact">USE</button><button data-action="flashlight">LIGHT</button><button data-action="revive">REVIVE</button></div>
+</div>
+<div id="downed-overlay" class="downed-overlay hidden">
+ <div class="downed-card">
+  <div class="downed-kicker">VITAL SIGNAL // CRITICAL</div>
+  <div class="downed-title">DOWNED<span>.</span></div>
+  <p>意識が遠のいていく。仲間が近くに来たら、救助を受けられる。</p>
+  <div class="downed-count"><b id="downed-timer">25</b><span>SECONDS UNTIL BLEEDOUT</span></div>
+  <div class="downed-track"><i id="downed-progress"></i></div>
+  <div id="downed-help" class="downed-help">仲間が近くに来たら救助できます</div>
+ </div>
+</div>
+<div id="revive-hud" class="revive-hud hidden">
+ <div class="revive-kicker">TEAM RESCUE</div>
+ <strong id="revive-label">E を長押しして救助</strong>
+ <div class="revive-track"><i id="revive-progress"></i></div>
 </div>
 <div id="game-result" class="hidden"><div class="result-card"><div class="eyebrow" id="result-eyebrow">SIGNAL RESTORED</div><h2 id="result-title">ESCAPED.</h2><p id="result-text">あなたはこの場所から脱出した。</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button id="result-retry" class="btn">もう一度挑戦</button><button id="result-exit" class="btn primary">メニューへ戻る →</button></div></div></div>
 <div id="toast" class="hidden" role="status"></div>
