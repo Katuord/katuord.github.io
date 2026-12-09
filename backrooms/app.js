@@ -629,10 +629,17 @@ function blocked(x,z){
 function applyMissionSnapshot(row){
   if(!game||!row)return;
   const previous=game.mission?.phase;
-  game.mission={...row,activated_relays:Array.isArray(row.activated_relays)?row.activated_relays:[]};
+  game.mission={
+    ...row,
+    activated_relays:Array.isArray(row.activated_relays)?row.activated_relays:[],
+    collected_items:Array.isArray(row.collected_items)?row.collected_items:[]
+  };
   game.fuses=Number(row.item_count)||0;game.required=Number(row.item_target)||game.required;
   game.relayRequired=Number(row.relay_target)||game.relayRequired;
-  if(game.mission.phase!=="collect")game.pickups.forEach(p=>{if(!p.collected){p.collected=true;scene.remove(p.group);}});
+  game.pickups.forEach(p=>{
+    const collected=game.mission.phase!=="collect"||game.mission.collected_items.includes(p.id);
+    if(collected&&!p.collected){p.collected=true;scene.remove(p.group);}
+  });
   game.relays.forEach(r=>{
     r.activated=game.mission.activated_relays.includes(r.id);
     r.group.visible=game.mission.phase==="relay";
@@ -662,9 +669,13 @@ async function advanceMission(kind,objectiveId=null){
     return;
   }
   const m=game.mission;
-  if(kind==="item"&&m.phase==="collect"){
-    m.item_count=Math.min(m.item_target,m.item_count+1);game.fuses=m.item_count;
-    if(m.item_count>=m.item_target)m.phase="relay";
+  if(kind==="item"&&m.phase==="collect"&&objectiveId){
+    if(!Array.isArray(m.collected_items))m.collected_items=[];
+    if(!m.collected_items.includes(objectiveId)){
+      m.collected_items.push(objectiveId);
+      m.item_count=Math.min(m.item_target,m.item_count+1);game.fuses=m.item_count;
+      if(m.item_count>=m.item_target)m.phase="relay";
+    }
   }else if(kind==="relay"&&m.phase==="relay"&&!m.activated_relays.includes(objectiveId)){
     m.activated_relays.push(objectiveId);m.relay_count++;
     if(m.relay_count>=m.relay_target)m.phase="key";
@@ -819,7 +830,7 @@ function updateGame(dt){
       if(item.collected)return;
       item.group.rotation.y+=dt*1.3;item.group.position.y=item.baseY+Math.sin(performance.now()*.002+item.index)*.12;
       if(player2.distanceTo(new THREE.Vector2(item.group.position.x,item.group.position.z))<1.55){
-        item.collected=true;scene.remove(item.group);playTone(710,.12);advanceMission("item");
+        item.collected=true;scene.remove(item.group);playTone(710,.12);advanceMission("item",item.id);
       }
     });
   }
