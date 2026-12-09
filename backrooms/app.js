@@ -564,9 +564,10 @@ function buildMonster(kind="stalker"){
       finger.position.set(side*(.17+(claw-1.5)*.075),-1.67,-.18);finger.rotation.x=-.5;finger.rotation.z=side*.18;shoulder.add(finger);
     }
     shoulder.userData.side=side;if(!g.userData.arms)g.userData.arms=[];g.userData.arms.push(shoulder);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.82,4,7),hide);leg.position.set(side*.15,.36,.03);leg.rotation.z=side*.09;g.add(leg);
-    leg.userData.side=side;if(!g.userData.legs)g.userData.legs=[];g.userData.legs.push(leg);
-    const foot=new THREE.Mesh(new THREE.BoxGeometry(.18,.11,.38),hide2);foot.position.set(side*.16,.045,-.13);g.add(foot);
+    const legPivot=new THREE.Group();legPivot.position.set(side*.15,.72,.03);g.add(legPivot);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.82,4,7),hide);leg.position.y=-.36;leg.rotation.z=side*.09;legPivot.add(leg);
+    legPivot.userData.side=side;if(!g.userData.legs)g.userData.legs=[];g.userData.legs.push(legPivot);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.18,.11,.38),hide2);foot.position.set(0,-.69,-.13);legPivot.add(foot);
     const tendon=new THREE.Mesh(new THREE.CylinderGeometry(.018,.032,.72,5),detail);tendon.position.set(side*.32,1.2,.1);tendon.rotation.z=side*.25;g.add(tendon);
   }
   for(let i=0;i<(kind==="warden"?8:kind==="hollow"?3:5);i++){
