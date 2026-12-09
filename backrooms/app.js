@@ -954,7 +954,7 @@ function addRunFluorescent(z,x,kind="cold"){
 function addRunConduit(x,z,runLength){
   const material=new THREE.MeshStandardMaterial({color:0x1c1d1c,metalness:.62,roughness:.55});
   const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,runLength,8),material);
-  pipe.rotation.x=Math.PI/2;pipe.position.set(x,4.06,(49+game.runEnd)/2);scene.add(pipe);
+  pipe.rotation.x=Math.PI/2;pipe.position.set(x,4.06,(28+game.runEnd)/2);scene.add(pipe);
   for(let zc=28;zc>game.runEnd;zc-=36){
     const clamp=new THREE.Mesh(new THREE.BoxGeometry(.2,.16,.22),material);clamp.position.set(x,4.06,zc);scene.add(clamp);
   }
@@ -1051,7 +1051,7 @@ function receiveRunMusicSync(payload){
     sync.beatIndex=Math.floor(sync.remotePositionMs/RUN_SONG_BEAT_MS);
     if(runTrackWidget)try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
   }
-  setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // WAITING");
+  setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.manual?"HOST RUN CLOCK // NO AUDIO":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // WAITING");
   refreshRunTrackMeta();
 }
 function broadcastRunMusicSync(force=false){
@@ -1232,7 +1232,7 @@ $("run-track-manual")?.addEventListener("click",()=>{
 });
 function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
-  const targets=missionTargets("level-!",players),runLength=1080+extra*18,runEnd=49-runLength,runWidth=12.2+extra*1.2;
+  const targets=missionTargets("level-!",players),runLength=1080+extra*18,runEnd=28-runLength,runWidth=12.2+extra*1.2;
   game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
   game.levelBang=true;game.fuses=0;game.required=0;game.relayRequired=0;game.runLightCount=0;
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];
@@ -1243,7 +1243,7 @@ function buildRunStage(){
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:.98,metalness:0});
   const runWallTex=makeRunWallTexture();
   const wallMat=new THREE.MeshStandardMaterial({map:runWallTex,bumpMap:runWallTex,bumpScale:.018,color:0xffffff,roughness:.94,metalness:.02});
-  const runCenter=(49+runEnd)/2;
+  const runCenter=(28+runEnd)/2;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),floorMat);
   floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,runCenter);floor.receiveShadow=true;scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),new THREE.MeshStandardMaterial({color:0x1a1112,roughness:1}));
@@ -1715,9 +1715,11 @@ function finishGame(success){
   $("game-ui")?.classList.remove("light-active");
   if(document.pointerLockElement)document.exitPointerLock();
   stopAmbient();$("game-ui").classList.add("hidden");$("game-result").classList.remove("hidden");
-  $("result-eyebrow").textContent=success?"SIGNAL RESTORED":"SIGNAL LOST";
+  $("result-eyebrow").textContent=game.levelBang?(success?"RUN COMPLETE":"RUN FAILED"):(success?"SIGNAL RESTORED":"SIGNAL LOST");
   $("result-title").textContent=success?"ESCAPED.":"CAUGHT.";
-  $("result-text").textContent=success?"あなたは "+(stageNames[game.stage]||game.stage)+" から脱出した。生還記録が更新された。":"暗闇の中で足音が止まった。もう一度挑戦するか、別の経路を探せ。";
+  $("result-text").textContent=game.levelBang
+    ?(success?"LEVEL ! の終点まで走り切った。":"追跡者に捕まった。息を整えて、もう一度走れ。")
+    :(success?"あなたは "+(stageNames[game.stage]||game.stage)+" から脱出した。生還記録が更新された。":"暗闇の中で足音が止まった。もう一度挑戦するか、別の経路を探せ。");
   $("result-retry").textContent="もう一度挑戦";
   playTone(success?520:75,.55,success?"sine":"triangle");
   if(success&&game.multiplayer&&realtimeChannel)realtimeChannel.send({type:"broadcast",event:"event",payload:{type:"escaped",userId:user.id,username}});
@@ -1985,7 +1987,11 @@ function updateGame(dt){
   if(game.horrorPulseTimer>0){
     game.horrorPulseTimer-=dt;if(game.horrorPulseTimer<=0&&horror)horror.classList.remove("pulse");
   }
-  if(horror)horror.style.opacity=game.horrorPulseTimer>0?".12":".025";
+  if(horror){
+    const beatFlash=game.levelBang?Math.max(0,game.runBeatFlash||0)*.075:0;
+    const alarmFlash=game.levelBang?Math.max(0,game.runAlarmPulse||0)*.055:0;
+    horror.style.opacity=String(Math.min(.2,(game.horrorPulseTimer>0?.12:.025)+beatFlash+alarmFlash));
+  }
   updateHUD();
 }
 function animate(){
