@@ -40,18 +40,19 @@ function setAuthMode(mode){
 }
 document.querySelectorAll("[data-auth-tab]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.authTab)));
 async function authRequest(action, name, password){
-  const res=await fetch(SUPABASE_URL+"/functions/v1/backrooms-auth",{
-    method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},
-    body:JSON.stringify({action,username:name,password})
+  const res=await fetch(SUPABASE_URL+"/functions/v1/username-auth",{
+    method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},
+    body:JSON.stringify({action:action==="register"?"signup":"login",username:name,password})
   });
   const data=await res.json().catch(()=>({error:"認証サーバーから応答を取得できませんでした。"}));
   if(!res.ok)throw new Error(data.error||"認証に失敗しました。");
+  if(!data.session?.access_token||!data.session?.refresh_token)throw new Error("ログインセッションを受け取れませんでした。");
   return data;
 }
 async function finishLogin(data){
-  const {data:sessionData,error}=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+  const {data:sessionData,error}=await supabase.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
   if(error)throw error;
-  user=sessionData.session.user; username=data.user?.username||user.user_metadata?.username||"SURVIVOR";
+  user=sessionData.session.user; username=user.user_metadata?.username||data.session.user?.user_metadata?.username||"SURVIVOR";
   localStorage.setItem("br_trusted_device","1");
   localStorage.setItem("br_trusted_name",username);
   await ensureProfile();
@@ -67,7 +68,7 @@ async function ensureProfile(){
 }
 $("auth-form").addEventListener("submit",async e=>{
   e.preventDefault(); const name=$("auth-username").value.trim(),password=$("auth-password").value;
-  if(name.length<2||name.length>20){$("auth-error").textContent="ユーザー名は2〜20文字で入力してください。";return;}
+  if(!/^[\\p{L}\\p{N}_-]{3,20}$/u.test(name)){$("auth-error").textContent="ユーザー名は3〜20文字。日本語・英数字・_・- が使えます。";return;}
   if(password.length<8){$("auth-error").textContent="パスワードは8文字以上にしてください。";return;}
   const button=$("auth-submit"); button.disabled=true; button.textContent="接続中...";
   $("auth-error").textContent="";
