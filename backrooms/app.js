@@ -1075,7 +1075,7 @@ function receiveRunMusicSync(payload){
     sync.beatIndex=Math.floor(sync.remotePositionMs/RUN_SONG_BEAT_MS);
     if(runTrackWidget)try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
   }
-  setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.manual?"HOST RUN CLOCK // NO AUDIO":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // WAITING");
+  setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.manual?"HOST RUN CLOCK // NO AUDIO":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // PRESS SPACE TO RESUME");
   refreshRunTrackMeta();
 }
 function broadcastRunMusicSync(force=false){
@@ -1157,6 +1157,40 @@ function updateRunMusicSync(dt){
   if(sync.uiTimer<=0){sync.uiTimer=.18;refreshRunTrackMeta();}
   broadcastRunMusicSync();
 }
+function resumeRunSequence(){
+  if(!game?.levelBang||!game.trackSync)return;
+  const sync=game.trackSync;
+  if(game.multiplayer&&!isHost){
+    if(runTrackWidget){
+      try{runTrackWidget.play();setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST");}
+      catch(error){setRunTrackStatus("LOCAL AUDIO UNAVAILABLE // WAIT FOR HOST");}
+    }else setRunTrackStatus("HOST // WAITING FOR SOUNDTRACK");
+    return;
+  }
+  if(sync.playing){
+    gamePaused=false;
+    return;
+  }
+  if(sync.manual){
+    sync.playing=true;sync.started=true;sync.finished=false;sync.audioFinished=false;
+    gamePaused=false;
+    setRunTrackStatus("MANUAL CLOCK // RESUMED");
+    broadcastRunMusicSync(true);refreshRunTrackMeta();
+    return;
+  }
+  if(!runTrackWidget){
+    setRunTrackStatus("SOUNDCLOUD NOT READY // WAIT");
+    toast("音楽プレイヤーの準備ができていません。");
+    return;
+  }
+  try{
+    runTrackWidget.play();
+    setRunTrackStatus("RESUMING // WAITING FOR AUDIO");
+  }catch(error){
+    setRunTrackStatus("RESUME FAILED // CLICK PLAYER");
+    toast("音楽を再開できませんでした。プレイヤーの再生ボタンを押してください。");
+  }
+}
 function initRunTrackWidget(){
   const panel=$("run-track-panel");
   if(!game?.levelBang||!panel)return;
@@ -1201,7 +1235,7 @@ function initRunTrackWidget(){
           return;
         }
         game.trackSync.playing=false;
-        setRunTrackStatus("TRACK PAUSED // RUN PAUSED");
+        setRunTrackStatus("TRACK PAUSED // PRESS SPACE TO RESUME");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidget.bind(E.PLAY_PROGRESS,event=>{
@@ -1383,7 +1417,7 @@ function startGame(stage,multiplayer){
   $("hud-character").textContent=stage==="level-!"?"RUN SEQUENCE / ALWAYS SPRINT":(characterNames[selectedCharacter]||"MIKA")+" / "+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]);
   $("game-ui").classList.toggle("run-mode",stage==="level-!");
   $("touch-controls")?.classList.toggle("run-mode",stage==="level-!");
-  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // ALWAYS SPRINT<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
+  const help=$("hud-help");if(help)help.innerHTML=stage==="level-!"?"W A S D　MOVE // ALWAYS SPRINT<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>SPACE　RESUME MUSIC / RUN　/　E　INTERACT　/　ESC　PAUSE":"W A S D　MOVE<br>SHIFT　SPRINT　/　CTRL　CROUCH / QUIET<br>N　MOUSE LOCK　/　F　FLASHLIGHT<br>Q　SKILL　/　E　INTERACT<br>ESC　PAUSE";
   updateHUD();renderPerformanceToggle();$("game-ui").classList.remove("hidden");$("game-result").classList.add("hidden");$("shell").classList.add("hidden");
   if(settings.audio)startAmbient();
   if(navigator.vibrate&&quality!=="low")navigator.vibrate(20);
@@ -1391,7 +1425,7 @@ function startGame(stage,multiplayer){
     loadSharedMission();
     if(realtimeChannel)syncPresence();
   }
-  toast(stage==="level-!"?"W A S D：常時ダッシュ / N：マウス固定 / F：ライト / Qスキル無効":"N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
+  toast(stage==="level-!"?"W A S D：常時ダッシュ / SPACE：音楽・ゲーム再開 / N：マウス固定 / F：ライト / Qスキル無効":"N：マウス固定 / F：ライト / Q："+({mika:"AFTERIMAGE",ren:"CLAIRVOYANCE",yui:"SANCTUARY"}[selectedCharacter]),3800);
 }
 function blocked(x,z){
   if(!game)return true;
@@ -2105,6 +2139,11 @@ document.addEventListener("keydown",e=>{
       catch(error){toast("マウス固定を許可してください。");}
       toast("MOUSE LOCKED // LOOK WITH MOUSE");
     }
+    return;
+  }
+  if(gameActive&&game?.levelBang&&e.code==="Space"){
+    e.preventDefault();
+    if(!e.repeat)resumeRunSequence();
     return;
   }
   keys[e.code]=true;
