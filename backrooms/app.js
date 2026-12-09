@@ -332,6 +332,32 @@ function makeTexture(base,accent,repeatX=2,repeatY=2){
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.colorSpace=THREE.SRGBColorSpace;
   t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);return t;
 }
+function makeFloorTexture(baseColor=0x6b6242,stage="level-0"){
+  const c=document.createElement("canvas");c.width=512;c.height=512;const x=c.getContext("2d");
+  const color=new THREE.Color(baseColor),rgb=[Math.round(color.r*255),Math.round(color.g*255),Math.round(color.b*255)];
+  x.fillStyle="rgb("+rgb.join(",")+")";x.fillRect(0,0,512,512);
+  for(let i=0;i<26000;i++){
+    const alpha=.025+Math.random()*.055;
+    x.fillStyle=i%2?"rgba(16,13,9,"+alpha+")":"rgba(245,231,194,"+(alpha*.65)+")";
+    x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*5,1);
+  }
+  for(let gx=0;gx<4;gx++)for(let gy=0;gy<4;gy++){
+    x.strokeStyle="rgba(15,14,10,.085)";x.lineWidth=2;x.strokeRect(gx*128+1,gy*128+1,126,126);
+    x.strokeStyle="rgba(255,244,213,.045)";x.lineWidth=1;x.strokeRect(gx*128+3,gy*128+3,122,122);
+  }
+  for(let i=0;i<35;i++){
+    const px=Math.random()*512,py=Math.random()*512,r=8+Math.random()*32;
+    const stain=x.createRadialGradient(px,py,0,px,py,r);
+    stain.addColorStop(0,"rgba(24,20,13,.12)");stain.addColorStop(1,"rgba(24,20,13,0)");
+    x.fillStyle=stain;x.fillRect(px-r,py-r,r*2,r*2);
+  }
+  if(stage==="level-37"){
+    x.fillStyle="rgba(167,226,226,.08)";
+    for(let i=0;i<12;i++){x.beginPath();x.ellipse(Math.random()*512,Math.random()*512,16+Math.random()*54,5+Math.random()*12,0,0,Math.PI*2);x.fill();}
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||4);return t;
+}
 function makeWallTexture(baseColor=0xb1a66d){
   const c=document.createElement("canvas");c.width=512;c.height=512;const x=c.getContext("2d");
   const col=new THREE.Color(baseColor),rgb=[Math.round(col.r*255),Math.round(col.g*255),Math.round(col.b*255)];
@@ -433,24 +459,48 @@ function buildMaze(n=21,rng=Math.random){
     for(const [dr,dc] of dirs){const nr=r+dr,nc=c+dc;if(nr>0&&nc>0&&nr<n-1&&nc<n-1&&grid[nr][nc]===1){grid[r+dr/2][c+dc/2]=0;grid[nr][nc]=0;stack.push([nr,nc]);carved=true;break;}}
     if(!carved)stack.pop();
   }
+  // Alternate routes remove the repetitive one-way feel of a perfect maze.
+  const loops=[];
+  for(let r=2;r<n-2;r++)for(let c=2;c<n-2;c++){
+    if(grid[r][c]!==1)continue;
+    const neighbors=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dr,dc])=>grid[r+dr][c+dc]===0).length;
+    if(neighbors>=2&&rng()<.24)loops.push([r,c]);
+  }
+  loops.forEach(([r,c])=>grid[r][c]=0);
+  // A handful of wider chambers create recognizable spaces between corridors.
+  const rooms=Math.max(2,Math.floor(n/9));
+  for(let i=0;i<rooms;i++){
+    const r=3+2*Math.floor(rng()*Math.max(1,(n-6)/2));
+    const c=3+2*Math.floor(rng()*Math.max(1,(n-6)/2));
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+      if(r+dr>0&&c+dc>0&&r+dr<n-1&&c+dc<n-1)grid[r+dr][c+dc]=0;
+    }
+  }
   return grid;
 }
 function gridWorld(r,c,n,tile){return {x:(c-(n-1)/2)*tile,z:(r-(n-1)/2)*tile};}
-function buildMonster(){
-  const g=new THREE.Group();
-  const hide=new THREE.MeshStandardMaterial({color:0x070908,roughness:.98,metalness:.02});
-  const hide2=new THREE.MeshStandardMaterial({color:0x171311,roughness:.94});
-  const bone=new THREE.MeshStandardMaterial({color:0x82776b,roughness:.94});
+function buildMonster(kind="stalker"){
+  const profiles={
+    stalker:{body:0x070908,second:0x171311,eye:0xff3025,scale:[1.12,1.10,1.12]},
+    crawler:{body:0x101718,second:0x1c2928,eye:0xb9ffe3,scale:[1.38,.72,1.34]},
+    warden:{body:0x130c11,second:0x2a171a,eye:0xffa24b,scale:[.96,1.34,.96]},
+    hollow:{body:0x0b0d19,second:0x171b32,eye:0xa8a1ff,scale:[1.08,1.18,1.08]}
+  };
+  const profile=profiles[kind]||profiles.stalker,g=new THREE.Group();
+  const hide=new THREE.MeshStandardMaterial({color:profile.body,roughness:.98,metalness:.02});
+  const hide2=new THREE.MeshStandardMaterial({color:profile.second,roughness:.94});
+  const bone=new THREE.MeshStandardMaterial({color:kind==="crawler"?0x9bbcaf:0x82776b,roughness:.94});
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.31,.92,5,10),hide);
   torso.position.set(0,1.12,.02);torso.rotation.x=-.12;g.add(torso);
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.56,8),hide);neck.position.set(0,1.78,-.03);neck.rotation.x=-.2;g.add(neck);
   const skull=new THREE.Mesh(new THREE.SphereGeometry(.235,12,10),hide);skull.scale.set(.76,1.28,.83);skull.position.set(0,2.07,-.1);g.add(skull);
   const jaw=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.22),hide2);jaw.position.set(0,1.88,-.24);g.add(jaw);
   const mouth=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,.018),new THREE.MeshBasicMaterial({color:0x060202}));mouth.position.set(0,1.92,-.355);g.add(mouth);
+  g.userData.eyeLights=[];
   for(let side of [-1,1]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(.048,10,8),new THREE.MeshBasicMaterial({color:0xff281e}));
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(kind==="warden"?.058:.048,10,8),new THREE.MeshBasicMaterial({color:profile.eye}));
     eye.position.set(side*.105,2.13,-.287);g.add(eye);
-    const eyeGlow=new THREE.PointLight(0xff2115,.42,3.2,2);eyeGlow.position.copy(eye.position);g.add(eyeGlow);
+    const eyeGlow=new THREE.PointLight(profile.eye,kind==="hollow"?.58:.42,3.2,2);eyeGlow.position.copy(eye.position);g.add(eyeGlow);g.userData.eyeLights.push(eyeGlow);
     const shoulder=new THREE.Group();shoulder.position.set(side*.32,1.45,0);g.add(shoulder);
     const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.72,4,7),hide);upper.position.set(side*.08,-.43,-.02);upper.rotation.z=side*.1;shoulder.add(upper);
     const elbow=new THREE.Mesh(new THREE.SphereGeometry(.09,8,7),hide2);elbow.position.set(side*.12,-.83,-.03);shoulder.add(elbow);
@@ -459,27 +509,53 @@ function buildMonster(){
       const finger=new THREE.Mesh(new THREE.ConeGeometry(.035,.28,5),bone);
       finger.position.set(side*(.16+(claw-1)*.09),-1.58,-.16);finger.rotation.x=-.5;finger.rotation.z=side*.18;shoulder.add(finger);
     }
-    shoulder.userData.side=side;
-    if(!g.userData.arms)g.userData.arms=[];
-    g.userData.arms.push(shoulder);
+    shoulder.userData.side=side;if(!g.userData.arms)g.userData.arms=[];g.userData.arms.push(shoulder);
     const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.72,4,7),hide);leg.position.set(side*.16,.37,.02);leg.rotation.z=side*.08;g.add(leg);
     const foot=new THREE.Mesh(new THREE.BoxGeometry(.19,.12,.36),hide2);foot.position.set(side*.16,.05,-.09);g.add(foot);
   }
-  for(let i=0;i<5;i++){
-    const spike=new THREE.Mesh(new THREE.ConeGeometry(.085,.42,5),hide2);
+  for(let i=0;i<(kind==="warden"?7:5);i++){
+    const spike=new THREE.Mesh(new THREE.ConeGeometry(kind==="warden"?.11:.085,kind==="warden"?.56:.42,5),hide2);
     spike.position.set((i%2===0?-.14:.14),1.22+i*.19,.31);spike.rotation.x=Math.PI/2.7;spike.rotation.z=(i%2===0?-.3:.3);g.add(spike);
   }
-  const tendrilMat=new THREE.MeshStandardMaterial({color:0x0b0d0b,roughness:1});
+  const tendrilMat=new THREE.MeshStandardMaterial({color:profile.body,roughness:1});
   for(let side of [-1,1]){
-    const curve=new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side*.2,1.4,.24),
-      new THREE.Vector3(side*.38,1.2,.58),
-      new THREE.Vector3(side*.23,.78,.8),
-      new THREE.Vector3(side*.5,.52,.92)
-    ]);
-    const tendril=new THREE.Mesh(new THREE.TubeGeometry(curve,12,.035,5,false),tendrilMat);g.add(tendril);
+    const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.2,1.4,.24),new THREE.Vector3(side*.38,1.2,.58),new THREE.Vector3(side*.23,.78,.8),new THREE.Vector3(side*.5,.52,.92)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.035,5,false),tendrilMat));
   }
-  g.scale.set(1.12,1.1,1.12);scene.add(g);return g;
+  if(kind==="crawler")for(let side of [-1,1]){
+    const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.95,3,6),hide2);limb.position.set(side*.58,.68,.08);limb.rotation.z=side*.9;g.add(limb);
+  }
+  g.scale.set(...profile.scale);g.userData.kind=kind;scene.add(g);return g;
+}
+function enemyCountForPlayers(players=1){return 2+Math.floor(Math.max(0,Math.min(8,players)-1)/2);}
+function spawnMazeEnemies(candidates,startPos,rng){
+  game.enemies=[];
+  const count=enemyCountForPlayers(game.playerCount||1),kinds=["stalker","crawler","warden","hollow","crawler"];
+  const pool=shuffleWith([...candidates],rng),chosen=[];
+  for(const p of pool){
+    if(Math.hypot(p.x-startPos.x,p.z-startPos.z)<game.tile*4.2)continue;
+    if(chosen.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<game.tile*2.8))continue;
+    chosen.push(p);if(chosen.length>=count)break;
+  }
+  for(const p of pool){if(chosen.length>=count)break;if(!chosen.includes(p))chosen.push(p);}
+  chosen.forEach((p,i)=>{
+    const kind=kinds[i%kinds.length],group=buildMonster(kind);
+    group.position.set(p.x,0,p.z);
+    game.enemies.push({group,kind,patrol:{x:p.x,z:p.z},alert:0,pathTimer:.12*i,path:[],phase:i*2.4,speed:{stalker:1,crawler:1.22,warden:.82,hollow:1.08}[kind],damage:{stalker:20,crawler:15,warden:24,hollow:18}[kind],detection:{stalker:1,crawler:.8,warden:1.08,hollow:.92}[kind]});
+  });
+  game.monster=game.enemies[0]?.group||null;return game.enemies;
+}
+function spawnRunEnemies(){
+  game.enemies=[];
+  const count=enemyCountForPlayers(game.playerCount||1),kinds=["stalker","crawler","warden","hollow","crawler"];
+  for(let i=0;i<count;i++){
+    const kind=kinds[i%kinds.length],group=buildMonster(kind);
+    const lane=[-2.6,0,2.6,-3.8,3.8][i%5],row=Math.floor(i/5);
+    const x=lane,z=-18-row*34-(i%3)*6;
+    group.scale.multiplyScalar(1.08);group.position.set(x,0,z);
+    game.enemies.push({group,kind,patrol:{x,z:28},alert:999,pathTimer:.2*i,path:[],phase:i*1.7,speed:{stalker:1,crawler:1.15,warden:.86,hollow:1.04}[kind],damage:{stalker:22,crawler:16,warden:25,hollow:19}[kind],detection:1});
+  }
+  game.monster=game.enemies[0]?.group||null;return game.enemies;
 }
 function addFixture(x,z,color=0xe4dfb7){
   const housingMat=new THREE.MeshStandardMaterial({color:0x403d31,metalness:.42,roughness:.56});
@@ -544,11 +620,13 @@ const stagePalettes={
  "level-37":{wall:0x9ebcc0,floor:0x8daeb4,accent:0xb9f3ed,fog:0x668c95}
 };
 function buildMazeStage(stage){
-  const n=21,tile=3.8,players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-"+Date.now())+"|"+stage);
+  const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1);
+  const n=21+extra*2,tile=3.8,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-"+Date.now())+"|"+stage);
+  game.mapSize=n;game.mapScale=extra;
   const grid=buildMaze(n,rng),pal=stagePalettes[stage]||stagePalettes["level-0"],targets=missionTargets(stage,players);
   game.grid=grid;game.gridSize=n;game.tile=tile;game.levelBang=false;game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.fixturePoints=[];game.required=targets.items;game.relayRequired=targets.relays;
   game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
-  const floorTex=makeTexture("#"+pal.floor.toString(16).padStart(6,"0"),"#ffffff",3,3);
+  const floorTex=makeFloorTexture(pal.floor,stage);
   const wallTex=makeWallTexture(pal.wall);
   const wallMat=new THREE.MeshStandardMaterial({map:wallTex,bumpMap:wallTex,bumpScale:.035,color:0xffffff,roughness:.98,metalness:0,side:THREE.DoubleSide});
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:stage==="level-37"?.22:.97,metalness:stage==="level-37"?.13:0});
@@ -557,7 +635,10 @@ function buildMazeStage(stage){
   const span=n*tile+.35;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.065;floor.receiveShadow=true;scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(span+.45,span+.45),ceilMat);ceiling.rotation.x=Math.PI/2;ceiling.position.y=3.96;ceiling.receiveShadow=true;scene.add(ceiling);
-  const openCells=[],wallPositions=[],wallUvs=[],wallIndices=[];
+  const openCells=[],wallPositions=[],wallUvs=[],wallIndices=[],trimMatrices=[];
+  const addWallTrim=(x,y,z,sx,sy,sz)=>{
+    trimMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(sx,sy,sz)));
+  };
   const addWallFace=(verts,uvs)=>{
     const base=wallPositions.length/3;
     for(let i=0;i<4;i++){wallPositions.push(verts[i][0],verts[i][1],verts[i][2]);wallUvs.push(uvs[i][0],uvs[i][1]);}
@@ -572,24 +653,44 @@ function buildMazeStage(stage){
       continue;
     }
     const p=gridWorld(r,c,n,tile),x0=p.x-tile/2,x1=p.x+tile/2,z0=p.z-tile/2,z1=p.z+tile/2;
-    if(isOpen(r,c-1))addWallFace(
-      [[x0,wallBase,z0],[x0,wallBase,z1],[x0,wallHeight,z1],[x0,wallHeight,z0]],
-      [[z0/uvScale,wallBase/uvScale],[z1/uvScale,wallBase/uvScale],[z1/uvScale,wallHeight/uvScale],[z0/uvScale,wallHeight/uvScale]]);
-    if(isOpen(r,c+1))addWallFace(
-      [[x1,wallBase,z1],[x1,wallBase,z0],[x1,wallHeight,z0],[x1,wallHeight,z1]],
-      [[z1/uvScale,wallBase/uvScale],[z0/uvScale,wallBase/uvScale],[z0/uvScale,wallHeight/uvScale],[z1/uvScale,wallHeight/uvScale]]);
-    if(isOpen(r-1,c))addWallFace(
-      [[x1,wallBase,z0],[x0,wallBase,z0],[x0,wallHeight,z0],[x1,wallHeight,z0]],
-      [[x1/uvScale,wallBase/uvScale],[x0/uvScale,wallBase/uvScale],[x0/uvScale,wallHeight/uvScale],[x1/uvScale,wallHeight/uvScale]]);
-    if(isOpen(r+1,c))addWallFace(
-      [[x0,wallBase,z1],[x1,wallBase,z1],[x1,wallHeight,z1],[x0,wallHeight,z1]],
-      [[x0/uvScale,wallBase/uvScale],[x1/uvScale,wallBase/uvScale],[x1/uvScale,wallHeight/uvScale],[x0/uvScale,wallHeight/uvScale]]);
+    if(isOpen(r,c-1)){
+      addWallFace([[x0,wallBase,z0],[x0,wallBase,z1],[x0,wallHeight,z1],[x0,wallHeight,z0]],
+        [[z0/uvScale,wallBase/uvScale],[z1/uvScale,wallBase/uvScale],[z1/uvScale,wallHeight/uvScale],[z0/uvScale,wallHeight/uvScale]]);
+      addWallTrim(x0+.055,.10,p.z,.11,.20,tile+.02);addWallTrim(x0+.055,3.84,p.z,.11,.12,tile+.02);
+    }
+    if(isOpen(r,c+1)){
+      addWallFace([[x1,wallBase,z1],[x1,wallBase,z0],[x1,wallHeight,z0],[x1,wallHeight,z1]],
+        [[z1/uvScale,wallBase/uvScale],[z0/uvScale,wallBase/uvScale],[z0/uvScale,wallHeight/uvScale],[z1/uvScale,wallHeight/uvScale]]);
+      addWallTrim(x1-.055,.10,p.z,.11,.20,tile+.02);addWallTrim(x1-.055,3.84,p.z,.11,.12,tile+.02);
+    }
+    if(isOpen(r-1,c)){
+      addWallFace([[x1,wallBase,z0],[x0,wallBase,z0],[x0,wallHeight,z0],[x1,wallHeight,z0]],
+        [[x1/uvScale,wallBase/uvScale],[x0/uvScale,wallBase/uvScale],[x0/uvScale,wallHeight/uvScale],[x1/uvScale,wallHeight/uvScale]]);
+      addWallTrim(p.x,.10,z0+.055,tile+.02,.20,.11);addWallTrim(p.x,3.84,z0+.055,tile+.02,.12,.11);
+    }
+    if(isOpen(r+1,c)){
+      addWallFace([[x0,wallBase,z1],[x1,wallBase,z1],[x1,wallHeight,z1],[x0,wallHeight,z1]],
+        [[x0/uvScale,wallBase/uvScale],[x1/uvScale,wallBase/uvScale],[x1/uvScale,wallHeight/uvScale],[x0/uvScale,wallHeight/uvScale]]);
+      addWallTrim(p.x,.10,z1-.055,tile+.02,.20,.11);addWallTrim(p.x,3.84,z1-.055,tile+.02,.12,.11);
+    }
   }
   const wallGeometry=new THREE.BufferGeometry();
   wallGeometry.setAttribute("position",new THREE.Float32BufferAttribute(wallPositions,3));
   wallGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(wallUvs,2));
   wallGeometry.setIndex(wallIndices);wallGeometry.computeVertexNormals();wallGeometry.computeBoundingSphere();
   const wallMesh=new THREE.Mesh(wallGeometry,wallMat);wallMesh.castShadow=true;wallMesh.receiveShadow=true;scene.add(wallMesh);
+  if(trimMatrices.length){
+    const trim=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:stage==="level-37"?0x4b6260:0x514634,metalness:.22,roughness:.62}),trimMatrices.length);
+    trimMatrices.forEach((matrix,i)=>trim.setMatrixAt(i,matrix));trim.instanceMatrix.needsUpdate=true;scene.add(trim);
+  }
+  const ceilingLines=[],ceilingMin=-(n-1)*tile/2,ceilingMax=(n-1)*tile/2;
+  for(let q=0;q<n;q+=2){
+    const p=ceilingMin+q*tile;
+    ceilingLines.push(new THREE.Vector3(p,3.925,ceilingMin),new THREE.Vector3(p,3.925,ceilingMax));
+    ceilingLines.push(new THREE.Vector3(ceilingMin,3.925,p),new THREE.Vector3(ceilingMax,3.925,p));
+  }
+  const ceilingGeo=new THREE.BufferGeometry().setFromPoints(ceilingLines);
+  scene.add(new THREE.LineSegments(ceilingGeo,new THREE.LineBasicMaterial({color:stage==="level-37"?0x638084:0x686148,transparent:true,opacity:.18})));
   const fixturePoints=game.fixturePoints||[],maxLights=quality==="low"?3:quality==="medium"?6:11;
   const lightCount=Math.min(maxLights,fixturePoints.length);
   for(let i=0;i<lightCount;i++){
@@ -640,10 +741,7 @@ function buildMazeStage(stage){
   for(let i=0;i<cellCount;i++){const p=candidates[targets.items+targets.relays+7+i]||candidates[candidates.length-3-i];if(p)game.batteryCells.push(makeBatteryCell(p.x,p.z,"cell-"+i));}
   game.relays.forEach(r=>r.group.visible=false);
   if(game.keyItem)game.keyItem.group.visible=false;
-  const spawn=candidates[candidates.length-2]||candidates[0];
-  game.monster=buildMonster();game.monster.position.set(spawn?.x||0,0,spawn?.z||0);
-  game.monsterPatrol={x:spawn?.x||0,z:spawn?.z||0};game.monsterAlert=0;
-  game.monsterPathTimer=0;game.monsterPath=[];
+  spawnMazeEnemies(candidates,startPos,rng);
   scene.fog=new THREE.Fog(pal.fog,10,stage==="level-37"?52:58);
   scene.background=new THREE.Color(pal.fog);
   scene.add(new THREE.HemisphereLight(stage==="level-37"?0xc9faff:0xd4d1ab,0x171914,stage==="level-37"?.24:.13));
@@ -651,17 +749,19 @@ function buildMazeStage(stage){
   const fill=new THREE.DirectionalLight(stage==="level-37"?0x8acbd3:0xbcb58a,stage==="level-37"?.07:.035);fill.position.set(8,4,-6);scene.add(fill);
 }
 function buildRunStage(){
-  const players=game.playerCount||1,rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
-  const targets=missionTargets("level-!",players),runLength=460,runEnd=-410;
+  const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
+  const targets=missionTargets("level-!",players),runLength=460+extra*52,runEnd=-410-extra*52,runWidth=12.2+extra*1.2;
+  game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
   game.levelBang=true;game.fuses=0;game.required=targets.items;game.relayRequired=targets.relays;
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.mission={phase:"collect",item_count:0,item_target:targets.items,relay_count:0,relay_target:targets.relays,activated_relays:[],key_found:false};
   scene.background=new THREE.Color(0x100504);scene.fog=new THREE.Fog(0x1c0706,13,82);
   const floorMat=new THREE.MeshStandardMaterial({map:makeTexture("#49332f","#d65a43",3,46),roughness:.95});
   const runWallTex=makeWallTexture(0x57312f);
   const wallMat=new THREE.MeshStandardMaterial({map:runWallTex,bumpMap:runWallTex,bumpScale:.045,color:0xffffff,roughness:.98});
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,-.05,-181);floor.receiveShadow=true;scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(12.2,runLength),new THREE.MeshStandardMaterial({color:0x160b0a,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.5,-181);ceiling.receiveShadow=true;scene.add(ceiling);
-  for(const x of [-6,6]){const wall=new THREE.Mesh(new THREE.BoxGeometry(.55,4.55,runLength+.5),wallMat);wall.position.set(x,2.25,-181);wall.castShadow=true;wall.receiveShadow=true;scene.add(wall);}
+  const runCenter=(49+runEnd)/2;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,-.05,runCenter);floor.receiveShadow=true;scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),new THREE.MeshStandardMaterial({color:0x160b0a,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.5,runCenter);ceiling.receiveShadow=true;scene.add(ceiling);
+  for(const x of [-runWidth/2,runWidth/2]){const wall=new THREE.Mesh(new THREE.BoxGeometry(.55,4.55,runLength+.5),wallMat);wall.position.set(x,2.25,runCenter);wall.castShadow=true;wall.receiveShadow=true;scene.add(wall);}
   const stripMat=new THREE.MeshStandardMaterial({color:0xdca8a0,emissive:0xff1b12,emissiveIntensity:2.2,roughness:.35});
   for(let z=22;z>runEnd;z-=9){
     const bar=new THREE.Mesh(new THREE.BoxGeometry(2.4,.075,.5),stripMat);bar.position.set(0,4.18,z);scene.add(bar);
@@ -686,18 +786,20 @@ function buildRunStage(){
   for(let z=-14;z>runEnd;z-=27){const mark=new THREE.Mesh(new THREE.BoxGeometry(1.35,.016,.32),floorMarkMat);mark.position.set(0,.012,z);scene.add(mark);}
 
   const obstacleMat=new THREE.MeshStandardMaterial({color:0x282522,roughness:.97});
-  for(let i=0;i<23;i++){
-    const z=8-i*17,side=i%2===0?-1:1,w=1.05+rng()*1.5,h=1.15+rng()*.7;
+  const obstacleCount=23+extra*3;
+  for(let i=0;i<obstacleCount;i++){
+    const z=8-i*((runLength-64)/Math.max(1,obstacleCount-1)),side=i%2===0?-1:1,w=1.05+rng()*1.5,h=1.15+rng()*.7;
     const box=new THREE.Mesh(new THREE.BoxGeometry(w,h,1.05),obstacleMat);box.position.set(side*(2.7+rng()*.45),h/2,z);scene.add(box);
     game.obstacles.push({x:box.position.x,z:box.position.z,hx:w/2+.26,hz:.86});
   }
   camera.position.set(0,1.65,28);yaw=0;pitch=0;camera.rotation.set(0,0,0,"YXZ");
   for(let i=0;i<targets.items;i++){
-    const z=10-(i+1)*(365/(targets.items+1)),side=i%2===0?-1:1;
+    const z=10-(i+1)*((runLength-85)/(targets.items+1)),side=i%2===0?-1:1;
     const item=makePickup(side*4.15,z,i);item.id="run-signal-"+i;game.pickups.push(item);
   }
   for(let i=0;i<targets.relays;i++){
-    const z=-62-i*(280/Math.max(1,targets.relays-1)),side=i%2===0?-1:1;
+    const relaySpan=Math.max(0,-62-(runEnd+70));
+    const z=-62-i*(relaySpan/Math.max(1,targets.relays-1)),side=i%2===0?-1:1;
     const relay=makeRelay(side*4.05,z,"run-relay-"+i);game.relays.push(relay);
     const gate=new THREE.Group();
     const postMat=new THREE.MeshStandardMaterial({color:0x34201d,metalness:.45,roughness:.6});
@@ -706,13 +808,12 @@ function buildRunStage(){
     const laser=new THREE.Mesh(new THREE.BoxGeometry(9.7,2.8,.035),new THREE.MeshBasicMaterial({color:0xff3327,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));laser.position.set(0,1.8,0);gate.add(laser);
     gate.position.z=z-5;scene.add(gate);relay.gate=gate;
   }
-  game.keyItem=makeKey(0,-378);game.keyItem.group.visible=false;
+  game.keyItem=makeKey(0,runEnd+32);game.keyItem.group.visible=false;
   game.relays.forEach(r=>r.group.visible=false);
-  for(let i=0;i<4;i++)game.batteryCells.push(makeBatteryCell(i%2===0?-3.8:3.8,-42-i*96,"run-cell-"+i));
+  const cellSpan=Math.max(0,-42-(runEnd+70));
+  for(let i=0;i<4;i++)game.batteryCells.push(makeBatteryCell(i%2===0?-3.8:3.8,-42-i*(cellSpan/3),"run-cell-"+i));
   game.exit=createExit(0,runEnd,0xff6154);
-  game.monster=buildMonster();game.monster.scale.set(1.3,1.35,1.3);game.monster.position.set(0,0,47);
-  game.monsterPatrol={x:0,z:28};game.monsterAlert=999;
-  game.monsterPathTimer=0;game.monsterPath=[];
+  spawnRunEnemies();
   scene.add(new THREE.HemisphereLight(0xff9a8b,0x120403,.28));
   const red=new THREE.PointLight(0xff120a,1.7,45,2);red.position.set(0,3,-205);scene.add(red);
   const back=new THREE.PointLight(0xff392b,1.8,20,2);back.position.set(0,2,35);scene.add(back);
@@ -723,7 +824,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -742,7 +843,7 @@ function startGame(stage,multiplayer){
 function blocked(x,z){
   if(!game)return true;
   if(game.levelBang){
-    if(Math.abs(x)>5.1||z>32||z< -424)return true;
+    if(Math.abs(x)>(game.runHalfWidth||5.2)||z>32||z<(game.runEnd||-410)-12)return true;
     return game.obstacles.some(o=>Math.abs(x-o.x)<o.hx&&Math.abs(z-o.z)<o.hz);
   }
   const {grid,gridSize:n,tile}=game;
@@ -828,6 +929,11 @@ function updateHUD(){
   if(lamp)lamp.textContent=(game.flashlight?.visible?"LIGHT // ON":"LIGHT // OFF")+" · BAT "+Math.ceil(game.battery)+"%";
   if(skill){const remaining=Math.ceil(Math.max(0,game.abilityCooldown||0));skill.textContent="Q // "+(remaining>0?"RECHARGE "+remaining+"s":"READY");}
   if(battery)battery.style.width=Math.max(0,Math.min(100,game.battery))+"%";
+  const enemyCount=$("hud-enemy-count");if(enemyCount)enemyCount.textContent=String(game.enemies?.length||0).padStart(2,"0");
+  const party=$("hud-party-count");if(party)party.textContent=String(game.playerCount||1).padStart(2,"0");
+  const hpValue=$("hp-value");if(hpValue)hpValue.textContent=Math.ceil(game.hp)+"";
+  const staminaValue=$("stamina-value");if(staminaValue)staminaValue.textContent=Math.ceil(game.stamina)+"";
+  const batteryValue=$("battery-value");if(batteryValue)batteryValue.textContent=Math.ceil(game.battery)+"%";
 }
 function interact(){
   if(!game||!gameActive)return;
@@ -868,7 +974,7 @@ function useAbility(){
     game.pickups.filter(p=>!p.collected).forEach(p=>{p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;});addScanMarker(p.group.position.x,p.group.position.z,"SIGNAL");});
     game.relays.filter(r=>!r.activated).forEach(r=>{r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=5;});addScanMarker(r.group.position.x,r.group.position.z,"RELAY","#92d9bc");});
     if(game.keyItem&&!game.keyItem.collected)addScanMarker(game.keyItem.group.position.x,game.keyItem.group.position.z,"MASTER KEY","#f3d58a");
-    if(game.monster){game.monster.traverse(o=>{if(o.material?.emissive){o.material.emissive.set(0xff1717);o.material.emissiveIntensity=2;}});addScanMarker(game.monster.position.x,game.monster.position.z,"ENTITY","#ff756a");}
+    (game.enemies||[]).forEach((enemy,index)=>{enemy.group.traverse(o=>{if(o.material?.emissive){o.material.emissive.set(0xff1717);o.material.emissiveIntensity=2;}});addScanMarker(enemy.group.position.x,enemy.group.position.z,"ENTITY "+(index+1),"#ff756a");});
     toast("CLAIRVOYANCE // ECHO REVEALED");playTone(690,.28);
   }else if(selectedCharacter==="yui"){game.hp=Math.min(100,game.hp+42);game.stamina=Math.min(100,game.stamina+28);game.abilityCooldown=39;toast("SANCTUARY // VITALITY RESTORED");playTone(455,.32);}
   updateHUD();
@@ -992,42 +1098,44 @@ function updateGame(dt){
       cell.collected=true;scene.remove(cell.group);game.battery=Math.min(100,game.battery+35);toast("BATTERY CELL // +35%");playTone(920,.16);
     }
   });
-  if(game.monster){
-    const m=game.monster.position,monsterTime=performance.now()*.005;
-    if(game.monster.userData.arms)game.monster.userData.arms.forEach((arm,i)=>{arm.rotation.z=arm.userData.side*(.08+Math.sin(monsterTime+i*Math.PI)*.24);arm.rotation.x=Math.sin(monsterTime*.7+i)*.12;});
-    game.monster.position.y=.025+Math.sin(monsterTime*1.6)*.035;
+  const enemies=game.enemies||[];
+  for(const enemy of enemies){
+    const group=enemy.group,m=group.position,monsterTime=performance.now()*.005+enemy.phase;
+    if(group.userData.arms)group.userData.arms.forEach((arm,i)=>{arm.rotation.z=arm.userData.side*(.08+Math.sin(monsterTime+i*Math.PI)*.24);arm.rotation.x=Math.sin(monsterTime*.7+i)*.12;});
+    group.position.y=.025+Math.sin(monsterTime*1.6)*.035;
     const playerDist=Math.hypot(camera.position.x-m.x,camera.position.z-m.z);
-    const detectionRange=crouch?7.5:sprint?32:20;
-    if(game.levelBang)game.monsterAlert=999;
-    else if(playerDist<detectionRange)game.monsterAlert=7;
-    else game.monsterAlert=Math.max(0,(game.monsterAlert||0)-dt);
-    const chasing=game.levelBang||game.monsterAlert>0;
+    const detectionRange=(crouch?7.5:sprint?32:20)*enemy.detection;
+    if(game.levelBang)enemy.alert=999;
+    else if(playerDist<detectionRange)enemy.alert=7;
+    else enemy.alert=Math.max(0,enemy.alert-dt);
+    const chasing=game.levelBang||enemy.alert>0;
     let tx,tz;
     if(chasing){tx=camera.position.x;tz=camera.position.z;}
     else{
-      const patrol=game.monsterPatrol||{x:m.x,z:m.z};
-      tx=patrol.x+Math.sin(monsterTime*.34)*.58;
-      tz=patrol.z+Math.cos(monsterTime*.28)*.58;
-      if(blocked(tx,tz)){tx=patrol.x;tz=patrol.z;}
+      tx=enemy.patrol.x+Math.sin(monsterTime*.34)*.72;
+      tz=enemy.patrol.z+Math.cos(monsterTime*.28)*.72;
+      if(blocked(tx,tz)){tx=enemy.patrol.x;tz=enemy.patrol.z;}
     }
     if(game.grid&&!game.levelBang&&chasing){
-      game.monsterPathTimer-=dt;
-      if(game.monsterPathTimer<=0){game.monsterPathTimer=.48;game.monsterPath=findMazePath(m.x,m.z,tx,tz).slice(1);}
-      const next=game.monsterPath?.[0];
-      if(next){tx=next.x;tz=next.z;if(Math.hypot(tx-m.x,tz-m.z)<.45)game.monsterPath.shift();}
+      enemy.pathTimer-=dt;
+      if(enemy.pathTimer<=0){enemy.pathTimer=.72;enemy.path=findMazePath(m.x,m.z,tx,tz).slice(1);}
+      const next=enemy.path?.[0];
+      if(next){tx=next.x;tz=next.z;if(Math.hypot(tx-m.x,tz-m.z)<.48)enemy.path.shift();}
     }
     const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz);
-    game.monster.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
-    const difficulty=game.stage==="level-37"?1.75:2.15;
-    const base=(game.levelBang?6.15:chasing?difficulty+(game.fuses>=3?.35:0):.68)*game.threatScale;
-    const step=base*(playerDist<8?1.22:1)*dt;
+    group.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
+    const difficulty=game.stage==="level-37"?1.82:2.15;
+    const base=(game.levelBang?4.75:chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
+    const step=base*(playerDist<8?1.16:1)*dt;
     if(dist>.45){
       const nx=m.x+dx/Math.max(dist,.01)*step,nz=m.z+dz/Math.max(dist,.01)*step;
       if(!blocked(nx,m.z))m.x=nx;
       if(!blocked(m.x,nz))m.z=nz;
     }
-    if(chasing&&playerDist<1.35&&game.hitCooldown<=0){
-      game.hp-=Math.ceil((game.levelBang?85:24)*game.threatScale);game.hitCooldown=game.levelBang?1.2:2.2;
+    if(group.userData.eyeLights)group.userData.eyeLights.forEach(light=>light.intensity=chasing?.9:.34);
+    if(chasing&&playerDist<1.42&&game.hitCooldown<=0){
+      const damage=Math.ceil((game.levelBang?enemy.damage:enemy.damage*.88)*game.threatScale);
+      game.hp=Math.max(0,game.hp-damage);game.hitCooldown=game.levelBang?1.8:1.72;
       playTone(54,.38,"sawtooth");if(game.hp<=0){finishGame(false);return;}
     }
   }
@@ -1042,8 +1150,8 @@ function updateGame(dt){
     game.heartbeat=9;
     supabase.from("backrooms_members").update({x:camera.position.x,z:camera.position.z,yaw,hp:Math.max(0,Math.round(game.hp)),alive:true,last_seen:new Date().toISOString()}).eq("server_id",activeServer.id).eq("user_id",user.id).then(({error})=>{if(error)console.warn(error.message);});
   }
-  if(game.monster){
-    const dangerDistance=Math.hypot(camera.position.x-game.monster.position.x,camera.position.z-game.monster.position.z);
+  if(game.enemies?.length){
+    const dangerDistance=Math.min(...game.enemies.map(enemy=>Math.hypot(camera.position.x-enemy.group.position.x,camera.position.z-enemy.group.position.z)));
     const overlay=$("threat-overlay");if(overlay)overlay.style.opacity=String(Math.max(0,Math.min(.72,(13-dangerDistance)/18)));
     const alert=$("hud-alert");if(alert){alert.textContent=dangerDistance<7?"ENTITY // CRITICAL":dangerDistance<15?"ENTITY // NEAR":"SIGNAL // UNSTABLE";alert.dataset.danger=dangerDistance<7?"critical":dangerDistance<15?"near":"safe";}
     threatBeatTimer-=dt;if(dangerDistance<10&&threatBeatTimer<=0){threatBeatTimer=1.05+dangerDistance*.08;playTone(42,.18,"sine");}
