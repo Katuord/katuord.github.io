@@ -867,7 +867,7 @@ function startGame(stage,multiplayer){
   if(camera)camera.children.slice().filter(o=>["playerTorch","playerTorchTarget","playerTorchBeam","playerTorchFill"].includes(o.name)).forEach(o=>camera.remove(o));
   disposeScene();scene=new THREE.Scene();scene.add(camera);
   gameMode=multiplayer?"multi":"solo";gamePaused=false;
-  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,downed:false,downTimer:0,downDuration:25,reviveTarget:null,reviveProgress:0,reviveSendTimer:0,reviveInvuln:0,eliminated:false,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
+  game={stage,multiplayer,playerCount:multiplayer?Math.max(1,activeServer?.current_players||1):1,hp:100,stamina:100,battery:100,batteryCells:[],fuses:0,required:3,abilityCooldown:0,abilityTime:0,scanTime:0,scanMarkers:[],monster:null,enemies:[],hazards:[],exit:null,pickups:[],relays:[],flickers:[],obstacles:[],exhausted:false,downed:false,downTimer:0,downDuration:25,reviveTarget:null,reviveProgress:0,reviveSendTimer:0,reviveInvuln:0,eliminated:false,horrorTimer:4+Math.random()*5,levelBang:false,sendTimer:0,heartbeat:0,stepTimer:0,hitCooldown:0,escaped:false,mission:null,bobPhase:0,threatScale:localStorage.getItem("br_threat")==="casual"?.82:localStorage.getItem("br_threat")==="nightmare"?1.4:1};
   remotes.clear();gameActive=true;
   camera.fov=75;camera.updateProjectionMatrix();
   if(stage==="level-!")buildRunStage();else buildMazeStage(stage);
@@ -990,6 +990,7 @@ function enterDownedState(){
   const timer=$("downed-timer");if(timer)timer.textContent="25";
   if(camera){camera.position.y=.72;camera.rotation.z=.12;}
   sendRoomEvent("player_state",{userId:user.id,username,characterId:selectedCharacter,downed:true,x:camera.position.x,z:camera.position.z,yaw});
+  realtimeChannel?.track({user_id:user.id,username,character_id:selectedCharacter,downed:true,online_at:new Date().toISOString()});
   persistMemberState({hp:0,alive:true,downed:true,downed_at:new Date().toISOString()});
   playTone(42,.48,"sawtooth");toast("DOWNED // WAIT FOR YOUR TEAM",3200);updateHUD();
 }
@@ -999,6 +1000,7 @@ function reviveLocalPlayer(){
   game.downTimer=0;game.reviveProgress=0;game.reviveInvuln=3.5;
   $("downed-overlay")?.classList.add("hidden");
   if(camera){camera.position.y=1.22;camera.rotation.z=0;}
+  realtimeChannel?.track({user_id:user.id,username,character_id:selectedCharacter,downed:false,online_at:new Date().toISOString()});
   persistMemberState({hp:55,alive:true,downed:false,downed_at:null});
   playTone(520,.34,"sine");toast("REVIVED // GET BACK UP",2600);updateHUD();
 }
@@ -1399,10 +1401,22 @@ function updateGame(dt){
   }
   if(game.enemies?.length){
     const dangerDistance=Math.min(...game.enemies.map(enemy=>Math.hypot(camera.position.x-enemy.group.position.x,camera.position.z-enemy.group.position.z)));
-    const overlay=$("threat-overlay");if(overlay)overlay.style.opacity=String(Math.max(0,Math.min(.72,(13-dangerDistance)/18)));
+    const pressure=Math.max(0,Math.min(1,(19-dangerDistance)/19));
+    const overlay=$("threat-overlay");if(overlay)overlay.style.opacity=String(Math.max(0,Math.min(.82,(14-dangerDistance)/17)));
+    const horror=$("horror-layer");if(horror){horror.style.opacity=String(.025+pressure*.31);horror.classList.toggle("pulse",dangerDistance<8);}
     const alert=$("hud-alert");if(alert){alert.textContent=dangerDistance<7?"ENTITY // CRITICAL":dangerDistance<15?"ENTITY // NEAR":"SIGNAL // UNSTABLE";alert.dataset.danger=dangerDistance<7?"critical":dangerDistance<15?"near":"safe";}
     threatBeatTimer-=dt;if(dangerDistance<10&&threatBeatTimer<=0){threatBeatTimer=1.05+dangerDistance*.08;playTone(42,.18,"sine");}
-  }else{const overlay=$("threat-overlay");if(overlay)overlay.style.opacity="0";}
+    game.horrorTimer-=dt;
+    if(game.horrorTimer<=0){
+      game.horrorTimer=6+Math.random()*7;
+      if(dangerDistance<20)playTone(118+Math.random()*44,.34+Math.random()*.22,"sawtooth");
+      else if(Math.random()<.4)playTone(36+Math.random()*10,.32,"triangle");
+    }
+  }else{
+    const overlay=$("threat-overlay"),horror=$("horror-layer");
+    if(overlay)overlay.style.opacity="0";
+    if(horror){horror.style.opacity=".018";horror.classList.remove("pulse");}
+  }
   updateHUD();
 }
 function animate(){
@@ -1438,6 +1452,11 @@ document.addEventListener("keyup",e=>{keys[e.code]=false;});
 document.querySelectorAll("#touch-controls button").forEach(b=>{
   const action=b.dataset.action;
   if(action){
+    if(action==="revive"){
+      b.addEventListener("pointerdown",e=>{e.preventDefault();keys.KeyE=true;b.setPointerCapture?.(e.pointerId);});
+      ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>{keys.KeyE=false;}));
+      return;
+    }
     b.addEventListener("click",e=>{
       e.preventDefault();
       if(action==="ability")useAbility();
