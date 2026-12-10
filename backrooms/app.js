@@ -1089,8 +1089,8 @@ function createRunTrackWidget(YT){
       },
       onAutoplayBlocked:event=>{
         runTrackWidgetFailed=true;
-        console.warn("YouTube blocked scripted playback.");
-        dispatch("ERROR",event);
+        console.warn("YouTube blocked scripted playback; the player remains ready for a direct retry.");
+        dispatch("AUTOPLAY_BLOCKED",event);
       }
     }
   });
@@ -1405,7 +1405,7 @@ function initRunTrackWidget(){
   loadRunTrackApi().then(YT=>{
     createRunTrackWidget(YT);
     if(!runTrackWidgetBound){
-      const E={READY:"READY",PLAY:"PLAY",PAUSE:"PAUSE",FINISH:"FINISH",ERROR:"ERROR"};
+      const E={READY:"READY",PLAY:"PLAY",PAUSE:"PAUSE",FINISH:"FINISH",ERROR:"ERROR",AUTOPLAY_BLOCKED:"AUTOPLAY_BLOCKED"};
       const handlePlayerReady=()=>{
         runTrackWidgetReady=true;
         runTrackWidget.getDuration(duration=>{
@@ -1472,6 +1472,26 @@ function initRunTrackWidget(){
         state.playing=true;state.finished=true;state.audioFinished=true;
         state.cueIndex=RUN_MUSIC_CUES.length;
         setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
+        broadcastRunMusicSync(true);refreshRunTrackMeta();
+      });
+      runTrackWidget.bind(E.AUTOPLAY_BLOCKED,()=>{
+        if(!game?.levelBang||!gameActive)return;
+        game.runStartQueued=false;clearRunStartWatchdog();runTrackWidgetReady=true;runTrackWidgetFailed=true;
+        const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　再生をもう一度試す";}
+        if(game.multiplayer&&!isHost){
+          if(game.trackSync?.remoteAuthoritative&&game.trackSync.playing){
+            gamePaused=false;setRunPauseScreen(false);
+            setRunTrackStatus("HOST RUNNING // PRESS SPACE FOR LOCAL AUDIO");
+          }else{
+            setRunPauseScreen(true,"ホストの開始を待っています。参加後にSpaceキーで音声を有効にできます。");
+            setRunTrackStatus("LOCAL AUTOPLAY BLOCKED // WAIT FOR HOST");
+          }
+          return;
+        }
+        game.trackSync.playing=false;gamePaused=true;
+        setRunFallbackAvailable(true);
+        setRunPauseScreen(true,"ブラウザが自動再生を止めました。もう一度再生ボタンを押してください。音楽なしでも開始できます。");
+        setRunTrackStatus("AUTOPLAY BLOCKED // PRESS PLAY AGAIN");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidget.bind(E.ERROR,()=>{
