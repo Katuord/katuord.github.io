@@ -1087,11 +1087,14 @@ function receiveRunMusicSync(payload){
   sync.started=!!payload.started;sync.playing=!!payload.playing;sync.finished=!!payload.finished;sync.manual=!!payload.manual;
   sync.audioFinished=sync.finished;
   if(sync.playing){
-    gamePaused=false;setRunPauseScreen(false);
-    if(!sync.manual&&runTrackWidget&&runTrackWidgetReady&&!sync.localAudioPlaying&&!sync.localAudioRequested){
-      sync.localAudioRequested=true;
-      try{runTrackWidget.seekTo(sync.remotePositionMs);runTrackWidget.play();}
-      catch(error){sync.localAudioRequested=false;}
+    gamePaused=false;
+    if(!sync.manual&&!sync.localAudioPlaying){
+      const button=$("run-pause-resume");
+      if(button){button.disabled=false;button.textContent="▶　SoundCloudを同期";}
+      setRunPauseScreen(true,"ホストは逃走中です。ボタンを押すとSoundCloudの音楽が同期再生されます。");
+      setRunTrackStatus("HOST LIVE // PRESS BUTTON TO SYNC AUDIO");
+    }else{
+      setRunPauseScreen(false);
     }
   }else if(sync.started){
     gamePaused=true;setRunPauseScreen(true);
