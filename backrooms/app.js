@@ -1281,6 +1281,18 @@ function updateRunMusicSync(dt){
   }
   game.runIntensityTarget=getRunIntensityAt(sync.progress);
   game.runIntensity=THREE.MathUtils.damp(game.runIntensity??.82,game.runIntensityTarget,2.0,dt);
+  // SoundCloud's cross-origin widget does not expose raw audio amplitude.
+  // Drive the hospital lighting from the track's timed intensity/chorus curve and beat clock.
+  const drive=THREE.MathUtils.clamp((game.runIntensity-.82)/.8,0,1);
+  const beatHit=Math.max(0,sync.beatPulse||0);
+  const chorus=THREE.MathUtils.smoothstep(drive,.22,.88);
+  game.runRedPulse=THREE.MathUtils.damp(game.runRedPulse||0,THREE.MathUtils.clamp(chorus*.9+beatHit*.18,0,1),5.5,dt);
+  game.runLightThrob=THREE.MathUtils.damp(game.runLightThrob||0,Math.max(beatHit,chorus*.38),8,dt);
+  if(game.sceneRedWash){
+    const base=new THREE.Color(0x080203),red=new THREE.Color(0x260306);
+    game.sceneRedWash.copy(base).lerp(red,game.runRedPulse*.72);
+    if(scene.fog?.color)scene.fog.color.copy(new THREE.Color(0x260608)).lerp(new THREE.Color(0x68090d),game.runRedPulse*.58);
+  }
   if(sync.manual)setRunTrackStatus("MANUAL CLOCK // "+RUN_SONG_BPM+" BPM");
   else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":sync.localAudioPlaying?"HOST SYNC // SOUNDCLOUD PLAYING":"HOST SYNC // CLICK TO SYNC SOUNDCLOUD");
   else if(sync.audioFinished)setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
@@ -1611,8 +1623,8 @@ function buildRunStage(){
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];
   game.mission={phase:"escape",item_count:0,item_target:0,relay_count:0,relay_target:0,activated_relays:[],collected_items:[],key_found:true};
   game.trackSync={positionMs:0,durationMs:199000,progress:0,playing:false,started:false,manual:false,remoteAuthoritative:false,cueIndex:0,beatIndex:-1,beatPulse:0,lastBroadcastAt:0,uiTimer:0,finished:false,audioFinished:false};
-  game.runIntensity=.82;game.runIntensityTarget=.82;
-  scene.background=new THREE.Color(0x080203);scene.fog=new THREE.Fog(0x260608,15,96);
+  game.runIntensity=.82;game.runIntensityTarget=.82;game.runRedPulse=0;game.runLightThrob=0;
+  scene.background=new THREE.Color(0x080203);game.sceneRedWash=scene.background;scene.fog=new THREE.Fog(0x260608,15,96);
   const floorTex=makeRunCarpetTexture();
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xb8b5ac,roughness:.86,metalness:.015});
   const runWallTex=makeRunWallTexture();
@@ -2414,10 +2426,25 @@ function updateGame(dt){
     }
     const beatLift=game.levelBang?Math.max(0,game.trackSync?.beatPulse||0)*(.38+runDrive*.82):0;
     const musicWave=game.levelBang&&game.trackSync?.playing?Math.pow(Math.max(0,Math.sin(((game.trackSync.positionMs||0)/RUN_SONG_BEAT_MS)*Math.PI*2)),8)*(.08+runDrive*.42):0;
+    const chorus=game.levelBang&&game.trackSync?.playing?THREE.MathUtils.smoothstep(runDrive,.22,.88):0;
+    const redMix=game.levelBang?THREE.MathUtils.clamp(chorus*.88+beatLift*.22+(game.runAlarmPulse||0)*.12,0,1):0;
     const blackout=game.levelBang&&game.powerBlackout>0?.025:1;
-    const musicPulse=1+beatLift+musicWave;
-    if(o.light)o.light.intensity=o.base*o.value*musicPulse*blackout;
-    if(o.material)o.material.emissiveIntensity=o.materialBase*o.value*musicPulse*blackout;
+    const musicPulse=1+beatLift+musicWave+chorus*.32;
+    if(o.light){
+      o.light.intensity=o.base*o.value*musicPulse*blackout;
+      if(game.levelBang&&o.light.color){
+        const target=o.kind==="emergency"?new THREE.Color(0xff1710):new THREE.Color(0xff3025);
+        const base=o.kind==="emergency"?new THREE.Color(0xff2119):new THREE.Color(0xd9dfd1);
+        o.light.color.copy(base).lerp(target,redMix);
+      }
+    }
+    if(o.material){
+      o.material.emissiveIntensity=o.materialBase*o.value*musicPulse*blackout;
+      if(game.levelBang&&o.material.emissive){
+        const base=o.kind==="emergency"?new THREE.Color(0xff2119):new THREE.Color(0xbac2bd);
+        o.material.emissive.copy(base).lerp(new THREE.Color(0xff120b),redMix);
+      }
+    }
   });
   if(game.multiplayer)updateRevive(dt);
   game.sendTimer-=dt;
