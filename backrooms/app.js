@@ -1308,8 +1308,12 @@ function resumeRunSequence(){
     if(runTrackWidget&&runTrackWidgetReady){
       try{runTrackWidget.seekTo(sync.remotePositionMs||0);runTrackWidget.play();setRunTrackStatus("LOCAL AUDIO // RESYNC REQUESTED");}
       catch(error){setRunTrackStatus("LOCAL AUDIO UNAVAILABLE // HOST TIMELINE ACTIVE");}
-    }else setRunTrackStatus("HOST TIMELINE ACTIVE // LOCAL AUDIO LOADING");
-    setRunPauseScreen(false);
+    }else{
+      setRunTrackStatus("HOST TIMELINE ACTIVE // LOCAL AUDIO LOADING");
+      const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　同期して再生";}
+      setRunPauseScreen(true,"ホストは逃走中です。音声プレイヤーの準備ができたらボタンで音楽を同期してください。");
+    }
+    if(runTrackWidget&&runTrackWidgetReady)setRunPauseScreen(false);
     return;
   }
   if(sync.playing){
@@ -1490,11 +1494,16 @@ function initRunTrackWidget(){
         game.runStartQueued=false;clearRunStartWatchdog();runTrackWidgetReady=true;runTrackWidgetFailed=true;
         const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　再生をもう一度試す";}
         if(game.multiplayer&&!isHost){
+          if(game.trackSync){
+            game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;
+          }
           if(game.trackSync?.remoteAuthoritative&&game.trackSync.playing){
-            gamePaused=false;setRunPauseScreen(false);
-            setRunTrackStatus("HOST RUNNING // PRESS SPACE FOR LOCAL AUDIO");
+            gamePaused=false;
+            const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　音楽を再生して同期";}
+            setRunPauseScreen(true,"ホストは逃走中です。ボタンを押して、この端末の音楽を同期してください。");
+            setRunTrackStatus("HOST RUNNING // PRESS TO SYNC AUDIO");
           }else{
-            setRunPauseScreen(true,"ホストの開始を待っています。参加後にSpaceキーで音声を有効にできます。");
+            setRunPauseScreen(true,"ホストの開始を待っています。開始後にボタンで音楽を同期できます。");
             setRunTrackStatus("LOCAL AUTOPLAY BLOCKED // WAIT FOR HOST");
           }
           return;
