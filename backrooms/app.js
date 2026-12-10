@@ -1083,6 +1083,7 @@ function createRunTrackWidget(YT){
         else if(event.data===YT.PlayerState.ENDED)dispatch("FINISH",event);
       },
       onError:event=>{
+        if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
         runTrackWidgetReady=false;runTrackWidgetFailed=true;
         console.warn("YouTube soundtrack player error:",event.data);
         dispatch("ERROR",event);
@@ -1106,6 +1107,16 @@ function createRunTrackWidget(YT){
     setVolume(value){if(runTrackWidgetReady)player.setVolume(Math.max(0,Math.min(100,Number(value)||0)));},
     getPlayerState(){return runTrackWidgetReady?player.getPlayerState():-1;}
   };
+  runTrackWidgetReadyTimer=setTimeout(()=>{
+    if(!runTrackWidgetReady){
+      runTrackWidgetFailed=true;
+      if(game?.levelBang&&gameActive){
+        setRunFallbackAvailable(!game.multiplayer||isHost);
+        setRunPauseScreen(true,"音楽プレイヤーの読み込みが完了しません。再読み込みするか、音楽なしで開始できます。");
+        setRunTrackStatus("PLAYER READY TIMEOUT // FALLBACK AVAILABLE");
+      }
+    }
+  },12000);
   return runTrackWidget;
 }
 function prewarmRunTrackWidget(){
@@ -1519,7 +1530,7 @@ function initRunTrackWidget(){
       runTrackWidgetBound=true;
     }
     if(sync&&runTrackWidget&&runTrackWidgetReady){
-      runTrackWidget.pause();runTrackWidget.seekTo(0);
+      runTrackWidget.seekTo(0);
       runTrackWidget.getDuration(duration=>{
         if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
         refreshRunTrackMeta();
