@@ -1198,7 +1198,7 @@ function updateRunMusicSync(dt){
   game.runIntensityTarget=getRunIntensityAt(sync.progress);
   game.runIntensity=THREE.MathUtils.damp(game.runIntensity??.82,game.runIntensityTarget,2.0,dt);
   if(sync.manual)setRunTrackStatus("MANUAL CLOCK // "+RUN_SONG_BPM+" BPM");
-  else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":sync.localAudioPlaying?"HOST SYNC // LOCAL AUDIO PLAYING":"HOST SYNC // CLICK PLAY FOR AUDIO");
+  else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":sync.localAudioPlaying?"HOST SYNC // SOUNDCLOUD PLAYING":"HOST SYNC // CLICK TO SYNC SOUNDCLOUD");
   else if(sync.audioFinished)setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
   sync.uiTimer=(sync.uiTimer||0)-dt;
   if(sync.uiTimer<=0){sync.uiTimer=.18;refreshRunTrackMeta();}
@@ -1286,6 +1286,43 @@ function resumeRunSequence(){
     broadcastRunMusicSync(true);refreshRunTrackMeta();return;
   }
   if(!runTrackWidget||!runTrackWidgetReady){
+    if(!runTrackWidget){
+      initRunTrackWidget();
+      return;
+    }
+    if(runTrackWidgetFailed&&typeof runTrackWidget.load==="function"){
+      runTrackWidgetReady=false;runTrackWidgetFailed=false;
+      setRunTrackStatus("SOUNDCLOUD // RELOADING TRACK");
+      setRunPauseScreen(true,"SoundCloudプレイヤーを再読み込みしています...");
+      setRunFallbackAvailable(false);
+      try{
+        runTrackWidget.load("https://soundcloud.com/vystelmusic/level-but-its-actually-a-soundtrack-remastered-remix",{
+          auto_play:false,color:"#b42c26",hide_related:true,show_comments:false,
+          show_user:true,show_reposts:false,show_teaser:false,visual:false,
+          callback:()=>{
+            runTrackWidgetReady=true;runTrackWidgetFailed=false;
+            if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
+            runTrackWidget.setVolume(78);
+            const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudで再生";}
+            setRunTrackStatus("READY // SOUNDCLOUD PLAY");
+            setRunPauseScreen(true,"SoundCloudの準備ができました。もう一度ボタンを押して再生してください。");
+          }
+        });
+        runTrackWidgetReadyTimer=setTimeout(()=>{
+          if(!runTrackWidgetReady){
+            runTrackWidgetFailed=true;
+            setRunFallbackAvailable(true);
+            setRunPauseScreen(true,"SoundCloudの再読み込みが完了しません。再読み込みするか、音楽なしで開始できます。");
+          }
+        },15000);
+      }catch(error){
+        runTrackWidgetFailed=true;
+        setRunFallbackAvailable(true);
+        setRunPauseScreen(true,"SoundCloudを再読み込みできませんでした。ページを再読み込みしてください。");
+        console.warn("SoundCloud widget reload:",error);
+      }
+      return;
+    }
     const message=runTrackWidgetFailed
       ?"SoundCloudを読み込めません。もう一度試すか、音楽なしで開始できます。"
       :"SoundCloudプレイヤーを準備しています。準備完了後、もう一度ボタンを押してください。";
