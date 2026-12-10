@@ -625,12 +625,12 @@ function spawnRunEnemies(){
   const count=enemyCountForPlayers(game.playerCount||1),kinds=["stalker","crawler","warden","hollow","crawler"];
   for(let i=0;i<count;i++){
     const kind=kinds[i%kinds.length],group=buildMonster(kind);
-    // Place all runners behind the player so they pursue in the same direction.
-    const lane=[-2.4,0,2.4,-3.5,3.5][i%5],row=Math.floor(i/5);
-    const x=lane,z=34+row*11+(i%3);
+    // Give the player a clear head start; the chasers only close the gap when movement stalls.
+    const lane=[-1.75,1.75,-.55,2.2,-2.2][i%5],row=Math.floor(i/5);
+    const x=lane,z=46+row*13+(i%3)*1.5;
     group.scale.multiplyScalar(kind==="warden"?1.16:1.08);group.position.set(x,0,z);
     game.enemies.push({group,kind,patrol:{x,z:z+4},alert:999,pathTimer:.2*i,path:[],phase:i*1.7,
-      speed:{stalker:1.08,crawler:1.14,warden:.92,hollow:1.04}[kind],
+      speed:{stalker:.82,crawler:.9,warden:.68,hollow:.78}[kind],
       damage:{stalker:19,crawler:15,warden:21,hollow:17}[kind],detection:1,runChase:true});
   }
   game.monster=game.enemies[0]?.group||null;return game.enemies;
@@ -859,24 +859,24 @@ function buildMazeStage(stage){
 function makeRunCarpetTexture(){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
   const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#301719";ctx.fillRect(0,0,512,512);
-  for(let i=0;i<31000;i++){
-    const light=Math.random()<.5;
-    ctx.fillStyle=light?"rgba(147,69,63,.12)":"rgba(3,4,5,.16)";
+  ctx.fillStyle="#666666";ctx.fillRect(0,0,512,512);
+  // Worn hospital vinyl flooring with visible square seams and dirty scuffs.
+  for(let y=0;y<=512;y+=64){
+    ctx.fillStyle="rgba(12,13,13,.32)";ctx.fillRect(0,y,512,2);
+    ctx.fillStyle="rgba(226,222,211,.08)";ctx.fillRect(0,y+3,512,1);
+  }
+  for(let x=0;x<=512;x+=64){
+    ctx.fillStyle="rgba(12,13,13,.22)";ctx.fillRect(x,0,2,512);
+  }
+  for(let i=0;i<35000;i++){
     const x=Math.random()*512,y=Math.random()*512;
-    ctx.fillRect(x,y,1+Math.random()*3,.6+Math.random()*2.2);
+    ctx.fillStyle=Math.random()<.58?"rgba(15,16,17,.11)":"rgba(226,220,211,.08)";
+    ctx.fillRect(x,y,1+Math.random()*3,.7+Math.random()*2.4);
   }
-  for(let y=0;y<512;y+=64){
-    ctx.fillStyle="rgba(4,5,6,.20)";ctx.fillRect(0,y,512,2);
-    ctx.fillStyle="rgba(184,93,81,.08)";ctx.fillRect(0,y+3,512,1);
-  }
-  for(let x=0;x<512;x+=128){
-    ctx.fillStyle="rgba(4,5,6,.12)";ctx.fillRect(x,0,1,512);
-  }
-  for(let i=0;i<46;i++){
-    const x=Math.random()*512,y=Math.random()*512,r=8+Math.random()*32;
+  for(let i=0;i<48;i++){
+    const x=Math.random()*512,y=Math.random()*512,r=7+Math.random()*30;
     const stain=ctx.createRadialGradient(x,y,0,x,y,r);
-    stain.addColorStop(0,"rgba(8,2,3,.28)");stain.addColorStop(1,"rgba(8,2,3,0)");
+    stain.addColorStop(0,"rgba(40,8,9,.27)");stain.addColorStop(1,"rgba(40,8,9,0)");
     ctx.fillStyle=stain;ctx.fillRect(x-r,y-r,r*2,r*2);
   }
   const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
@@ -887,22 +887,26 @@ function makeRunCarpetTexture(){
 function makeRunWallTexture(){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
   const ctx=canvas.getContext("2d");
-  const grad=ctx.createLinearGradient(0,0,512,0);grad.addColorStop(0,"#351e20");grad.addColorStop(.5,"#573032");grad.addColorStop(1,"#2e191c");
+  const grad=ctx.createLinearGradient(0,0,0,512);
+  grad.addColorStop(0,"#777875");grad.addColorStop(.52,"#5d625e");grad.addColorStop(1,"#3e4945");
   ctx.fillStyle=grad;ctx.fillRect(0,0,512,512);
-  for(let i=0;i<42000;i++){
-    const alpha=.02+Math.random()*.11;
-    ctx.fillStyle=Math.random()<.55?"rgba(5,5,7,"+alpha+")":"rgba(174,112,103,"+(alpha*.5)+")";
+  // Hospital wall panels, protective lower-wall paint and old adhesive marks.
+  ctx.fillStyle="rgba(30,38,36,.56)";ctx.fillRect(0,310,512,202);
+  ctx.fillStyle="rgba(183,184,172,.22)";ctx.fillRect(0,300,512,5);
+  for(let x=0;x<=512;x+=128){
+    ctx.fillStyle="rgba(12,15,15,.34)";ctx.fillRect(x,0,3,512);
+    ctx.fillStyle="rgba(224,220,206,.10)";ctx.fillRect(x+5,0,1,512);
+  }
+  for(let y=0;y<=512;y+=64){ctx.fillStyle="rgba(8,10,10,.12)";ctx.fillRect(0,y,512,2);}
+  for(let i=0;i<32000;i++){
+    const alpha=.018+Math.random()*.075;
+    ctx.fillStyle=Math.random()<.6?"rgba(10,12,12,"+alpha+")":"rgba(224,218,205,"+(alpha*.42)+")";
     ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*4,1+Math.random()*3);
   }
-  for(let x=0;x<=512;x+=128){
-    ctx.fillStyle="rgba(5,3,4,.32)";ctx.fillRect(x,0,2,512);
-    ctx.fillStyle="rgba(221,164,151,.05)";ctx.fillRect(x+4,0,1,512);
-  }
-  for(let y=0;y<=512;y+=128){ctx.fillStyle="rgba(0,0,0,.1)";ctx.fillRect(0,y,512,2);}
-  for(let i=0;i<24;i++){
-    const x=Math.random()*512,y=Math.random()*512,h=28+Math.random()*110;
-    ctx.strokeStyle="rgba(10,4,5,.16)";ctx.lineWidth=1+Math.random()*2;
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*10,y+h);ctx.stroke();
+  for(let i=0;i<19;i++){
+    const x=Math.random()*512,y=230+Math.random()*280,h=18+Math.random()*92;
+    ctx.strokeStyle="rgba(65,12,14,.20)";ctx.lineWidth=1+Math.random()*2;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*12,y+h);ctx.stroke();
   }
   const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.repeat.set(Math.max(12,Math.ceil((game.runEnd?Math.abs(game.runEnd):410)/7)),1);
@@ -922,40 +926,46 @@ function makeRunSign(text,color="#efc5b9"){
 }
 function addRunDoor(side,z,index,runWidth){
   const group=new THREE.Group();
-  const frame=new THREE.MeshStandardMaterial({color:0x251b1b,metalness:.42,roughness:.72});
-  const slab=new THREE.MeshStandardMaterial({color:index%3===0?0x342322:0x292322,metalness:.12,roughness:.9});
-  const inset=new THREE.MeshStandardMaterial({color:0x1a1516,roughness:1});
-  const handle=new THREE.MeshStandardMaterial({color:0x8a7563,metalness:.82,roughness:.3});
+  const frame=new THREE.MeshStandardMaterial({color:0x202526,metalness:.48,roughness:.7});
+  const slab=new THREE.MeshStandardMaterial({color:index%3===0?0x39413e:0x303735,metalness:.12,roughness:.88});
+  const inset=new THREE.MeshStandardMaterial({color:0x171d1e,roughness:.72});
+  const glass=new THREE.MeshStandardMaterial({color:0x26383a,emissive:0x160607,emissiveIntensity:.32,metalness:.12,roughness:.2});
+  const handle=new THREE.MeshStandardMaterial({color:0x9a9a8c,metalness:.82,roughness:.3});
   const door=new THREE.Mesh(new THREE.BoxGeometry(.09,2.58,1.22),slab);door.position.y=1.38;group.add(door);
   const inner=new THREE.Mesh(new THREE.BoxGeometry(.012,2.12,.91),inset);inner.position.set(side*.052,1.43,0);group.add(inner);
+  const observation=new THREE.Mesh(new THREE.BoxGeometry(.035,.58,.48),glass);observation.position.set(side*.07,1.96,0);group.add(observation);
+  const windowBar=new THREE.Mesh(new THREE.BoxGeometry(.07,.045,.54),frame);windowBar.position.set(side*.09,1.96,0);group.add(windowBar);
   for(const zSide of [-.72,.72]){
     const post=new THREE.Mesh(new THREE.BoxGeometry(.2,2.92,.16),frame);post.position.set(0,1.48,zSide);group.add(post);
   }
   const lintel=new THREE.Mesh(new THREE.BoxGeometry(.2,.18,1.58),frame);lintel.position.set(0,2.92,0);group.add(lintel);
   const kick=new THREE.Mesh(new THREE.BoxGeometry(.12,.22,1.2),handle);kick.position.set(side*.075,.22,0);group.add(kick);
   const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),handle);knob.position.set(-side*.11,1.2,-.42);group.add(knob);
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(.68,.25),makeRunSign(index%4===0?"NO EXIT":index%4===1?"STAFF ONLY":index%4===2?"STORAGE":"ROOM "+String(101+index)));
+  const labels=["WARD 01","INTENSIVE CARE","NURSE STATION","SURGERY","WARD 02","RESTRICTED","EMERGENCY","ISOLATION"];
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(.82,.28),makeRunSign(labels[index%labels.length]));
   sign.position.set(0,3.17,.108);sign.rotation.y=-side*Math.PI/2;group.add(sign);
+  const status=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.18),new THREE.MeshBasicMaterial({color:index%3===0?0xff1d16:0x86201c}));
+  status.position.set(side*.09,2.91,.61);group.add(status);
   group.position.set(side*(runWidth/2-.35),0,z);scene.add(group);
   return group;
 }
 function addRunFluorescent(z,x,kind="cold"){
-  const warm=kind==="emergency";
-  const shellMat=new THREE.MeshStandardMaterial({color:warm?0x281515:0x282b2b,metalness:.5,roughness:.58});
+  const warm=kind==="emergency"||kind==="alarm";
+  const shellMat=new THREE.MeshStandardMaterial({color:warm?0x291719:0x282b2b,metalness:.5,roughness:.58});
   const diffuserMat=new THREE.MeshStandardMaterial({
-    color:warm?0xd98b79:0xe7e4cf,emissive:warm?0x9f1d14:0xc5d5c4,
-    emissiveIntensity:warm?1.7:1.2,roughness:.32,metalness:.02
+    color:warm?0x9d302d:0xe7e4cf,emissive:warm?0xff2118:0xc5d5c4,
+    emissiveIntensity:warm?2.65:1.2,roughness:.32,metalness:.02
   });
-  const shell=new THREE.Mesh(new THREE.BoxGeometry(warm?.78:2.35,.13,warm?.42:.7),shellMat);
+  const shell=new THREE.Mesh(new THREE.BoxGeometry(warm?1.12:2.35,.13,warm?.42:.7),shellMat);
   shell.position.set(x,4.31,z);scene.add(shell);
-  const diffuser=new THREE.Mesh(new THREE.BoxGeometry(warm?.66:2.12,.035,warm?.3:.56),diffuserMat);
+  const diffuser=new THREE.Mesh(new THREE.BoxGeometry(warm?1.0:2.12,.035,warm?.3:.56),diffuserMat);
   diffuser.position.set(x,4.225,z);scene.add(diffuser);
   const lightCap=quality==="low"?5:quality==="medium"?9:14;
   const makeLight=(game.runLightCount||0)<lightCap;
   let light=null;
   if(makeLight){
     game.runLightCount=(game.runLightCount||0)+1;
-    light=new THREE.PointLight(warm?0xff3025:0xd9dfd1,warm?1.0:.82,warm?13:18,2);
+    light=new THREE.PointLight(warm?0xff2119:0xd9dfd1,warm?1.72:.82,warm?17:18,2);
     light.position.set(x,3.94,z);scene.add(light);
   }
   game.flickers.push({light,material:diffuserMat,base:light?.intensity||0,materialBase:diffuserMat.emissiveIntensity,seed:Math.random()*10,timer:.2+Math.random()*2.8,burst:0,step:0,value:1,kind:warm?"emergency":"fluorescent"});
@@ -971,31 +981,105 @@ function addRunConduit(x,z,runLength){
 }
 function addRunObstacle(z,side,index,rng){
   const group=new THREE.Group();
-  const dark=new THREE.MeshStandardMaterial({color:index%3===0?0x171918:0x252522,metalness:.22,roughness:.9});
-  const metal=new THREE.MeshStandardMaterial({color:0x353a38,metalness:.68,roughness:.48});
-  const x=side*(Math.max(1.55,(game.runHalfWidth||3.6)*.62)+rng()*.22);
-  if(index%4===0){
-    const crate=new THREE.Mesh(new THREE.BoxGeometry(1.25,.9,1.1),dark);crate.position.y=.45;group.add(crate);
-    for(let y=0;y<2;y++)for(let zc=-.36;zc<=.36;zc+=.72){
-      const rail=new THREE.Mesh(new THREE.BoxGeometry(1.3,.06,.06),metal);rail.position.set(0,.18+y*.48,zc);group.add(rail);
+  const mats=game.runHospitalMaterials||(game.runHospitalMaterials={
+    metal:new THREE.MeshStandardMaterial({color:0x41494a,metalness:.62,roughness:.43}),
+    dark:new THREE.MeshStandardMaterial({color:0x303838,metalness:.18,roughness:.88}),
+    linen:new THREE.MeshStandardMaterial({color:0xb9b7ac,roughness:.96}),
+    rubber:new THREE.MeshStandardMaterial({color:0x171b1b,roughness:.98}),
+    medical:new THREE.MeshStandardMaterial({color:0x657b78,metalness:.12,roughness:.8}),
+    red:new THREE.MeshStandardMaterial({color:0x78231f,emissive:0x4a0907,emissiveIntensity:.45,roughness:.58})
+  });
+  const geo=game.runHospitalGeometry||(game.runHospitalGeometry={
+    wheel:new THREE.CylinderGeometry(.115,.115,.085,8),
+    largeWheel:new THREE.CylinderGeometry(.39,.39,.075,12),
+    pole:new THREE.CylinderGeometry(.035,.045,1.8,8)
+  });
+  const x=side*(Math.max(1.48,(game.runHalfWidth||2.8)*.62)+rng()*.28);
+  const box=(w,h,d,material,px=0,py=0,pz=0)=>{
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    mesh.position.set(px,py,pz);group.add(mesh);return mesh;
+  };
+  const wheel=(px,py,pz,large=false)=>{
+    const mesh=new THREE.Mesh(large?geo.largeWheel:geo.wheel,mats.rubber);
+    mesh.rotation.z=Math.PI/2;mesh.position.set(px,py,pz);group.add(mesh);return mesh;
+  };
+  let hx=.78,hz=.92,kind="medical-cart";
+  const type=index%7;
+  if(type===0){
+    // Abandoned hospital bed with mattress, raised rails and casters.
+    kind="hospital-bed";hx=.84;hz=1.18;
+    box(1.35,.16,2.12,mats.metal,0,.58,0);
+    box(1.24,.22,1.98,mats.linen,0,.78,0);
+    box(1.28,.12,.18,mats.medical,0,.94,-.91);
+    for(const px of [-.58,.58])for(const pz of [-.87,.87]){
+      box(.045,.24,.045,mats.metal,px,.43,pz);wheel(px,.28,pz);
     }
-  }else if(index%4===1){
-    const cabinet=new THREE.Mesh(new THREE.BoxGeometry(.72,1.8,.75),dark);cabinet.position.y=.9;group.add(cabinet);
-    const door=new THREE.Mesh(new THREE.BoxGeometry(.04,1.56,.62),metal);door.position.set(-side*.39,.9,0);group.add(door);
-    const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),metal);knob.position.set(-side*.43,.94,.22);group.add(knob);
-  }else if(index%4===2){
-    const cart=new THREE.Group(),rail=new THREE.Mesh(new THREE.BoxGeometry(1.4,.08,.82),metal);rail.position.y=.78;cart.add(rail);
-    for(const xx of [-.62,.62])for(const zz of [-.34,.34]){
-      const post=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.8,6),metal);post.position.set(xx,.4,zz);cart.add(post);
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.08,8),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(xx,.12,zz);cart.add(wheel);
+    for(const px of [-.69,.69]){
+      box(.055,.34,1.72,mats.metal,px,.92,0);
+      box(.08,.055,1.72,mats.medical,px,1.1,0);
     }
-    cart.rotation.z=.35;cart.position.y=.08;group.add(cart);
+  }else if(type===1){
+    // Stainless treatment trolley with two trays and noisy caster wheels.
+    kind="treatment-trolley";hx=.76;hz=.72;
+    box(1.15,.09,.92,mats.metal,0,.78,0);
+    box(1.02,.08,.8,mats.linen,0,.5,0);
+    for(const px of [-.48,.48])for(const pz of [-.35,.35]){
+      box(.055,.72,.055,mats.metal,px,.4,pz);wheel(px,.09,pz);
+    }
+    box(1.1,.06,.9,mats.metal,0,1.05,0);
+    box(.07,.16,.07,mats.red,-.39,1.16,.22);
+  }else if(type===2){
+    // Wheelchair tipped slightly into the walking lane.
+    kind="wheelchair";hx=.86;hz=.82;
+    box(.86,.13,.7,mats.medical,0,.76,0);
+    box(.86,.72,.13,mats.linen,0,1.08,.27);
+    box(.9,.07,.12,mats.metal,0,.62,-.27);
+    for(const px of [-.52,.52]){
+      wheel(px,.55,0,true);
+      box(.07,.34,.07,mats.metal,px,.94,-.22);
+    }
+    wheel(-.32,.18,-.38,false);wheel(.32,.18,-.38,false);
+  }else if(type===3){
+    // IV stand and fluid bag, with a wide wheeled base.
+    kind="iv-stand";hx=.58;hz=.6;
+    const pole=new THREE.Mesh(geo.pole,mats.metal);pole.position.set(0,.98,0);group.add(pole);
+    box(.92,.06,.08,mats.metal,0,.1,0);box(.08,.06,.92,mats.metal,0,.1,0);
+    for(const px of [-.38,.38])for(const pz of [-.34,.34])wheel(px,.07,pz,false);
+    box(.36,.48,.12,mats.linen,.12,1.72,0);
+    box(.05,.08,.05,mats.red,.12,1.98,0);
+  }else if(type===4){
+    // Collapsed privacy curtain frame.
+    kind="privacy-screen";hx=.88;hz=.86;
+    box(.09,1.92,1.55,mats.linen,0,1.04,0);
+    box(.1,.08,1.72,mats.metal,0,2.05,0);
+    for(const pz of [-.72,.72]){
+      box(.075,2.1,.075,mats.metal,0,1.05,pz);
+      box(.95,.06,.08,mats.metal,0,.1,pz);
+      wheel(-.32,.08,pz,false);wheel(.32,.08,pz,false);
+    }
+  }else if(type===5){
+    // Emergency medicine cabinet / crash cart.
+    kind="emergency-cabinet";hx=.7;hz=.72;
+    box(1.02,1.62,.82,mats.dark,0,.9,0);
+    box(.045,1.36,.68,mats.metal,-.54,.92,0);
+    box(.045,1.36,.68,mats.medical,.54,.92,0);
+    for(const py of [.48,1.02,1.48]){
+      box(.035,.035,.62,mats.rubber,-.57,py,0);
+      box(.035,.035,.62,mats.rubber,.57,py,0);
+    }
+    box(.2,.12,.035,mats.red,0,1.55,-.43);
   }else{
-    const slab=new THREE.Mesh(new THREE.BoxGeometry(1.35,.16,1.25),dark);slab.position.y=.78;slab.rotation.z=.22;group.add(slab);
-    const leg=new THREE.Mesh(new THREE.BoxGeometry(.08,.7,.08),metal);leg.position.set(-.48,.38,-.42);leg.rotation.z=.22;group.add(leg);
+    // Overturned stretcher frame with a torn mattress.
+    kind="overturned-stretcher";hx=.88;hz=1.12;
+    const frame=box(1.28,.12,2.0,mats.metal,0,.54,0);frame.rotation.z=.12;
+    const pad=box(1.16,.2,1.82,mats.linen,0,.68,0);pad.rotation.z=.12;
+    for(const px of [-.55,.55])for(const pz of [-.8,.8]){
+      const leg=box(.06,.48,.06,mats.metal,px,.3,pz);leg.rotation.z=px*.12;
+      wheel(px,.12,pz,false);
+    }
   }
   group.position.set(x,0,z);scene.add(group);
-  return {x,z,hx:index%4===0?.76:.92,hz:.86,active:true,mesh:group,kind:"debris"};
+  return {x,z,hx,hz,active:true,mesh:group,kind};
 }
 const RUN_MUSIC_CUES=[
   {at:.025,id:"ignition",intensity:1.0},
@@ -1521,36 +1605,43 @@ function resetRunTrackForNonRunStage(){
 }
 function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
-  const runLength=1080+extra*18,runEnd=28-runLength,runWidth=9.0+extra*.55;
-  game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;
+  const runLength=1080+extra*18,runEnd=28-runLength,runWidth=7.4+extra*.42;
+  game.runEnd=runEnd;game.runHalfWidth=runWidth/2-.9;game.runHospitalMaterials=null;game.runHospitalGeometry=null;
   game.levelBang=true;game.fuses=0;game.required=0;game.relayRequired=0;game.runLightCount=0;
   game.pickups=[];game.relays=[];game.batteryCells=[];game.flickers=[];game.obstacles=[];game.hazards=[];
   game.mission={phase:"escape",item_count:0,item_target:0,relay_count:0,relay_target:0,activated_relays:[],collected_items:[],key_found:true};
   game.trackSync={positionMs:0,durationMs:199000,progress:0,playing:false,started:false,manual:false,remoteAuthoritative:false,cueIndex:0,beatIndex:-1,beatPulse:0,lastBroadcastAt:0,uiTimer:0,finished:false,audioFinished:false};
   game.runIntensity=.82;game.runIntensityTarget=.82;
-  scene.background=new THREE.Color(0x100506);scene.fog=new THREE.Fog(0x210708,18,112);
+  scene.background=new THREE.Color(0x080203);scene.fog=new THREE.Fog(0x260608,15,96);
   const floorTex=makeRunCarpetTexture();
-  const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xffffff,roughness:.98,metalness:0});
+  const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:0xb8b5ac,roughness:.86,metalness:.015});
   const runWallTex=makeRunWallTexture();
   const wallMat=new THREE.MeshStandardMaterial({map:runWallTex,bumpMap:runWallTex,bumpScale:.018,color:0xffffff,roughness:.94,metalness:.02});
   const runCenter=(28+runEnd)/2;
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),floorMat);
   floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,runCenter);floor.receiveShadow=true;scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),new THREE.MeshStandardMaterial({color:0x1a1112,roughness:1}));
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(runWidth,runLength),new THREE.MeshStandardMaterial({color:0x191718,roughness:.96}));
   ceiling.rotation.x=Math.PI/2;ceiling.position.set(0,4.48,runCenter);scene.add(ceiling);
   const leftWall=new THREE.Mesh(new THREE.BoxGeometry(.52,4.56,runLength+.8),wallMat);
   const rightWall=leftWall.clone();leftWall.position.set(-runWidth/2,2.2,runCenter);rightWall.position.set(runWidth/2,2.2,runCenter);
   leftWall.castShadow=rightWall.castShadow=true;leftWall.receiveShadow=rightWall.receiveShadow=true;scene.add(leftWall,rightWall);
-  // Long, unbroken red runner stripe and dirty kick plates set the corridor scale.
-  const baseMat=new THREE.MeshStandardMaterial({color:0x191719,metalness:.48,roughness:.7});
+  // Hospital crash rails, red emergency guide strips and exposed ceiling conduits.
+  const baseMat=new THREE.MeshStandardMaterial({color:0x303536,metalness:.48,roughness:.7});
+  const handrailMat=new THREE.MeshStandardMaterial({color:0x858b86,metalness:.72,roughness:.38});
+  const redGuideMat=new THREE.MeshStandardMaterial({color:0x8f2724,emissive:0x8d0907,emissiveIntensity:.72,roughness:.52});
   for(const side of [-1,1]){
     const base=new THREE.Mesh(new THREE.BoxGeometry(.12,.32,runLength),baseMat);
     base.position.set(side*(runWidth/2-.57),.08,runCenter);scene.add(base);
-    const redLine=new THREE.Mesh(new THREE.BoxGeometry(.035,.12,runLength),new THREE.MeshStandardMaterial({color:0x652421,emissive:0x2a0808,emissiveIntensity:.32}));
-    redLine.position.set(side*(runWidth/2-.49),.30,runCenter);scene.add(redLine);
+    const redLine=new THREE.Mesh(new THREE.BoxGeometry(.06,.13,runLength),redGuideMat);
+    redLine.position.set(side*(runWidth/2-.49),.34,runCenter);scene.add(redLine);
+    const handrail=new THREE.Mesh(new THREE.BoxGeometry(.12,.085,runLength),handrailMat);
+    handrail.position.set(side*(runWidth/2-.27),1.02,runCenter);scene.add(handrail);
+    const lowerBumper=new THREE.Mesh(new THREE.BoxGeometry(.09,.22,runLength),baseMat);
+    lowerBumper.position.set(side*(runWidth/2-.3),.37,runCenter);scene.add(lowerBumper);
     addRunConduit(side*(runWidth/2-.65),runEnd,runLength);
   }
-  // Doors, room plaques and emergency markers repeat irregularly down the run.
+  // Patient-room doors, observation windows and ward signs.
+
   let doorIndex=0;
   for(let z=18;z>runEnd+18;z-=25+rng()*5){
     const side=doorIndex%2===0?-1:1;
@@ -1558,15 +1649,25 @@ function buildRunStage(){
     if(doorIndex%3===1)addRunDoor(-side,z-9,doorIndex+1,runWidth);
     doorIndex++;
   }
-  // Cold fluorescent ceiling lights and red emergency beacons each have their own flicker.
+  // Red emergency ceiling lamps flicker independently, leaving deep crimson pools of light.
   let fixtureIndex=0;
-  for(let z=25;z>runEnd+10;z-=11.5+rng()*2.5){
-    const x=(fixtureIndex%2===0?-.45:.45);
-    addRunFluorescent(z,x,"cold");
+  for(let z=25;z>runEnd+10;z-=10.2+rng()*1.6){
+    const x=(fixtureIndex%2===0?-.62:.62);
+    addRunFluorescent(z,x,"emergency");
     if(fixtureIndex%3===1){
-      addRunFluorescent(z-3,(fixtureIndex%2===0?-1:1)*(runWidth/2-.68),"emergency");
+      addRunFluorescent(z-3,(fixtureIndex%2===0?-1:1)*(runWidth/2-.7),"alarm");
     }
     fixtureIndex++;
+  }
+  const wardLabels=["WARD A / 101","ICU // RESTRICTED","NURSE STATION","SURGICAL WARD","WARD B / 204","EMERGENCY ROUTE"];
+  let panelIndex=0;
+  for(let z=12;z>runEnd+20;z-=37+rng()*12){
+    const side=panelIndex%2===0?-1:1;
+    const plate=new THREE.Mesh(new THREE.BoxGeometry(.13,.54,.84),new THREE.MeshStandardMaterial({color:0x313b39,metalness:.32,roughness:.7}));
+    plate.position.set(side*(runWidth/2-.29),1.82,z);scene.add(plate);
+    const display=new THREE.Mesh(new THREE.PlaneGeometry(.72,.25),makeRunSign(wardLabels[panelIndex%wardLabels.length],"#ffaaa0"));
+    display.position.set(side*(runWidth/2-.205),2.55,z);display.rotation.y=-side*Math.PI/2;scene.add(display);
+    panelIndex++;
   }
   // Narrow ceiling utility trays, vents, and structural cross-members break up the long perspective.
   const industrial=new THREE.MeshStandardMaterial({color:0x171a19,metalness:.55,roughness:.64});
@@ -1586,12 +1687,12 @@ function buildRunStage(){
   }
   const hazardMetal=new THREE.MeshStandardMaterial({color:0x343633,metalness:.62,roughness:.46});
   const hazardWarning=new THREE.MeshStandardMaterial({color:0x6f211b,emissive:0xff2819,emissiveIntensity:1.3,roughness:.4});
-  const obstacleCount=32+extra*3;
+  const obstacleCount=58+extra*3;
   for(let i=0;i<obstacleCount;i++){
     const z=2-i*((runLength-74)/Math.max(1,obstacleCount-1)),side=i%2===0?-1:1;
     game.obstacles.push(addRunObstacle(z,side,i,rng));
   }
-  const hazardCount=7+extra;
+  const hazardCount=8+extra;
   for(let i=0;i<hazardCount;i++){
     const z=-12-i*((runLength-92)/Math.max(1,hazardCount-1));
     const kind=i%2===0?"falling-beam":"crossing-cart",group=new THREE.Group();
@@ -1617,9 +1718,9 @@ function buildRunStage(){
   // Level ! is a pure survival sprint. There are no signal fragments, relays, keys or battery pickups.
   game.exit=createExit(0,runEnd,0xff6154);
   spawnRunEnemies();
-  scene.add(new THREE.HemisphereLight(0x8e4a46,0x090405,.16));
-  const fill=new THREE.PointLight(0x5d1110,.55,72,2);fill.position.set(0,2.2,runEnd/2);scene.add(fill);
-  const exitGlow=new THREE.PointLight(0xff2c20,1.1,18,2);exitGlow.position.set(0,2,runEnd+4);scene.add(exitGlow);
+  scene.add(new THREE.HemisphereLight(0xd57872,0x090304,.19));
+  const fill=new THREE.PointLight(0xff1712,.92,82,2);fill.position.set(0,2.35,runEnd/2);scene.add(fill);
+  const exitGlow=new THREE.PointLight(0xff281e,1.35,20,2);exitGlow.position.set(0,2,runEnd+4);scene.add(exitGlow);
 }
 function startGame(stage,multiplayer){
   if(!renderer||!scene)return toast("3Dエンジンがまだ準備できていません。");
@@ -2147,7 +2248,7 @@ function updateGame(dt){
   const crouch=!runMode&&(keys.ControlLeft||keys.ControlRight);
   if(runMode){game.stamina=100;game.exhausted=false;}
   const sprint=!game.downed&&(runMode||(sprintInput&&game.stamina>0));
-  let speed=game.downed?1.05:runMode?(8.4+runDrive*5.6):(crouch?2.35:sprint?9.25:5.25);
+  let speed=game.downed?1.05:runMode?(9.8+runDrive*4.4):(crouch?2.35:sprint?9.25:5.25);
   if(game.abilityTime>0&&!runMode){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0&&!runMode){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.dust)game.dust.rotation.y+=dt*.004;
@@ -2268,7 +2369,8 @@ function updateGame(dt){
     const dx=tx-m.x,dz=tz-m.z,dist=Math.hypot(dx,dz);
     group.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
     const difficulty=game.stage==="level-37"?1.82:2.15;
-    let base=(game.levelBang?(7.6+runDrive*5.5):chasing?difficulty+(game.fuses>=3?.3:0):.76)*game.threatScale*enemy.speed;
+    const runThreatScale=game.levelBang?Math.min(game.threatScale||1,1.12):game.threatScale;
+    let base=(game.levelBang?(5.25+runDrive*4.35):chasing?difficulty+(game.fuses>=3?.3:0):.76)*runThreatScale*enemy.speed;
     if(enemy.kind==="crawler")base*=.84+.3*(.5+.5*Math.sin(monsterTime*.8));
     if(enemy.kind==="hollow")base*=.78+.16*Math.sin(monsterTime*.42);
     if(enemy.kind==="warden")base*=.92;
