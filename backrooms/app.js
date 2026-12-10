@@ -46,6 +46,48 @@ const keys = Object.create(null), remotes = new Map();
 const RUN_SONG_BPM=158;
 const RUN_SONG_BEAT_MS=60000/RUN_SONG_BPM;
 let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false,runTrackWidgetReady=false,runTrackWidgetFailed=false,runTrackWidgetReadyTimer=null;
+let runWaveformSamples=null,runWaveformLoading=false;
+function loadRunTrackWaveform(){
+  if(runWaveformSamples||runWaveformLoading||!runTrackWidgetReady||!runTrackWidget)return;
+  runWaveformLoading=true;
+  try{
+    runTrackWidget.getCurrentSound(sound=>{
+      const url=sound?.waveform_url;
+      if(!url){runWaveformLoading=false;return;}
+      const img=new Image();img.crossOrigin="anonymous";
+      img.onload=()=>{
+        try{
+          const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+          const width=Math.min(2048,Math.max(256,img.naturalWidth||img.width));
+          const height=Math.min(256,Math.max(32,img.naturalHeight||img.height));
+          canvas.width=width;canvas.height=height;ctx.drawImage(img,0,0,width,height);
+          const pixels=ctx.getImageData(0,0,width,height).data,raw=new Float32Array(width);
+          for(let x=0;x<width;x++){
+            let occupied=0,energy=0;
+            for(let y=0;y<height;y++){
+              const k=(y*width+x)*4,a=pixels[k+3]/255;
+              if(a>.12){occupied++;energy+=a;}
+            }
+            raw[x]=Math.max(occupied/height,energy/height);
+          }
+          const sorted=Array.from(raw).sort((a,b)=>a-b),scale=Math.max(.025,sorted[Math.floor(sorted.length*.94)]||0);
+          runWaveformSamples=Array.from(raw,v=>Math.min(1,v/scale));
+        }catch(error){runWaveformSamples=null;}
+        runWaveformLoading=false;
+      };
+      img.onerror=()=>{runWaveformLoading=false;};
+      img.src=url;
+    });
+  }catch(error){runWaveformLoading=false;}
+}
+function getRunWaveformLevel(progress){
+  if(!runWaveformSamples?.length)return null;
+  const samples=runWaveformSamples,n=samples.length,center=Math.max(0,Math.min(n-1,Math.floor(progress*(n-1))));
+  const radius=Math.max(2,Math.floor(n*.009));
+  let sum=0,peak=0,count=0;
+  for(let i=Math.max(0,center-radius);i<=Math.min(n-1,center+radius);i++){sum+=samples[i];peak=Math.max(peak,samples[i]);count++;}
+  return Math.min(1,Math.max(sum/Math.max(1,count)*1.7,peak*.72));
+}
 
 const toast = (message, ms=2800) => {
   const el=$("toast"); el.textContent=message; el.classList.remove("hidden");
@@ -1285,8 +1327,11 @@ function updateRunMusicSync(dt){
   // Drive the hospital lighting from the track's timed intensity/chorus curve and beat clock.
   const drive=THREE.MathUtils.clamp((game.runIntensity-.82)/.8,0,1);
   const beatHit=Math.max(0,sync.beatPulse||0);
-  const chorus=THREE.MathUtils.smoothstep(drive,.22,.88);
-  game.runRedPulse=THREE.MathUtils.damp(game.runRedPulse||0,THREE.MathUtils.clamp(chorus*.9+beatHit*.18,0,1),5.5,dt);
+  const chorus=THREE.MathUtils.smoothstep(drive,.12,.62);
+  const waveformLevel=sync.playing&&!sync.manual?getRunWaveformLevel(sync.progress):null;
+  const audioLevel=waveformLevel===null?chorus:THREE.MathUtils.clamp((waveformLevel-.12)/.62,0,1);
+  game.runAudioLevel=THREE.MathUtils.damp(game.runAudioLevel||0,audioLevel, waveformLevel===null?3.5:10,dt);
+  game.runRedPulse=THREE.MathUtils.damp(game.runRedPulse||0,THREE.MathUtils.clamp(Math.max(chorus*.55,game.runAudioLevel*.98)+beatHit*.12,0,1),5.5,dt);
   game.runLightThrob=THREE.MathUtils.damp(game.runLightThrob||0,Math.max(beatHit,chorus*.38),8,dt);
   if(game.sceneRedWash){
     const base=new THREE.Color(0x080203),red=new THREE.Color(0x260306);
@@ -1479,6 +1524,7 @@ function initRunTrackWidget(){
       const handleReady=()=>{
         if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
         runTrackWidgetReady=true;runTrackWidgetFailed=false;
+        runWaveformSamples=null;runWaveformLoading=false;loadRunTrackWaveform();
         try{runTrackWidget.setVolume(78);}catch(error){}
         runTrackWidget.getDuration(duration=>{
           if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
@@ -2426,8 +2472,9 @@ function updateGame(dt){
     }
     const beatLift=game.levelBang?Math.max(0,game.trackSync?.beatPulse||0)*(.38+runDrive*.82):0;
     const musicWave=game.levelBang&&game.trackSync?.playing?Math.pow(Math.max(0,Math.sin(((game.trackSync.positionMs||0)/RUN_SONG_BEAT_MS)*Math.PI*2)),8)*(.08+runDrive*.42):0;
-    const chorus=game.levelBang&&game.trackSync?.playing?THREE.MathUtils.smoothstep(runDrive,.22,.88):0;
-    const redMix=game.levelBang?THREE.MathUtils.clamp(chorus*.88+beatLift*.22+(game.runAlarmPulse||0)*.12,0,1):0;
+    const chorus=game.levelBang&&game.trackSync?.playing?THREE.MathUtils.smoothstep(runDrive,.12,.62):0;
+    const audioRed=game.levelBang?Math.max(chorus*.55,game.runAudioLevel||0):0;
+    const redMix=game.levelBang?THREE.MathUtils.clamp(audioRed*.98+beatLift*.12+(game.runAlarmPulse||0)*.1,0,1):0;
     const blackout=game.levelBang&&game.powerBlackout>0?.025:1;
     const musicPulse=1+beatLift+musicWave+chorus*.32;
     if(o.light){
