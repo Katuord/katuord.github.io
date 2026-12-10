@@ -1162,9 +1162,24 @@ function updateRunMusicSync(dt){
     sync.positionMs=sync.durationMs?Math.min(sync.durationMs,sync.remotePositionMs+elapsed):sync.remotePositionMs+elapsed;
     sync.progress=sync.durationMs?Math.max(0,Math.min(1,sync.positionMs/sync.durationMs)):sync.progress;
   }else if(sync.playing&&!sync.remoteAuthoritative&&!sync.audioFinished){
-    const actualPosition=(!sync.manual&&runTrackWidgetReady&&runTrackWidget)?runTrackWidget.getCurrentTime():0;
-    sync.positionMs=Number.isFinite(actualPosition)&&actualPosition>0?actualPosition:(sync.positionMs||0)+dt*1000;
-    sync.progress=sync.durationMs?Math.max(0,Math.min(1,sync.positionMs/sync.durationMs)):0;
+    if(sync.manual||!runTrackWidgetReady||!runTrackWidget){
+      sync.positionMs=(sync.positionMs||0)+dt*1000;
+      sync.progress=sync.durationMs?Math.max(0,Math.min(1,sync.positionMs/sync.durationMs)):0;
+    }else{
+      const now=performance.now();
+      if(!sync.positionQueryPending&&now-(sync.positionPollAt||0)>=350){
+        sync.positionQueryPending=true;sync.positionPollAt=now;
+        runTrackWidget.getPosition(position=>{
+          sync.positionQueryPending=false;
+          if(game?.trackSync!==sync||!sync.playing||sync.remoteAuthoritative)return;
+          const value=Number(position);
+          if(Number.isFinite(value)&&value>=0){
+            sync.positionMs=value;
+            sync.progress=sync.durationMs?Math.max(0,Math.min(1,value/sync.durationMs)):sync.progress;
+          }
+        });
+      }
+    }
     if(sync.durationMs&&sync.positionMs>=sync.durationMs){
       sync.positionMs=sync.durationMs;sync.progress=1;sync.finished=true;sync.audioFinished=true;
       setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");broadcastRunMusicSync(true);
@@ -1386,6 +1401,7 @@ function initRunTrackWidget(){
         if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
         const state=game.trackSync;
         if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
+        state.lastProgressAt=performance.now();
         if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
         else if(state.durationMs)state.progress=Math.max(0,Math.min(1,state.positionMs/state.durationMs));
         refreshRunTrackMeta();
@@ -1394,6 +1410,7 @@ function initRunTrackWidget(){
         if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
         const state=game.trackSync;
         if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
+        state.lastProgressAt=performance.now();
         if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
         state.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>state.progress);
         if(state.cueIndex<0)state.cueIndex=RUN_MUSIC_CUES.length;
