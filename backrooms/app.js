@@ -1028,112 +1028,35 @@ function setRunTrackStatus(message){
   const el=$("run-track-status");if(el)el.textContent=message;
 }
 function loadRunTrackApi(){
-  if(window.YT?.Player)return Promise.resolve(window.YT);
+  if(window.SC?.Widget)return Promise.resolve(window.SC);
   if(runTrackApiPromise)return runTrackApiPromise;
   runTrackApiPromise=new Promise((resolve,reject)=>{
-    let settled=false;
-    const finish=error=>{
-      if(settled)return;settled=true;
-      if(error)reject(error);
-      else if(window.YT?.Player)resolve(window.YT);
-      else reject(new Error("YouTube IFrame API unavailable"));
-    };
-    const previous=window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady=()=>{
-      try{if(typeof previous==="function")previous();}catch(error){console.warn("Previous YouTube API callback:",error);}
-      finish();
-    };
     const script=document.createElement("script");
-    script.src="https://www.youtube.com/iframe_api";
+    script.src="https://w.soundcloud.com/player/api.js";
     script.async=true;
-    script.onload=()=>{if(window.YT?.Player)finish();};
-    script.onerror=()=>finish(new Error("YouTube IFrame API could not load"));
+    script.onload=()=>{
+      if(window.SC?.Widget)resolve(window.SC);
+      else reject(new Error("SoundCloud Widget API did not initialize"));
+    };
+    script.onerror=()=>reject(new Error("SoundCloud Widget API could not load"));
     document.head.appendChild(script);
-    setTimeout(()=>finish(new Error("YouTube IFrame API timeout")),15000);
   }).catch(error=>{runTrackApiPromise=null;throw error;});
   return runTrackApiPromise;
 }
-function createRunTrackWidget(YT){
+function createRunTrackWidget(SC){
   if(runTrackWidget)return runTrackWidget;
-  const listeners=new Map();
-  const dispatch=(name,event={})=>{
-    (listeners.get(name)||[]).forEach(fn=>{try{fn(event);}catch(error){console.error("Run soundtrack event:",error);}});
-  };
-  const player=new YT.Player("run-youtube-player",{
-    width:"320",height:"240",videoId:"ClzWGt9JjLU",
-    playerVars:{
-      autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,
-      modestbranding:1,playsinline:1,rel:0,origin:window.location.origin
-    },
-    events:{
-      onReady:event=>{
-        if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
-        runTrackWidgetReady=true;runTrackWidgetFailed=false;
-        try{
-          const iframe=event.target.getIframe?.();
-          iframe?.setAttribute("allow","autoplay; encrypted-media; picture-in-picture");
-          iframe?.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
-          event.target.setVolume(88);
-        }catch(error){}
-        dispatch("READY",event);
-        if(game?.levelBang){
-          const button=$("run-pause-resume");
-          if(button){button.disabled=false;button.textContent=game.multiplayer&&!isHost?"▶　同期して再生":"▶　音楽を再生して開始";}
-          setRunFallbackAvailable(false);
-          setRunTrackStatus(game.multiplayer&&!isHost?"PLAYER READY // WAIT FOR HOST":"PLAYER READY // PRESS START");
-        }
-      },
-      onStateChange:event=>{
-        if(event.data===YT.PlayerState.PLAYING)dispatch("PLAY",event);
-        else if(event.data===YT.PlayerState.PAUSED)dispatch("PAUSE",event);
-        else if(event.data===YT.PlayerState.ENDED)dispatch("FINISH",event);
-      },
-      onError:event=>{
-        if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
-        runTrackWidgetReady=false;runTrackWidgetFailed=true;
-        console.warn("YouTube soundtrack player error:",event.data);
-        dispatch("ERROR",event);
-      },
-      onAutoplayBlocked:event=>{
-        runTrackWidgetFailed=true;
-        console.warn("YouTube blocked scripted playback; the player remains ready for a direct retry.");
-        dispatch("AUTOPLAY_BLOCKED",event);
-      }
-    }
-  });
-  runTrackWidget={
-    raw:player,
-    bind(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);},
-    play(){if(!runTrackWidgetReady)return false;player.playVideo();return true;},
-    pause(){if(!runTrackWidgetReady)return false;player.pauseVideo();return true;},
-    seekTo(ms){if(!runTrackWidgetReady)return false;player.seekTo(Math.max(0,Number(ms)||0)/1000,true);return true;},
-    isPaused(callback){if(typeof callback==="function")callback(!runTrackWidgetReady||player.getPlayerState()!==YT.PlayerState.PLAYING);},
-    getDuration(callback){const value=runTrackWidgetReady?Number(player.getDuration())*1000:0;if(typeof callback==="function")callback(value);},
-    getCurrentTime(){return runTrackWidgetReady?Number(player.getCurrentTime())*1000:0;},
-    setVolume(value){if(runTrackWidgetReady)player.setVolume(Math.max(0,Math.min(100,Number(value)||0)));},
-    getPlayerState(){return runTrackWidgetReady?player.getPlayerState():-1;}
-  };
-  runTrackWidgetReadyTimer=setTimeout(()=>{
-    if(!runTrackWidgetReady){
-      runTrackWidgetFailed=true;
-      if(game?.levelBang&&gameActive){
-        setRunFallbackAvailable(!game.multiplayer||isHost);
-        setRunPauseScreen(true,"音楽プレイヤーの読み込みが完了しません。再読み込みするか、音楽なしで開始できます。");
-        setRunTrackStatus("PLAYER READY TIMEOUT // FALLBACK AVAILABLE");
-      }
-    }
-  },12000);
+  const frame=$("run-track-frame");
+  if(!frame)throw new Error("SoundCloud iframe is missing");
+  frame.setAttribute("allow","autoplay");
+  runTrackWidget=SC.Widget(frame);
   return runTrackWidget;
 }
 function prewarmRunTrackWidget(){
-  loadRunTrackApi().then(createRunTrackWidget).catch(error=>{
-    console.warn("YouTube soundtrack API unavailable:",error);
+  // Preload only the API. Create the widget when Level ! opens so READY can never
+  // fire before the game has attached its listeners.
+  loadRunTrackApi().catch(error=>{
     runTrackWidgetFailed=true;
-    if(game?.levelBang&&gameActive){
-      setRunFallbackAvailable(!game.multiplayer||isHost);
-      setRunPauseScreen(true,"音楽プレイヤーを読み込めません。再読み込みするか、音楽なしで逃走を開始できます。");
-      setRunTrackStatus("PLAYER API ERROR // FALLBACK AVAILABLE");
-    }
+    console.warn("SoundCloud Widget API preload:",error);
   });
 }
 function refreshRunTrackMeta(){
@@ -1307,107 +1230,82 @@ function resumeRunSequence(){
   const sync=game.trackSync;
   if(game.multiplayer&&!isHost){
     if(!sync.remoteAuthoritative||!sync.started||!sync.playing){
-      setRunPauseScreen(true,sync.started?"ホストが音楽を一時停止しています。再開されるまでお待ちください。":"ホストがRUN FOR YOUR LIFEを開始するまでお待ちください。");
+      setRunPauseScreen(true,sync.started
+        ?"ホストが音楽を一時停止しています。再開されるまでお待ちください。"
+        :"ホストがRUN FOR YOUR LIFEを開始するまでお待ちください。");
       setRunTrackStatus(sync.started?"HOST // TRACK PAUSED":"HOST // WAITING TO START");
       return;
     }
-    if(runTrackWidget&&runTrackWidgetReady){
-      try{runTrackWidget.seekTo(sync.remotePositionMs||0);runTrackWidget.play();setRunTrackStatus("LOCAL AUDIO // RESYNC REQUESTED");}
-      catch(error){setRunTrackStatus("LOCAL AUDIO UNAVAILABLE // HOST TIMELINE ACTIVE");}
-    }else{
-      setRunTrackStatus("HOST TIMELINE ACTIVE // LOCAL AUDIO LOADING");
-      const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　同期して再生";}
-      setRunPauseScreen(true,"ホストは逃走中です。音声プレイヤーの準備ができたらボタンで音楽を同期してください。");
+    if(!runTrackWidget||!runTrackWidgetReady){
+      setRunPauseScreen(true,"ホストは逃走中です。SoundCloudの準備ができたらボタンを押して音楽を同期してください。");
+      setRunTrackStatus("HOST LIVE // SOUNDCLOUD PLAYER PREPARING");
+      return;
     }
-    if(runTrackWidget&&runTrackWidgetReady)setRunPauseScreen(false);
+    try{
+      sync.localAudioRequested=true;
+      runTrackWidget.seekTo(sync.remotePositionMs||0);
+      runTrackWidget.play();
+      setRunTrackStatus("SOUNDCLOUD // SYNCING TO HOST");
+    }catch(error){
+      sync.localAudioRequested=false;
+      setRunTrackStatus("LOCAL AUDIO ERROR // HOST RUN CONTINUES");
+    }
     return;
   }
   if(sync.playing){
     gamePaused=false;setRunPauseScreen(false);return;
   }
   if(sync.audioFinished||sync.finished){
-    sync.playing=true;sync.started=true;gamePaused=false;setRunFallbackAvailable(false);setRunPauseScreen(false);
-    setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");broadcastRunMusicSync(true);refreshRunTrackMeta();return;
+    sync.playing=true;sync.started=true;gamePaused=false;
+    setRunFallbackAvailable(false);setRunPauseScreen(false);
+    setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
+    broadcastRunMusicSync(true);refreshRunTrackMeta();return;
   }
   if(sync.manual){
     sync.playing=true;sync.started=true;sync.finished=false;sync.audioFinished=false;
     gamePaused=false;setRunFallbackAvailable(false);setRunPauseScreen(false);
     setRunTrackStatus("MANUAL CLOCK // RESUMED");
-    broadcastRunMusicSync(true);refreshRunTrackMeta();
-    return;
+    broadcastRunMusicSync(true);refreshRunTrackMeta();return;
   }
   if(!runTrackWidget||!runTrackWidgetReady){
-    setRunTrackStatus(runTrackWidgetFailed?"PLAYER UNAVAILABLE // USE FALLBACK":"PLAYER PREPARING // TRY AGAIN");
-    setRunPauseScreen(true,runTrackWidgetFailed
-      ?"音楽を読み込めませんでした。音楽なしで開始するか、ページを再読み込みしてください。"
-      :"音楽プレイヤーを準備しています。準備完了後、もう一度ボタンを押してください。");
-    setRunFallbackAvailable(runTrackWidgetFailed&&(!game.multiplayer||isHost));
+    const message=runTrackWidgetFailed
+      ?"SoundCloudを読み込めません。もう一度試すか、音楽なしで開始できます。"
+      :"SoundCloudプレイヤーを準備しています。準備完了後、もう一度ボタンを押してください。";
+    setRunTrackStatus(runTrackWidgetFailed?"SOUNDCLOUD ERROR // RETRY":"SOUNDCLOUD // PREPARING");
+    setRunPauseScreen(true,message);
+    setRunFallbackAvailable(runTrackWidgetFailed);
+    const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudを再試行";}
     return;
   }
   if(game.runStartQueued)return;
   game.runStartQueued=true;
   const startButton=$("run-pause-resume");
   if(startButton){startButton.disabled=true;startButton.textContent="再生を開始しています...";}
-  setRunPauseScreen(true,"音楽の再生を開始しています。音が始まるまで少しお待ちください。");
-  setRunTrackStatus("REQUESTING SOUNDTRACK // PLAY");
-  if(runTrackWidget){
-    try{
-      if(!runTrackWidget.play())throw new Error("Player is not ready");
-      clearRunStartWatchdog();
-      game.runStartWatchdog=setTimeout(()=>{
-        if(game?.levelBang&&gameActive&&game.runStartQueued&&!game.trackSync?.playing){
-          game.runStartQueued=false;
-          const startButton=$("run-pause-resume");if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再試行";}
-          setRunFallbackAvailable(true);
-          setRunPauseScreen(true,"音楽プレイヤーから再生確認が届きません。もう一度試すか、音楽なしで逃走を開始できます。");
-          setRunTrackStatus("PLAYBACK TIMEOUT // FALLBACK AVAILABLE");
-        }
-      },9000);
-      try{
-        runTrackWidget.isPaused(paused=>{
-          if(paused===false&&game?.levelBang&&gameActive&&game.runStartQueued&&game.trackSync){
-            const state=game.trackSync;
-            game.runStartQueued=false;clearRunStartWatchdog();
-            state.manual=false;state.remoteAuthoritative=false;state.audioFinished=false;
-            state.started=true;state.playing=true;state.finished=false;gamePaused=false;
-            const button=$("run-pause-resume");if(button)button.disabled=false;
-            setRunFallbackAvailable(false);setRunPauseScreen(false);
-            setRunTrackStatus("LIVE // RUN FOR YOUR LIFE");
-            broadcastRunMusicSync(true);refreshRunTrackMeta();
-          }
-        });
-      }catch(error){}
-    }catch(error){
-      clearRunStartWatchdog();game.runStartQueued=false;
-      const startButton=$("run-pause-resume");if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再試行";}
-      setRunFallbackAvailable(true);
-      setRunPauseScreen(true,"音楽を開始できませんでした。再試行するか、音楽なしで逃走を開始してください。");
-      setRunTrackStatus("PLAY REQUEST FAILED // FALLBACK AVAILABLE");
-      toast("動画プレイヤーの再生を開始できませんでした。",3500);
-    }
-    return;
-  }
-  loadRunTrackApi().then(()=>{
-    if(!game?.levelBang||!gameActive)return;
-    if(!runTrackWidget)initRunTrackWidget();
-  }).catch(error=>{
-    console.warn("YouTube IFrame API unavailable:",error);
+  setRunPauseScreen(true,"SoundCloudの音楽を開始しています...");
+  setRunTrackStatus("SOUNDCLOUD // REQUESTING PLAYBACK");
+  try{
+    // play() is called directly from the button/Space interaction so the browser
+    // can recognize the user's gesture for the cross-origin audio iframe.
+    runTrackWidget.play();
+    clearRunStartWatchdog();
+    game.runStartWatchdog=setTimeout(()=>{
+      if(game?.levelBang&&gameActive&&game.runStartQueued&&!game.trackSync?.playing){
+        game.runStartQueued=false;
+        const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudを再試行";}
+        setRunFallbackAvailable(true);
+        setRunPauseScreen(true,"SoundCloudから再生開始の応答がありません。再試行するか、音楽なしで逃走を開始できます。");
+        setRunTrackStatus("SOUNDCLOUD PLAY TIMEOUT // FALLBACK AVAILABLE");
+      }
+    },12000);
+  }catch(error){
     clearRunStartWatchdog();game.runStartQueued=false;
-    const startButton=$("run-pause-resume");if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再試行";}
+    const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudを再試行";}
     setRunFallbackAvailable(true);
-    setRunPauseScreen(true,"音楽プレイヤーを読み込めません。音楽なしモードなら逃走を開始できます。");
-    setRunTrackStatus("SOUNDCLOUD UNAVAILABLE // FALLBACK READY");
-  });
-  clearRunStartWatchdog();
-  game.runStartWatchdog=setTimeout(()=>{
-    if(game?.levelBang&&gameActive&&game.runStartQueued&&!game.trackSync?.playing){
-      game.runStartQueued=false;
-      const startButton=$("run-pause-resume");if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再試行";}
-      setRunFallbackAvailable(true);
-      setRunPauseScreen(true,"音楽プレイヤーの準備に時間がかかっています。音楽なしモードでもプレイできます。");
-      setRunTrackStatus("PLAYER INIT TIMEOUT // FALLBACK AVAILABLE");
-    }
-  },9000);
+    setRunPauseScreen(true,"SoundCloudの再生を開始できませんでした。もう一度試してください。");
+    setRunTrackStatus("SOUNDCLOUD PLAY REQUEST FAILED");
+    toast("SoundCloudの再生を開始できませんでした。",3500);
+    console.warn("SoundCloud play request:",error);
+  }
 }
 function initRunTrackWidget(){
   const panel=$("run-track-panel");
@@ -1415,76 +1313,89 @@ function initRunTrackWidget(){
   panel.classList.remove("hidden");
   panel.setAttribute("aria-hidden","true");
   const startButton=$("run-pause-resume");
-  if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再生して開始";}
+  if(startButton){startButton.disabled=false;startButton.textContent="▶　SoundCloudで再生";}
   setRunFallbackAvailable(runTrackWidgetFailed&&(!game.multiplayer||isHost));
   setRunPauseScreen(true,runTrackWidgetFailed
-    ?"YouTubeプレイヤーの読み込みに問題があります。再試行するか、音楽なしで逃走を開始できます。"
-    :"下のボタンを押すと音楽の再生を開始します。");
+    ?"SoundCloudを読み込めませんでした。再試行するか、音楽なしで開始できます。"
+    :"ボタンを押すとSoundCloudの音楽を再生して逃走を開始します。");
   const sync=game.trackSync;
-  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"YOUTUBE PLAYER // PREPARING");
+  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // PREPARING");
   refreshRunTrackMeta();
-  loadRunTrackApi().then(YT=>{
-    createRunTrackWidget(YT);
+  loadRunTrackApi().then(SC=>{
+    createRunTrackWidget(SC);
     if(!runTrackWidgetBound){
-      const E={READY:"READY",PLAY:"PLAY",PAUSE:"PAUSE",FINISH:"FINISH",ERROR:"ERROR",AUTOPLAY_BLOCKED:"AUTOPLAY_BLOCKED"};
-      const handlePlayerReady=()=>{
-        runTrackWidgetReady=true;
+      const E=SC.Widget.Events;
+      const handleReady=()=>{
+        if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
+        runTrackWidgetReady=true;runTrackWidgetFailed=false;
+        try{runTrackWidget.setVolume(78);}catch(error){}
         runTrackWidget.getDuration(duration=>{
           if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
           refreshRunTrackMeta();
-          if(game?.levelBang){
-            const button=$("run-pause-resume");
-            if(button){button.disabled=false;button.textContent=game.multiplayer&&!isHost?"▶　同期して再生":"▶　音楽を再生して開始";}
-            setRunFallbackAvailable(false);
-            setRunTrackStatus(game.trackSync?.manual?"MANUAL CLOCK // NO EXTERNAL AUDIO":game.multiplayer&&!isHost?"READY // WAIT FOR HOST":"READY // PRESS START");
-          }
         });
-        try{runTrackWidget.setVolume(88);}catch(error){}
+        const button=$("run-pause-resume");
+        if(button){
+          button.disabled=false;
+          button.textContent=game.multiplayer&&!isHost?"▶　SoundCloudを同期":"▶　SoundCloudで再生";
+        }
+        setRunFallbackAvailable(false);
+        setRunTrackStatus(game.trackSync?.manual?"MANUAL CLOCK // NO EXTERNAL AUDIO":"READY // SOUNDCLOUD PLAY");
       };
-      runTrackWidget.bind(E.READY,handlePlayerReady);
-      if(runTrackWidgetReady)handlePlayerReady();
+      runTrackWidget.bind(E.READY,handleReady);
       runTrackWidget.bind(E.PLAY,()=>{
         if(!game?.levelBang||!game.trackSync||!gameActive)return;
         const state=game.trackSync;
         runTrackWidgetReady=true;runTrackWidgetFailed=false;
-        if(state.manual){try{runTrackWidget.pause();}catch(error){}return;}
-        game.runStartQueued=false;clearRunStartWatchdog();
+        clearRunStartWatchdog();game.runStartQueued=false;
+        if(state.manual){
+          try{runTrackWidget.pause();}catch(error){}
+          return;
+        }
         if(game.multiplayer&&!isHost){
-          state.localAudioPlaying=true;
-          if(state.remoteAuthoritative&&!state.manual&&Number(state.remotePositionMs)>0){
-            try{runTrackWidget.seekTo(state.remotePositionMs);}catch(e){}
-          }
-          if(!state.remoteAuthoritative)setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST SYNC");
-          else setRunTrackStatus("HOST SYNC // YOUTUBE AUDIO PLAYING");
+          state.localAudioPlaying=true;state.localAudioRequested=false;
+          gamePaused=false;setRunPauseScreen(false);
+          setRunTrackStatus("SOUNDCLOUD AUDIO // HOST SYNC");
           return;
         }
         state.manual=false;state.remoteAuthoritative=false;state.localAudioRequested=false;state.audioFinished=false;
         state.started=true;state.playing=true;state.finished=false;gamePaused=false;
         const button=$("run-pause-resume");if(button)button.disabled=false;
-        setRunFallbackAvailable(false);
-        setRunPauseScreen(false);
-        setRunTrackStatus("LIVE // SOUNDTRACK SYNCHRONIZED");
+        setRunFallbackAvailable(false);setRunPauseScreen(false);
+        setRunTrackStatus("LIVE // SOUNDCLOUD PLAYING");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidget.bind(E.PAUSE,()=>{
         if(!game?.levelBang||!game.trackSync||!gameActive)return;
-        if(game.trackSync.manual){
-          game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;
-          return;
-        }
-        if(game.trackSync.audioFinished){
-          setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
-          return;
-        }
+        const state=game.trackSync;
+        if(state.manual){state.localAudioPlaying=false;state.localAudioRequested=false;return;}
+        if(state.audioFinished){setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");return;}
         if(game.multiplayer&&!isHost){
-          if(game.trackSync){game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;}
+          state.localAudioPlaying=false;state.localAudioRequested=false;
           return;
         }
-        game.trackSync.playing=false;gamePaused=true;
-        const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　再生して再開";}
+        state.playing=false;gamePaused=true;
+        const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudを再開";}
         setRunPauseScreen(true);
         setRunTrackStatus("TRACK PAUSED // PRESS SPACE TO RESUME");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
+      });
+      runTrackWidget.bind(E.PLAY_PROGRESS,event=>{
+        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
+        const state=game.trackSync;
+        if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
+        if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
+        else if(state.durationMs)state.progress=Math.max(0,Math.min(1,state.positionMs/state.durationMs));
+        refreshRunTrackMeta();
+      });
+      runTrackWidget.bind(E.SEEK,event=>{
+        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
+        const state=game.trackSync;
+        if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
+        if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
+        state.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>state.progress);
+        if(state.cueIndex<0)state.cueIndex=RUN_MUSIC_CUES.length;
+        state.beatIndex=Math.floor((state.positionMs||0)/RUN_SONG_BEAT_MS);
+        refreshRunTrackMeta();broadcastRunMusicSync(true);
       });
       runTrackWidget.bind(E.FINISH,()=>{
         if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
@@ -1495,73 +1406,55 @@ function initRunTrackWidget(){
         setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
-      runTrackWidget.bind(E.AUTOPLAY_BLOCKED,()=>{
-        if(!game?.levelBang||!gameActive)return;
-        game.runStartQueued=false;clearRunStartWatchdog();runTrackWidgetReady=true;runTrackWidgetFailed=true;
-        const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　再生をもう一度試す";}
-        if(game.multiplayer&&!isHost){
-          if(game.trackSync){
-            game.trackSync.localAudioPlaying=false;game.trackSync.localAudioRequested=false;
-          }
-          if(game.trackSync?.remoteAuthoritative&&game.trackSync.playing){
-            gamePaused=false;
-            const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　音楽を再生して同期";}
-            setRunPauseScreen(true,"ホストは逃走中です。ボタンを押して、この端末の音楽を同期してください。");
-            setRunTrackStatus("HOST RUNNING // PRESS TO SYNC AUDIO");
-          }else{
-            setRunPauseScreen(true,"ホストの開始を待っています。開始後にボタンで音楽を同期できます。");
-            setRunTrackStatus("LOCAL AUTOPLAY BLOCKED // WAIT FOR HOST");
-          }
-          return;
-        }
-        game.trackSync.playing=false;gamePaused=true;
-        setRunFallbackAvailable(true);
-        setRunPauseScreen(true,"ブラウザが自動再生を止めました。もう一度再生ボタンを押してください。音楽なしでも開始できます。");
-        setRunTrackStatus("AUTOPLAY BLOCKED // PRESS PLAY AGAIN");
-        broadcastRunMusicSync(true);refreshRunTrackMeta();
-      });
       runTrackWidget.bind(E.ERROR,()=>{
         if(!game?.levelBang||!gameActive)return;
-        game.runStartQueued=false;clearRunStartWatchdog();runTrackWidgetReady=false;runTrackWidgetFailed=true;
-        const startButton=$("run-pause-resume");if(startButton){startButton.disabled=false;startButton.textContent="▶　音楽を再試行";}
+        clearRunStartWatchdog();game.runStartQueued=false;
+        runTrackWidgetReady=false;runTrackWidgetFailed=true;
+        const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudを再試行";}
         if(game.multiplayer&&!isHost){
-          const sync=game.trackSync;
-          sync.localAudioPlaying=false;sync.localAudioRequested=false;
-          if(sync.remoteAuthoritative&&sync.playing){
+          const state=game.trackSync;
+          state.localAudioPlaying=false;state.localAudioRequested=false;
+          if(state.remoteAuthoritative&&state.playing){
             gamePaused=false;setRunPauseScreen(false);
-            setRunTrackStatus("LOCAL PLAYER ERROR // HOST RUN CONTINUES");
+            setRunTrackStatus("LOCAL AUDIO ERROR // HOST RUN CONTINUES");
           }else{
-            setRunPauseScreen(true,"ホストの開始を待っています。音声はこの端末で再生できませんが、ホストの進行に同期します。");
-            setRunTrackStatus("LOCAL AUDIO ERROR // WAIT FOR HOST");
+            setRunPauseScreen(true,"ホストの開始を待っています。");
+            setRunTrackStatus("LOCAL SOUNDCLOUD ERROR // WAIT FOR HOST");
           }
           return;
         }
         game.trackSync.playing=false;gamePaused=true;
         setRunFallbackAvailable(true);
-        setRunPauseScreen(true,"YouTubeプレイヤーで音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
-        setRunTrackStatus("TRACK AUDIO ERROR // FALLBACK AVAILABLE");
+        setRunPauseScreen(true,"SoundCloudの音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
+        setRunTrackStatus("SOUNDCLOUD ERROR // FALLBACK AVAILABLE");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidgetBound=true;
+      runTrackWidgetReadyTimer=setTimeout(()=>{
+        if(!runTrackWidgetReady&&game?.levelBang&&gameActive){
+          runTrackWidgetFailed=true;
+          setRunFallbackAvailable(!game.multiplayer||isHost);
+          setRunPauseScreen(true,"SoundCloudプレイヤーの準備が完了しません。再読み込みするか、音楽なしで開始できます。");
+          setRunTrackStatus("SOUNDCLOUD READY TIMEOUT // FALLBACK AVAILABLE");
+        }
+      },15000);
     }
-    if(sync&&runTrackWidget&&runTrackWidgetReady){
+    if(runTrackWidgetReady){
       runTrackWidget.seekTo(0);
       runTrackWidget.getDuration(duration=>{
         if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
         refreshRunTrackMeta();
-        if(game?.levelBang&&game.multiplayer&&!isHost&&game.trackSync?.remoteAuthoritative&&game.trackSync.playing&&!game.trackSync.localAudioPlaying&&!game.trackSync.localAudioRequested){
-          game.trackSync.localAudioRequested=true;
-          try{runTrackWidget.seekTo(game.trackSync.remotePositionMs||0);runTrackWidget.play();}catch(error){game.trackSync.localAudioRequested=false;}
-        }
       });
     }
   }).catch(error=>{
-    console.warn("Run soundtrack sync unavailable:",error);
+    console.warn("SoundCloud Widget API unavailable:",error);
+    runTrackWidgetFailed=true;
     if(game?.levelBang&&gameActive){
       game.runStartQueued=false;clearRunStartWatchdog();
-      setRunFallbackAvailable(true);
-      setRunPauseScreen(true,"YouTubeプレイヤーを読み込めません。音楽なしモードなら逃走を開始できます。");
-      setRunTrackStatus("WIDGET API UNAVAILABLE // FALLBACK READY");
+      const button=$("run-pause-resume");if(button){button.disabled=false;button.textContent="▶　SoundCloudを再試行";}
+      setRunFallbackAvailable(!game.multiplayer||isHost);
+      setRunPauseScreen(true,"SoundCloudのプレイヤーAPIを読み込めません。再読み込みするか、音楽なしで逃走を開始できます。");
+      setRunTrackStatus("SOUNDCLOUD API ERROR // FALLBACK READY");
     }
   });
 }
