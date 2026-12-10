@@ -1331,12 +1331,14 @@ function updateRunMusicSync(dt){
   const waveformLevel=sync.playing&&!sync.manual?getRunWaveformLevel(sync.progress):null;
   const audioLevel=waveformLevel===null?chorus:THREE.MathUtils.clamp((waveformLevel-.12)/.62,0,1);
   game.runAudioLevel=THREE.MathUtils.damp(game.runAudioLevel||0,audioLevel, waveformLevel===null?3.5:10,dt);
-  game.runRedPulse=THREE.MathUtils.damp(game.runRedPulse||0,THREE.MathUtils.clamp(Math.max(chorus*.55,game.runAudioLevel*.98)+beatHit*.12,0,1),5.5,dt);
-  game.runLightThrob=THREE.MathUtils.damp(game.runLightThrob||0,Math.max(beatHit,chorus*.38),8,dt);
+  // Level ! stays visibly red even if the SoundCloud waveform image is blocked by CORS.
+  const redTarget=THREE.MathUtils.clamp(.76+Math.max(chorus,game.runAudioLevel||0)*.24+beatHit*.08,0,1);
+  game.runRedPulse=THREE.MathUtils.damp(game.runRedPulse??.76,redTarget,7.5,dt);
+  game.runLightThrob=THREE.MathUtils.damp(game.runLightThrob||0,Math.max(beatHit,chorus*.72),8,dt);
   if(game.sceneRedWash){
-    const base=new THREE.Color(0x080203),red=new THREE.Color(0x260306);
-    game.sceneRedWash.copy(base).lerp(red,game.runRedPulse*.72);
-    if(scene.fog?.color)scene.fog.color.copy(new THREE.Color(0x260608)).lerp(new THREE.Color(0x68090d),game.runRedPulse*.58);
+    const base=new THREE.Color(0x260407),red=new THREE.Color(0x8d0710);
+    game.sceneRedWash.copy(base).lerp(red,Math.max(.72,game.runRedPulse));
+    if(scene.fog?.color)scene.fog.color.copy(new THREE.Color(0x4a0509)).lerp(new THREE.Color(0x980b14),Math.max(.72,game.runRedPulse));
   }
   if(sync.manual)setRunTrackStatus("MANUAL CLOCK // "+RUN_SONG_BPM+" BPM");
   else if(sync.remoteAuthoritative)setRunTrackStatus(sync.finished?"TRACK COMPLETE // KEEP RUNNING":sync.localAudioPlaying?"HOST SYNC // SOUNDCLOUD PLAYING":"HOST SYNC // CLICK TO SYNC SOUNDCLOUD");
@@ -2306,7 +2308,8 @@ function updateGame(dt){
   const crouch=!runMode&&(keys.ControlLeft||keys.ControlRight);
   if(runMode){game.stamina=100;game.exhausted=false;}
   const sprint=!game.downed&&(runMode||(sprintInput&&game.stamina>0));
-  let speed=game.downed?1.05:runMode?(9.8+runDrive*4.4):(crouch?2.35:sprint?9.25:5.25);
+  // The chorus pushes the survivor to almost 2x the base Run For Your Life speed.
+  let speed=game.downed?1.05:runMode?(9.8+runDrive*8.8):(crouch?2.35:sprint?9.25:5.25);
   if(game.abilityTime>0&&!runMode){game.abilityTime-=dt;if(selectedCharacter==="mika")speed*=1.65;}
   if(game.scanTime>0&&!runMode){game.scanTime-=dt;if(game.scanTime<=0){clearScanMarkers();game.pickups.forEach(p=>p.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=1.7;}));game.relays.forEach(r=>r.group.traverse(o=>{if(o.material?.emissive)o.material.emissiveIntensity=r.activated?.18:1.4;}));}}
   if(game.dust)game.dust.rotation.y+=dt*.004;
@@ -2428,7 +2431,7 @@ function updateGame(dt){
     group.lookAt(chasing?camera.position.x:tx,1.2,chasing?camera.position.z:tz);
     const difficulty=game.stage==="level-37"?1.82:2.15;
     const runThreatScale=game.levelBang?Math.min(game.threatScale||1,1.12):game.threatScale;
-    let base=(game.levelBang?(5.25+runDrive*4.35):chasing?difficulty+(game.fuses>=3?.3:0):.76)*runThreatScale*enemy.speed;
+    let base=(game.levelBang?(5.25+runDrive*8.0):chasing?difficulty+(game.fuses>=3?.3:0):.76)*runThreatScale*enemy.speed;
     if(enemy.kind==="crawler")base*=.84+.3*(.5+.5*Math.sin(monsterTime*.8));
     if(enemy.kind==="hollow")base*=.78+.16*Math.sin(monsterTime*.42);
     if(enemy.kind==="warden")base*=.92;
@@ -2473,12 +2476,12 @@ function updateGame(dt){
     const beatLift=game.levelBang?Math.max(0,game.trackSync?.beatPulse||0)*(.38+runDrive*.82):0;
     const musicWave=game.levelBang&&game.trackSync?.playing?Math.pow(Math.max(0,Math.sin(((game.trackSync.positionMs||0)/RUN_SONG_BEAT_MS)*Math.PI*2)),8)*(.08+runDrive*.42):0;
     const chorus=game.levelBang&&game.trackSync?.playing?THREE.MathUtils.smoothstep(runDrive,.12,.62):0;
-    const audioRed=game.levelBang?Math.max(chorus*.55,game.runAudioLevel||0):0;
-    const redMix=game.levelBang?THREE.MathUtils.clamp(audioRed*.98+beatLift*.12+(game.runAlarmPulse||0)*.1,0,1):0;
-    const blackout=game.levelBang&&game.powerBlackout>0?.025:1;
-    const musicPulse=1+beatLift+musicWave+chorus*.32;
+    const audioRed=game.levelBang?Math.max(.82,chorus,game.runAudioLevel||0):0;
+    const redMix=game.levelBang?THREE.MathUtils.clamp(audioRed+beatLift*.08+(game.runAlarmPulse||0)*.08,0,1):0;
+    const blackout=game.levelBang&&game.powerBlackout>0?.22:1;
+    const musicPulse=1+beatLift+musicWave+chorus*.48;
     if(o.light){
-      o.light.intensity=o.base*o.value*musicPulse*blackout;
+      o.light.intensity=o.base*(game.levelBang?Math.max(.42,o.value):o.value)*musicPulse*blackout;
       if(game.levelBang&&o.light.color){
         const target=o.kind==="emergency"?new THREE.Color(0xff1710):new THREE.Color(0xff3025);
         const base=o.kind==="emergency"?new THREE.Color(0xff2119):new THREE.Color(0xd9dfd1);
@@ -2486,7 +2489,7 @@ function updateGame(dt){
       }
     }
     if(o.material){
-      o.material.emissiveIntensity=o.materialBase*o.value*musicPulse*blackout;
+      o.material.emissiveIntensity=o.materialBase*(game.levelBang?Math.max(.48,o.value):o.value)*musicPulse*blackout;
       if(game.levelBang&&o.material.emissive){
         const base=o.kind==="emergency"?new THREE.Color(0xff2119):new THREE.Color(0xbac2bd);
         o.material.emissive.copy(base).lerp(new THREE.Color(0xff120b),redMix);
