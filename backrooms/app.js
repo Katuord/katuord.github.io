@@ -45,7 +45,7 @@ let audioCtx = null, ambientGain = null, ambientOsc = null, lastFrame = performa
 const keys = Object.create(null), remotes = new Map();
 const RUN_SONG_BPM=158;
 const RUN_SONG_BEAT_MS=60000/RUN_SONG_BPM;
-let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false,runTrackWidgetReady=false,runTrackWidgetFailed=false;
+let runTrackWidget=null,runTrackApiPromise=null,runTrackWidgetBound=false,runTrackWidgetReady=false,runTrackWidgetFailed=false,runTrackWidgetReadyTimer=null;
 
 const toast = (message, ms=2800) => {
   const el=$("toast"); el.textContent=message; el.classList.remove("hidden");
