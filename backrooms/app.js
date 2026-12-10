@@ -1319,19 +1319,19 @@ function resumeRunSequence(){
     sync.playing=true;sync.started=true;gamePaused=false;setRunFallbackAvailable(false);setRunPauseScreen(false);
     setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");broadcastRunMusicSync(true);refreshRunTrackMeta();return;
   }
+  if(sync.manual){
+    sync.playing=true;sync.started=true;sync.finished=false;sync.audioFinished=false;
+    gamePaused=false;setRunFallbackAvailable(false);setRunPauseScreen(false);
+    setRunTrackStatus("MANUAL CLOCK // RESUMED");
+    broadcastRunMusicSync(true);refreshRunTrackMeta();
+    return;
+  }
   if(!runTrackWidget||!runTrackWidgetReady){
     setRunTrackStatus(runTrackWidgetFailed?"PLAYER UNAVAILABLE // USE FALLBACK":"PLAYER PREPARING // TRY AGAIN");
     setRunPauseScreen(true,runTrackWidgetFailed
       ?"音楽を読み込めませんでした。音楽なしで開始するか、ページを再読み込みしてください。"
       :"音楽プレイヤーを準備しています。準備完了後、もう一度ボタンを押してください。");
     setRunFallbackAvailable(runTrackWidgetFailed&&(!game.multiplayer||isHost));
-    return;
-  }
-  if(sync.manual){
-    sync.playing=true;sync.started=true;sync.finished=false;sync.audioFinished=false;
-    gamePaused=false;setRunFallbackAvailable(false);setRunPauseScreen(false);
-    setRunTrackStatus("MANUAL CLOCK // RESUMED");
-    broadcastRunMusicSync(true);refreshRunTrackMeta();
     return;
   }
   if(game.runStartQueued)return;
