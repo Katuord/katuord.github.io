@@ -1067,8 +1067,14 @@ function createRunTrackWidget(YT){
     },
     events:{
       onReady:event=>{
+        if(runTrackWidgetReadyTimer){clearTimeout(runTrackWidgetReadyTimer);runTrackWidgetReadyTimer=null;}
         runTrackWidgetReady=true;runTrackWidgetFailed=false;
-        try{event.target.setVolume(88);}catch(error){}
+        try{
+          const iframe=event.target.getIframe?.();
+          iframe?.setAttribute("allow","autoplay; encrypted-media; picture-in-picture");
+          iframe?.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
+          event.target.setVolume(88);
+        }catch(error){}
         dispatch("READY",event);
         if(game?.levelBang){
           const button=$("run-pause-resume");
