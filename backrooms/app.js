@@ -1028,32 +1028,95 @@ function setRunTrackStatus(message){
   const el=$("run-track-status");if(el)el.textContent=message;
 }
 function loadRunTrackApi(){
-  if(window.SC?.Widget)return Promise.resolve(window.SC);
+  if(window.YT?.Player)return Promise.resolve(window.YT);
   if(runTrackApiPromise)return runTrackApiPromise;
   runTrackApiPromise=new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=(error)=>{
+      if(settled)return;settled=true;
+      if(error)reject(error);
+      else if(window.YT?.Player)resolve(window.YT);
+      else reject(new Error("YouTube IFrame API unavailable"));
+    };
+    const previous=window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady=()=>{
+      try{if(typeof previous==="function")previous();}catch(error){console.warn("Previous YouTube API callback:",error);}
+      finish();
+    };
     const script=document.createElement("script");
-    script.src="https://w.soundcloud.com/player/api.js";
+    script.src="https://www.youtube.com/iframe_api";
     script.async=true;
-    script.onload=()=>window.SC?.Widget?resolve(window.SC):reject(new Error("SoundCloud player API unavailable"));
-    script.onerror=()=>reject(new Error("SoundCloud player API could not load"));
+    script.onload=()=>{if(window.YT?.Player)finish();};
+    script.onerror=()=>finish(new Error("YouTube IFrame API could not load"));
     document.head.appendChild(script);
+    setTimeout(()=>finish(new Error("YouTube IFrame API timeout")),15000);
   }).catch(error=>{runTrackApiPromise=null;throw error;});
   return runTrackApiPromise;
 }
 function prewarmRunTrackWidget(){
-  loadRunTrackApi().then(SC=>{
-    const frame=$("run-track-frame");
-    if(!frame||runTrackWidget)return;
-    runTrackWidget=SC.Widget(frame);
-    runTrackWidget.bind(SC.Widget.Events.READY,()=>{
-      runTrackWidgetReady=true;runTrackWidgetFailed=false;
-      try{runTrackWidget.setVolume(78);}catch(error){}
+  loadRunTrackApi().then(YT=>{
+    if(runTrackWidget)return;
+    const listeners=new Map();
+    const dispatch=(name,event={})=>{
+      (listeners.get(name)||[]).forEach(fn=>{try{fn(event);}catch(error){console.error("Run soundtrack event:",error);}});
+    };
+    const player=new YT.Player("run-youtube-player",{
+      width:"320",height:"240",videoId:"ClzWGt9JjLU",
+      playerVars:{
+        autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,
+        modestbranding:1,playsinline:1,rel:0,origin:window.location.origin
+      },
+      events:{
+        onReady:event=>{
+          runTrackWidgetReady=true;runTrackWidgetFailed=false;
+          try{event.target.setVolume(88);}catch(error){}
+          dispatch("READY",event);
+          if(game?.levelBang){
+            const button=$("run-pause-resume");
+            if(button){button.disabled=false;button.textContent=game.multiplayer&&!isHost?"▶　同期して再生":"▶　音楽を再生して開始";}
+            setRunFallbackAvailable(false);
+            setRunTrackStatus(game.multiplayer&&!isHost?"PLAYER READY // WAIT FOR HOST":"PLAYER READY // PRESS START");
+          }
+        },
+        onStateChange:event=>{
+          const state=event.data;
+          if(state===YT.PlayerState.PLAYING)dispatch("PLAY",event);
+          else if(state===YT.PlayerState.PAUSED)dispatch("PAUSE",event);
+          else if(state===YT.PlayerState.ENDED)dispatch("FINISH",event);
+        },
+        onError:event=>{
+          runTrackWidgetReady=false;runTrackWidgetFailed=true;
+          console.warn("YouTube soundtrack player error:",event.data);
+          dispatch("ERROR",event);
+        },
+        onAutoplayBlocked:event=>{
+          runTrackWidgetFailed=true;
+          console.warn("YouTube blocked scripted playback.");
+          dispatch("ERROR",event);
+        }
+      }
     });
-    runTrackWidget.bind(SC.Widget.Events.ERROR,()=>{
-      runTrackWidgetReady=false;runTrackWidgetFailed=true;
-      console.warn("SoundCloud widget reported a preload error.");
-    });
-  }).catch(error=>console.warn("SoundCloud widget preload:",error));
+    runTrackWidget={
+      raw:player,
+      bind(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);},
+      play(){if(!runTrackWidgetReady)return false;player.playVideo();return true;},
+      pause(){if(!runTrackWidgetReady)return false;player.pauseVideo();return true;},
+      seekTo(ms){if(!runTrackWidgetReady)return false;player.seekTo(Math.max(0,Number(ms)||0)/1000,true);return true;},
+      isPaused(callback){if(typeof callback==="function")callback(!runTrackWidgetReady||player.getPlayerState()!==YT.PlayerState.PLAYING);},
+      getDuration(callback){const value=runTrackWidgetReady?Number(player.getDuration())*1000:0;if(typeof callback==="function")callback(value);},
+      getCurrentTime(){return runTrackWidgetReady?Number(player.getCurrentTime())*1000:0;},
+      setVolume(value){if(runTrackWidgetReady)player.setVolume(Math.max(0,Math.min(100,Number(value)||0)));},
+      getPlayerState(){return runTrackWidgetReady?player.getPlayerState():-1;}
+    };
+  }).catch(error=>{
+    console.warn("YouTube soundtrack API unavailable:",error);
+    runTrackWidgetFailed=true;
+    if(game?.levelBang&&gameActive){
+      setRunFallbackAvailable(!game.multiplayer||isHost);
+      setRunPauseScreen(true,"音楽プレイヤーを読み込めません。再読み込みするか、音楽なしで逃走を開始できます。");
+      setRunTrackStatus("PLAYER API ERROR // FALLBACK AVAILABLE");
+    }
+  });
 }
 function refreshRunTrackMeta(){
   const sync=game?.trackSync;if(!sync)return;
@@ -1071,10 +1134,10 @@ function receiveRunMusicSync(payload){
   sync.remoteAuthoritative=true;
   sync.remotePositionMs=Math.max(0,Number(payload.positionMs)||0);
   sync.remoteReceivedAt=performance.now();
-  if(sync.localAudioPlaying&&runTrackWidget&&Math.abs(sync.remotePositionMs-oldRemotePosition)>1350){
+  if(sync.localAudioPlaying&&runTrackWidget&&runTrackWidgetReady&&Math.abs(sync.remotePositionMs-oldRemotePosition)>1350){
     try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
   }
-  if((!payload.playing||payload.manual)&&sync.localAudioPlaying&&runTrackWidget){
+  if((!payload.playing||payload.manual)&&sync.localAudioPlaying&&runTrackWidget&&runTrackWidgetReady){
     try{runTrackWidget.pause();}catch(e){}
     sync.localAudioPlaying=false;sync.localAudioRequested=false;
   }
@@ -1084,7 +1147,7 @@ function receiveRunMusicSync(payload){
   sync.audioFinished=sync.finished;
   if(sync.playing){
     gamePaused=false;setRunPauseScreen(false);
-    if(!sync.manual&&runTrackWidget&&!sync.localAudioPlaying&&!sync.localAudioRequested){
+    if(!sync.manual&&runTrackWidget&&runTrackWidgetReady&&!sync.localAudioPlaying&&!sync.localAudioRequested){
       sync.localAudioRequested=true;
       try{runTrackWidget.seekTo(sync.remotePositionMs);runTrackWidget.play();}
       catch(error){sync.localAudioRequested=false;}
@@ -1097,7 +1160,7 @@ function receiveRunMusicSync(payload){
     sync.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>sync.progress);
     if(sync.cueIndex<0)sync.cueIndex=RUN_MUSIC_CUES.length;
     sync.beatIndex=Math.floor(sync.remotePositionMs/RUN_SONG_BEAT_MS);
-    if(runTrackWidget)try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
+    if(runTrackWidget&&runTrackWidgetReady)try{runTrackWidget.seekTo(sync.remotePositionMs);}catch(e){}
   }
   setRunTrackStatus(!sync.started&&!sync.playing?"HOST // WAITING FOR SOUNDTRACK":sync.manual?"HOST RUN CLOCK // NO AUDIO":sync.playing?(sync.finished?"TRACK COMPLETE // KEEP RUNNING":"HOST LIVE // CLICK PLAY FOR LOCAL AUDIO"):"TRACK PAUSED // PRESS SPACE TO RESUME");
   refreshRunTrackMeta();
@@ -1208,7 +1271,7 @@ function startManualRunSequence(){
   sync.manual=true;sync.remoteAuthoritative=false;sync.localAudioPlaying=false;sync.localAudioRequested=false;
   sync.audioFinished=false;sync.started=true;sync.playing=true;sync.finished=false;
   game.runStartQueued=false;gamePaused=false;
-  try{runTrackWidget?.pause();}catch(error){}
+  try{if(runTrackWidgetReady)runTrackWidget?.pause();}catch(error){}
   setRunFallbackAvailable(false);
   setRunPauseScreen(false);
   setRunTrackStatus("MANUAL CLOCK // NO EXTERNAL AUDIO");
@@ -1229,7 +1292,7 @@ function resumeRunSequence(){
       setRunTrackStatus(sync.started?"HOST // TRACK PAUSED":"HOST // WAITING TO START");
       return;
     }
-    if(runTrackWidget){
+    if(runTrackWidget&&runTrackWidgetReady){
       try{runTrackWidget.seekTo(sync.remotePositionMs||0);runTrackWidget.play();setRunTrackStatus("LOCAL AUDIO // RESYNC REQUESTED");}
       catch(error){setRunTrackStatus("LOCAL AUDIO UNAVAILABLE // HOST TIMELINE ACTIVE");}
     }else setRunTrackStatus("HOST TIMELINE ACTIVE // LOCAL AUDIO LOADING");
@@ -1242,6 +1305,14 @@ function resumeRunSequence(){
   if(sync.audioFinished||sync.finished){
     sync.playing=true;sync.started=true;gamePaused=false;setRunFallbackAvailable(false);setRunPauseScreen(false);
     setRunTrackStatus("TRACK COMPLETE // KEEP RUNNING");broadcastRunMusicSync(true);refreshRunTrackMeta();return;
+  }
+  if(!runTrackWidget||!runTrackWidgetReady){
+    setRunTrackStatus(runTrackWidgetFailed?"PLAYER UNAVAILABLE // USE FALLBACK":"PLAYER PREPARING // TRY AGAIN");
+    setRunPauseScreen(true,runTrackWidgetFailed
+      ?"音楽を読み込めませんでした。音楽なしで開始するか、ページを再読み込みしてください。"
+      :"音楽プレイヤーを準備しています。準備完了後、もう一度ボタンを押してください。");
+    setRunFallbackAvailable(runTrackWidgetFailed&&(!game.multiplayer||isHost));
+    return;
   }
   if(sync.manual){
     sync.playing=true;sync.started=true;sync.finished=false;sync.audioFinished=false;
@@ -1278,7 +1349,7 @@ function resumeRunSequence(){
             state.started=true;state.playing=true;state.finished=false;gamePaused=false;
             const button=$("run-pause-resume");if(button)button.disabled=false;
             setRunFallbackAvailable(false);setRunPauseScreen(false);
-            setRunTrackStatus("LIVE // SOUNDTRACK SYNCHRONIZED");
+            setRunTrackStatus("LIVE // RUN FOR YOUR LIFE");
             broadcastRunMusicSync(true);refreshRunTrackMeta();
           }
         });
@@ -1327,13 +1398,12 @@ function initRunTrackWidget(){
     ?"SoundCloudの読み込みに問題があります。再試行するか、音楽なしで逃走を開始できます。"
     :"下のボタンを押すと音楽の再生を開始します。");
   const sync=game.trackSync;
-  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"SOUNDCLOUD // PREPARING");
+  setRunTrackStatus(game.multiplayer&&!isHost?"HOST // WAITING FOR SOUNDTRACK":"YOUTUBE PLAYER // PREPARING");
   refreshRunTrackMeta();
   loadRunTrackApi().then(SC=>{
-    const frame=$("run-track-frame");if(!frame)return;
-    if(!runTrackWidget)runTrackWidget=SC.Widget(frame);
+    if(!runTrackWidget)prewarmRunTrackWidget();
     if(!runTrackWidgetBound){
-      const E=SC.Widget.Events;
+      const E={READY:"READY",PLAY:"PLAY",PAUSE:"PAUSE",FINISH:"FINISH",ERROR:"ERROR"};
       runTrackWidget.bind(E.READY,()=>{
         runTrackWidgetReady=true;
         runTrackWidget.getDuration(duration=>{
@@ -1356,7 +1426,7 @@ function initRunTrackWidget(){
             try{runTrackWidget.seekTo(state.remotePositionMs);}catch(e){}
           }
           if(!state.remoteAuthoritative)setRunTrackStatus("LOCAL AUDIO // WAITING FOR HOST SYNC");
-          else setRunTrackStatus("HOST SYNC // LOCAL AUDIO PLAYING");
+          else setRunTrackStatus("HOST SYNC // YOUTUBE AUDIO PLAYING");
           return;
         }
         state.manual=false;state.remoteAuthoritative=false;state.localAudioRequested=false;state.audioFinished=false;
@@ -1387,25 +1457,6 @@ function initRunTrackWidget(){
         setRunTrackStatus("TRACK PAUSED // PRESS SPACE TO RESUME");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
-      runTrackWidget.bind(E.PLAY_PROGRESS,event=>{
-        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
-        const state=game.trackSync;
-        if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
-        if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
-        else if(state.durationMs)state.progress=Math.max(0,Math.min(1,state.positionMs/state.durationMs));
-        if(!state.durationMs)runTrackWidget.getDuration(d=>{if(Number(d)>0&&game?.trackSync)game.trackSync.durationMs=Number(d);});
-        refreshRunTrackMeta();
-      });
-      runTrackWidget.bind(E.SEEK,event=>{
-        if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
-        const state=game.trackSync;
-        if(Number.isFinite(event.currentPosition))state.positionMs=event.currentPosition;
-        if(Number.isFinite(event.relativePosition))state.progress=Math.max(0,Math.min(1,event.relativePosition));
-        state.cueIndex=RUN_MUSIC_CUES.findIndex(c=>c.at>state.progress);
-        if(state.cueIndex<0)state.cueIndex=RUN_MUSIC_CUES.length;
-        state.beatIndex=Math.floor((state.positionMs||0)/RUN_SONG_BEAT_MS);
-        refreshRunTrackMeta();broadcastRunMusicSync(true);
-      });
       runTrackWidget.bind(E.FINISH,()=>{
         if(!game?.levelBang||!game.trackSync||game.multiplayer&&!isHost)return;
         const state=game.trackSync;
@@ -1424,7 +1475,7 @@ function initRunTrackWidget(){
           sync.localAudioPlaying=false;sync.localAudioRequested=false;
           if(sync.remoteAuthoritative&&sync.playing){
             gamePaused=false;setRunPauseScreen(false);
-            setRunTrackStatus("LOCAL AUDIO ERROR // HOST RUN CONTINUES");
+            setRunTrackStatus("LOCAL PLAYER ERROR // HOST RUN CONTINUES");
           }else{
             setRunPauseScreen(true,"ホストの開始を待っています。音声はこの端末で再生できませんが、ホストの進行に同期します。");
             setRunTrackStatus("LOCAL AUDIO ERROR // WAIT FOR HOST");
@@ -1434,12 +1485,12 @@ function initRunTrackWidget(){
         game.trackSync.playing=false;gamePaused=true;
         setRunFallbackAvailable(true);
         setRunPauseScreen(true,"SoundCloudの音楽を読み込めませんでした。再試行するか、音楽なしで逃走を開始できます。");
-        setRunTrackStatus("SOUNDCLOUD ERROR // FALLBACK AVAILABLE");
+        setRunTrackStatus("TRACK AUDIO ERROR // FALLBACK AVAILABLE");
         broadcastRunMusicSync(true);refreshRunTrackMeta();
       });
       runTrackWidgetBound=true;
     }
-    if(sync&&runTrackWidget){
+    if(sync&&runTrackWidget&&runTrackWidgetReady){
       runTrackWidget.pause();runTrackWidget.seekTo(0);
       runTrackWidget.getDuration(duration=>{
         if(game?.levelBang&&game.trackSync&&Number(duration)>0)game.trackSync.durationMs=Number(duration);
@@ -1451,7 +1502,7 @@ function initRunTrackWidget(){
       });
     }
   }).catch(error=>{
-    console.warn("SoundCloud sync unavailable:",error);
+    console.warn("Run soundtrack sync unavailable:",error);
     if(game?.levelBang&&gameActive){
       game.runStartQueued=false;clearRunStartWatchdog();
       setRunFallbackAvailable(true);
@@ -1462,7 +1513,7 @@ function initRunTrackWidget(){
 }
 function resetRunTrackForNonRunStage(){
   $("run-track-panel")?.classList.add("hidden");
-  if(runTrackWidget){try{runTrackWidget.pause();}catch(e){}}
+  if(runTrackWidget&&runTrackWidgetReady){try{runTrackWidget.pause();}catch(e){}}
 }
 function buildRunStage(){
   const players=game.playerCount||1,extra=Math.max(0,Math.min(7,players)-1),rng=seededRandom((game.multiplayer?activeServer?.id:"solo-run")+"|level-!");
@@ -1949,7 +2000,7 @@ function finishGame(success){
     clearRunStartWatchdog();game.runStartQueued=false;
     setRunPauseScreen(false);setRunFallbackAvailable(false);
     $("run-track-panel")?.classList.add("hidden");
-    try{runTrackWidget?.pause();}catch(e){}
+    try{if(runTrackWidgetReady)runTrackWidget?.pause();}catch(e){}
   }
   if(game.multiplayer&&!success){game.eliminated=true;persistMemberState({hp:0,alive:false,downed:false,downed_at:null});}
   $("downed-overlay")?.classList.add("hidden");$("revive-hud")?.classList.add("hidden");
