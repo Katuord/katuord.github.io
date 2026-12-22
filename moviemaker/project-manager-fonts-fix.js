@@ -554,6 +554,10 @@
     const body=$('#propertyBody');
     if(!body)return;
     body.querySelector('.mm-font-picker')?.remove();
+    body.querySelectorAll('.prop-row').forEach(row=>{
+      const label=row.querySelector('label');
+      if(label&&label.textContent.trim()==='フォント')row.remove();
+    });
 
     const picker=document.createElement('section');
     picker.className='mm-font-picker';
@@ -562,7 +566,7 @@
     heading.textContent='フォント';
     const note=document.createElement('div');
     note.className='mm-font-picker-note';
-    note.textContent='フォントを検索して、下の枠から選択してください。候補はカテゴリ別に分かれています。';
+    note.textContent=fontNames.length+'種類のフォントをカテゴリ別に収録。検索して、下の選択枠から選べます。';
     const {select,search}=buildFontSelect(it.fontFamily||'Noto Sans JP');
     const sample=document.createElement('div');
     sample.className='mm-font-sample';
