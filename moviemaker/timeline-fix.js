@@ -139,7 +139,7 @@
       const remainingMs = Math.max(0, clipEnd(item) - now) / globalRate * 1000;
       const source = { el: audio, timer: 0, endTimer: 0, itemId: item.id };
       source.timer = setTimeout(() => {
-        if (!playing) return;
+        if (!playing || Number(state.playhead || 0) >= clipEnd(item) - 0.25 / frameRate()) return;
         const offsetNow = clamp(Number(state.playhead || 0) - Number(item.start || 0), 0, Number(item.dur || 0));
         const mediaNow = Number(item.inPoint || 0) + sourceSecondsAt(item, offsetNow);
         try {
