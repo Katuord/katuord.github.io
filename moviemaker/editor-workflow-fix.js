@@ -239,8 +239,10 @@
     $('#dropOverlay')?.style && ($('#dropOverlay').style.display = 'none');
     if (!trackScroll || !unified) return;
     const rect = trackScroll.getBoundingClientRect();
-    const inTimeline = event.clientX >= rect.left && event.clientX <= rect.right &&
-      event.clientY >= rect.top && event.clientY <= rect.bottom;
+    const viewRect = unified.getBoundingClientRect();
+    const headWidth = heads?.getBoundingClientRect().width || 0;
+    const inTimeline = event.clientX >= rect.left && event.clientX <= viewRect.right &&
+      event.clientX >= viewRect.left + headWidth && event.clientY >= viewRect.top && event.clientY <= viewRect.bottom;
     if (inTimeline) {
       const x = Math.max(0, event.clientX - rect.left);
       const y = Math.max(0, event.clientY - rect.top);
@@ -410,17 +412,6 @@
     window.addEventListener('pointercancel', onCancel, { once: true });
   }
   clipPointerDown = clipPointerDownFast;
-
-  // Every new or pasted project item is normalized before it is displayed.
-  // renderAll covers open/load/undo/redo/import workflows as well.
-  if (typeof renderAll === 'function') {
-    const previousRenderAll = renderAll;
-    renderAll = function() {
-      normalizeLayerCollisions();
-      updateLayerButton();
-      return previousRenderAll();
-    };
-  }
 
   // Make the property controls start/end-first. Each animation block sits directly
   // below its own parameter row (YMM4-like), not in a separate bottom-of-panel tab.
