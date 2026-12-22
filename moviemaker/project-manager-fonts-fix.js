@@ -11,71 +11,114 @@
   let projectBusy = false, saveTimer = 0, initPromise = null, saveQueue = Promise.resolve();
   let customFonts = [];
 
+  const fontItems = names => names.map(name => [name,name]);
   const fontGroups = [
-    { label:'日本語・ゴシック', items:[
-      ['Noto Sans JP','Noto Sans JP'],['M PLUS 1p','M PLUS 1p'],['M PLUS 2','M PLUS 2'],
-      ['Zen Kaku Gothic New','Zen Kaku Gothic New'],['BIZ UDPGothic','BIZ UDPGothic'],
-      ['Source Han Sans JP','Source Han Sans JP'],['Kosugi','Kosugi'],['Sawarabi Gothic','Sawarabi Gothic']
-    ]},
-    { label:'丸文字・やわらかい書体', items:[
-      ['M PLUS Rounded 1c','M PLUS Rounded 1c'],['Zen Maru Gothic','Zen Maru Gothic'],
-      ['Kiwi Maru','Kiwi Maru'],['Kosugi Maru','Kosugi Maru'],['Hachi Maru Pop','Hachi Maru Pop'],
-      ['Mochiy Pop One','Mochiy Pop One'],['Potta One','Potta One'],['Yomogi','Yomogi'],['Klee One','Klee One']
-    ]},
-    { label:'明朝・セリフ', items:[
-      ['Noto Serif JP','Noto Serif JP'],['Shippori Mincho','Shippori Mincho'],['Shippori Antique','Shippori Antique'],
-      ['Zen Old Mincho','Zen Old Mincho'],['BIZ UDPMincho','BIZ UDPMincho'],['Sawarabi Mincho','Sawarabi Mincho'],
-      ['Kaisei Decol','Kaisei Decol'],['Kaisei Opti','Kaisei Opti'],['Kaisei Tokumin','Kaisei Tokumin'],
-      ['Yuji Syuku','Yuji Syuku'],['Yuji Mai','Yuji Mai'],['Zen Antique','Zen Antique'],
-      ['Zen Antique Soft','Zen Antique Soft'],['New Tegomin','New Tegomin']
-    ]},
-    { label:'手書き・筆文字・装飾（日本語）', items:[
-      ['Zen Kurenaido','Zen Kurenaido'],['Yomogi','Yomogi'],['Klee One','Klee One'],
-      ['Yuji Syuku','Yuji Syuku'],['Yuji Mai','Yuji Mai'],['Reggae One','Reggae One'],
-      ['RocknRoll One','RocknRoll One'],['Dela Gothic One','Dela Gothic One'],
-      ['Rampart One','Rampart One'],['Train One','Train One'],['Stick','Stick'],
-      ['DotGothic16','DotGothic16'],['Palette Mosaic','Palette Mosaic']
-    ]},
-    { label:'英字・筆記体（Script）', items:[
-      ['Great Vibes','Great Vibes'],['Allura','Allura'],['Dancing Script','Dancing Script'],
-      ['Pacifico','Pacifico'],['Caveat','Caveat'],['Sacramento','Sacramento'],
-      ['Parisienne','Parisienne'],['Lobster','Lobster'],['Satisfy','Satisfy'],
-      ['Marck Script','Marck Script'],['Courgette','Courgette'],['Playball','Playball'],
-      ['Kaushan Script','Kaushan Script'],['Yellowtail','Yellowtail'],['Tangerine','Tangerine']
-    ]},
-    { label:'英字・セリフ／高級感', items:[
-      ['Playfair Display','Playfair Display'],['Cormorant Garamond','Cormorant Garamond'],
-      ['Cinzel','Cinzel'],['Abril Fatface','Abril Fatface'],['Bodoni Moda','Bodoni Moda'],
-      ['Libre Baskerville','Libre Baskerville']
-    ]},
-    { label:'英字・太字／デザイン', items:[
-      ['Bebas Neue','Bebas Neue'],['Oswald','Oswald'],['Anton','Anton'],
-      ['Montserrat','Montserrat'],['Poppins','Poppins'],['Inter','Inter'],
-      ['Roboto','Roboto'],['Open Sans','Open Sans'],['Lato','Lato'],['Raleway','Raleway'],
-      ['Bungee','Bungee'],['Permanent Marker','Permanent Marker'],['Bangers','Bangers'],
-      ['Press Start 2P','Press Start 2P'],['Orbitron','Orbitron']
-    ]},
-    { label:'端末にインストール済みのフォント', items:[
-      ['Yu Gothic','游ゴシック'],['Yu Mincho','游明朝'],['Meiryo','メイリオ'],
-      ['Hiragino Kaku Gothic ProN','ヒラギノ角ゴ'],['Hiragino Mincho ProN','ヒラギノ明朝'],
-      ['Arial','Arial'],['Georgia','Georgia'],['Verdana','Verdana'],
-      ['Times New Roman','Times New Roman'],['Impact','Impact'],['Comic Sans MS','Comic Sans MS'],
-      ['monospace','等幅'],['cursive','端末標準の筆記体'],['serif','端末標準のセリフ'],['sans-serif','端末標準のゴシック']
-    ]}
+    { label:'日本語・ゴシック', items:fontItems([
+      'Noto Sans JP','M PLUS 1p','M PLUS 1','M PLUS 2','M PLUS U','M PLUS 1 Code',
+      'IBM Plex Sans JP','LINE Seed JP','Murecho','BIZ UDGothic','BIZ UDPGothic',
+      'Zen Kaku Gothic New','Zen Kaku Gothic Antique','Sawarabi Gothic','Kosugi'
+    ])},
+    { label:'日本語・丸ゴシック／やわらかい', items:fontItems([
+      'M PLUS Rounded 1c','Zen Maru Gothic','Kosugi Maru','Kiwi Maru','Tsukimi Rounded'
+    ])},
+    { label:'日本語・明朝／セリフ', items:fontItems([
+      'Noto Serif JP','Shippori Mincho','Shippori Mincho B1','Shippori Antique',
+      'Shippori Antique B1','Zen Old Mincho','BIZ UDMincho','BIZ UDPMincho',
+      'Sawarabi Mincho','Hina Mincho','Kaisei Decol','Kaisei HarunoUmi',
+      'Kaisei Opti','Kaisei Tokumin','New Tegomin','Yuji Syuku','Yuji Mai',
+      'Yuji Boku','Zen Antique','Zen Antique Soft','Kapakana',
+      'Yuji Hentaigana Akari','Yuji Hentaigana Akebono'
+    ])},
+    { label:'日本語・ポップ／見出し／個性派', items:fontItems([
+      'Aoboshi One','Cherry Bomb One','Chokokutai','Darumadrop One','Dela Gothic One',
+      'DotGothic16','Hachi Maru Pop','Mochiy Pop One','Mochiy Pop P One',
+      'Monomaniac One','Otomanopee One','Palette Mosaic','Potta One','Rampart One',
+      'Reggae One','Rock 3D','RocknRoll One','Shizuru','Slackside One','Stick',
+      'Train One','Yusei Magic','WDXL Lubrifont JP N'
+    ])},
+    { label:'日本語・手書き／筆文字', items:fontItems([
+      'Zen Kurenaido','Klee One','Yomogi','Yuji Syuku','Yuji Mai','Yuji Boku',
+      'Yusei Magic','Hachi Maru Pop','Shizuru'
+    ])},
+    { label:'英字・サンセリフ／モダン', items:fontItems([
+      'Inter','Roboto','Open Sans','Lato','Montserrat','Poppins','Raleway','Nunito',
+      'Nunito Sans','Ubuntu','Rubik','Work Sans','DM Sans','Manrope','Outfit',
+      'Plus Jakarta Sans','Space Grotesk','Fira Sans','Source Sans 3','Exo 2',
+      'Rajdhani','Titillium Web','Archivo','Asap','Mulish','Quicksand','Jost',
+      'Comfortaa','Josefin Sans','Urbanist','Sora','Lexend','Kanit','Prompt',
+      'Barlow','Barlow Condensed','League Spartan','Archivo Black','IBM Plex Sans',
+      'PT Sans','Cabin','Karla','Oxygen','Signika','Commissioner','Red Hat Display',
+      'Red Hat Text','Figtree','DM Sans','Public Sans','Albert Sans'
+    ])},
+    { label:'英字・セリフ／高級感', items:fontItems([
+      'Playfair Display','Cormorant Garamond','Cinzel','Abril Fatface','Bodoni Moda',
+      'Libre Baskerville','Lora','Merriweather','Crimson Text','EB Garamond',
+      'Spectral','DM Serif Display','DM Serif Text','Prata','Vidaloka','Yeseva One',
+      'Gloock','Fraunces','Noto Serif','PT Serif','Arvo','Bitter','Alegreya',
+      'Vollkorn','Cardo','Old Standard TT','Philosopher','Source Serif 4',
+      'Lustria','Brawler','Cormorant','Cormorant Infant','Cormorant SC'
+    ])},
+    { label:'英字・筆記体／手書き', items:fontItems([
+      'Great Vibes','Allura','Dancing Script','Pacifico','Caveat','Sacramento',
+      'Parisienne','Lobster','Satisfy','Marck Script','Courgette','Playball',
+      'Kaushan Script','Yellowtail','Tangerine','Alex Brush','Amatic SC',
+      'Architects Daughter','Kalam','Patrick Hand','Handlee','Indie Flower',
+      'Permanent Marker','Shadows Into Light','Gloria Hallelujah','Reenie Beanie',
+      'Rock Salt','Homemade Apple','Bad Script','Caveat Brush','Oleo Script',
+      'Cookie','Italianno','Rouge Script','Berkshire Swash','Mrs Saint Delafield',
+      'Dawning of a New Day','Coming Soon','Neucha','Nanum Pen Script','Nothing You Could Do'
+    ])},
+    { label:'英字・太字／ポスター／ロゴ', items:fontItems([
+      'Bebas Neue','Oswald','Anton','Bungee','Bungee Shade','Bangers','Righteous',
+      'Titan One','Lilita One','Alfa Slab One','Black Ops One','Bowlby One SC',
+      'Archivo Black','Fjalla One','Teko','Staatliches','Russo One','Passion One',
+      'Kanit','Chakra Petch','Oxanium','Audiowide','Orbitron','Michroma',
+      'Monoton','Ewert','Fascinate','Frijole','Metal Mania','Nosifer',
+      'Rubik Glitch','Rubik Wet Paint','Creepster','Special Elite','Rye',
+      'Graduate','Bungee Inline','Bungee Outline','Bungee Tint','Bowlby One',
+      'Big Shoulders Display','Saira Condensed','Black Han Sans','Paytone One'
+    ])},
+    { label:'英字・等幅／テック／ピクセル', items:fontItems([
+      'JetBrains Mono','Fira Code','IBM Plex Mono','Space Mono','Source Code Pro',
+      'Inconsolata','Roboto Mono','Ubuntu Mono','Anonymous Pro','Share Tech Mono',
+      'Azeret Mono','Fragment Mono','VT323','Press Start 2P','Silkscreen',
+      'Pixelify Sans','Major Mono Display','Electrolize','Share Tech'
+    ])},
+    { label:'端末にインストール済みのフォント', items:fontItems([
+      'Yu Gothic','Yu Mincho','Meiryo','Hiragino Kaku Gothic ProN',
+      'Hiragino Mincho ProN','Arial','Georgia','Verdana','Times New Roman',
+      'Impact','Comic Sans MS','monospace','cursive','serif','sans-serif',
+      'system-ui','fantasy'
+    ])}
   ];
 
-  const fontNames = [...new Set(fontGroups.flatMap(g=>g.items.map(x=>x[0])))];
-  const googleNames = fontNames.filter(x=>!['Source Han Sans JP','Yu Gothic','Yu Mincho','Meiryo','Hiragino Kaku Gothic ProN','Hiragino Mincho ProN','Arial','Georgia','Verdana','Times New Roman','Impact','Comic Sans MS','monospace','cursive','serif','sans-serif'].includes(x));
-  for(let i=0;i<googleNames.length;i+=8){
-    const fontLink=document.createElement('link');
-    fontLink.rel='stylesheet';
-    fontLink.href='https://fonts.googleapis.com/css2?'+
-      googleNames.slice(i,i+8).map(n=>'family='+encodeURIComponent(n).replace(/%20/g,'+')).join('&')+
-      '&display=swap';
-    document.head.append(fontLink);
+  const fontNames = [...new Set(fontGroups.flatMap(group=>group.items.map(item=>item[0])))];
+  const systemFontNames = new Set([
+    'Yu Gothic','Yu Mincho','Meiryo','Hiragino Kaku Gothic ProN','Hiragino Mincho ProN',
+    'Arial','Georgia','Verdana','Times New Roman','Impact','Comic Sans MS',
+    'monospace','cursive','serif','sans-serif','system-ui','fantasy'
+  ]);
+  const googleNames = new Set(fontNames.filter(name=>!systemFontNames.has(name)));
+  const googleFontLinks = new Map();
+  function ensureGoogleFont(family){
+    if(!googleNames.has(family))return Promise.resolve(false);
+    if(googleFontLinks.has(family))return googleFontLinks.get(family);
+    const promise=new Promise(resolve=>{
+      const link=document.createElement('link');
+      link.rel='stylesheet';
+      link.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(family).replace(/%20/g,'+')+'&display=swap';
+      link.onload=()=>resolve(true);
+      link.onerror=()=>resolve(false);
+      document.head.append(link);
+    });
+    googleFontLinks.set(family,promise);
+    return promise;
   }
-  const preconnect1=document.createElement('link');preconnect1.rel='preconnect';preconnect1.href='https://fonts.googleapis.com';document.head.append(preconnect1);
-  const preconnect2=document.createElement('link');preconnect2.rel='preconnect';preconnect2.href='https://fonts.gstatic.com';preconnect2.crossOrigin='anonymous';document.head.append(preconnect2);
+  const preconnect1=document.createElement('link');
+  preconnect1.rel='preconnect';preconnect1.href='https://fonts.googleapis.com';document.head.append(preconnect1);
+  const preconnect2=document.createElement('link');
+  preconnect2.rel='preconnect';preconnect2.href='https://fonts.gstatic.com';
+  preconnect2.crossOrigin='anonymous';document.head.append(preconnect2);
 
   const style=document.createElement('style');
   style.id='mm-project-library-fonts-style';
@@ -100,7 +143,16 @@
     '.mm-project-empty{border:1px dashed #515d6c;border-radius:12px;padding:36px;text-align:center;color:#b8c3d2;grid-column:1/-1}',
     '.mm-project-current{font-size:10px;color:#9bc7ff;margin-left:8px}',
     '.mm-project-footer{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;color:#8793a3;font-size:11px;margin-top:22px}',
-    '.mm-font-select{width:100%;min-width:0;height:32px;background:var(--mm-control,#fff);color:var(--mm-control-text,#202124);border:1px solid var(--mm-border,#aaa);border-radius:4px;padding:3px 6px}',
+    '.mm-font-select{display:block;width:100%;min-width:0;height:38px;background:var(--mm-control,#fff);color:var(--mm-control-text,#202124);border:1px solid #8793a3;border-radius:6px;padding:5px 8px;box-sizing:border-box;font:inherit;outline:1px solid transparent}',
+    '.mm-font-select:focus,.mm-font-search:focus{border-color:#428ce5;outline:2px solid #428ce555}',
+    '.mm-font-picker{display:grid;gap:7px;margin:0 0 12px;padding:10px;border:1px solid var(--mm-border,#8490a0);border-radius:8px;background:var(--mm-panel-2,#f2f4f7);box-sizing:border-box;min-width:0}',
+    '.mm-font-picker-title{font-size:12px;font-weight:700;color:var(--mm-text,#222)}',
+    '.mm-font-search{display:block;width:100%;height:34px;box-sizing:border-box;border:1px solid #8793a3;border-radius:6px;padding:5px 8px;background:var(--mm-control,#fff);color:var(--mm-control-text,#222);font:inherit}',
+    '.mm-font-picker-note{font-size:10px;line-height:1.4;color:var(--mm-muted,#777)}',
+    '.mm-font-sample{min-height:27px;padding:4px 7px;border:1px dashed var(--mm-border,#aab2bd);border-radius:5px;color:var(--mm-text,#222);font-size:18px;overflow:hidden;white-space:nowrap}',
+    '.mm-font-picker .mm-font-action{margin:0;width:100%;min-height:32px;border:1px solid var(--mm-border,#8793a3);border-radius:6px;background:var(--mm-control,#fff);color:var(--mm-control-text,#222);cursor:pointer}',
+    '.mm-font-picker .mm-text-extra-controls{margin-top:0}',
+    '.mm-font-picker select option,.mm-font-picker select optgroup{background:var(--mm-control,#fff);color:var(--mm-control-text,#222)}',
     '.mm-font-action{margin:5px 0 8px;width:100%;padding:6px 8px;font-size:11px}',
     '.mm-text-extra-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}',
     '.mm-text-extra-controls label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mm-muted,#777)}',
@@ -398,7 +450,10 @@
     ctx.font=fontSpec;
     if(document.fonts&&!requestedCanvasFonts.has(fontSpec)){
       requestedCanvasFonts.add(fontSpec);
-      document.fonts.load(fontSpec,txt).then(()=>requestAnimationFrame(()=>{try{renderPreview()}catch{}})).catch(()=>{});
+      ensureGoogleFont(family)
+        .then(()=>document.fonts.load(fontSpec,txt))
+        .then(()=>requestAnimationFrame(()=>{try{renderPreview()}catch{}}))
+        .catch(()=>{});
     }
     ctx.lineJoin='round';
     const maxWidth=Math.max(1,Number(boxW)||1),lineHeight=size*clamp(Number(it.lineHeight)||1.22,.8,2.5);
@@ -429,79 +484,144 @@
     }catch(e){console.warn('Custom font init failed',e);return Promise.resolve(false)}
   }
   function buildFontSelect(current){
-    const input=document.createElement('input');
-    input.className='mm-font-select';
-    input.type='text';
-    input.setAttribute('list','mmFontSuggestions');
-    input.setAttribute('autocomplete','off');
-    input.setAttribute('placeholder','フォント名を入力・検索');
-    input.setAttribute('aria-label','フォント名（予測候補あり）');
-    input.value=current||'Noto Sans JP';
-    let list=$('#mmFontSuggestions');
-    if(!list){list=document.createElement('datalist');list.id='mmFontSuggestions';document.body.append(list)}
-    list.replaceChildren();
-    const all=[...fontGroups.flatMap(g=>g.items.map(([family,label])=>({family,label,group:g.label}))),...customFonts.map(f=>({family:f.family,label:f.name,group:'追加したフォント'}))];
-    if(current&&!all.some(x=>x.family===current))all.push({family:current,label:current,group:'現在使用中'});
-    for(const item of all){
+    const select=document.createElement('select');
+    select.className='mm-font-select';
+    select.setAttribute('aria-label','フォントを選択');
+    select.title='一覧からフォントを選択できます。上の検索欄で絞り込めます。';
+    const allFamilies=new Set();
+    for(const group of fontGroups){
+      const optgroup=document.createElement('optgroup');
+      optgroup.label=group.label+'（'+group.items.length+'）';
+      for(const [family,label] of group.items){
+        if(allFamilies.has(family))continue;
+        allFamilies.add(family);
+        const option=document.createElement('option');
+        option.value=family;
+        option.textContent=label+'　/　'+family;
+        option.dataset.search=(family+' '+label+' '+group.label).toLowerCase();
+        optgroup.append(option);
+      }
+      if(optgroup.children.length)select.append(optgroup);
+    }
+    const customGroup=document.createElement('optgroup');
+    customGroup.label='追加したフォント';
+    for(const font of customFonts){
+      if(allFamilies.has(font.family))continue;
+      allFamilies.add(font.family);
       const option=document.createElement('option');
-      option.value=item.family;
-      option.label=item.group+' / '+item.label;
-      list.append(option);
+      option.value=font.family;
+      option.textContent=font.name+'　/　'+font.family;
+      option.dataset.search=(font.name+' '+font.family+' 追加したフォント').toLowerCase();
+      customGroup.append(option);
     }
-    input.title='フォント名を入力すると候補が表示されます。矢印キーでも選択できます。';
-    return input;
+    if(customGroup.children.length)select.append(customGroup);
+    if(current&&!allFamilies.has(current)){
+      const currentGroup=document.createElement('optgroup');
+      currentGroup.label='現在使用中';
+      const option=document.createElement('option');
+      option.value=current;option.textContent=current;
+      option.dataset.search=current.toLowerCase();
+      currentGroup.append(option);select.append(currentGroup);
+    }
+    select.value=current||'Noto Sans JP';
+    if(!select.value)select.selectedIndex=0;
+
+    const search=document.createElement('input');
+    search.type='search';
+    search.className='mm-font-search';
+    search.placeholder='フォント名で検索（例：丸、明朝、Pixel、Script）';
+    search.setAttribute('aria-label','フォント一覧を検索');
+    search.autocomplete='off';
+    search.addEventListener('input',()=>{
+      const query=search.value.trim().toLowerCase();
+      for(const group of Array.from(select.children)){
+        if(group.tagName!=='OPTGROUP')continue;
+        let visible=0;
+        for(const option of Array.from(group.children)){
+          const show=!query||(option.dataset.search||option.textContent.toLowerCase()).includes(query);
+          option.hidden=!show;
+          if(show)visible++;
+        }
+        group.hidden=visible===0;
+      }
+    });
+    return {select,search};
   }
+
   function addFontControls(){
-    const it=selectedItem();if(!it||!['text','voice'].includes(it.type))return;
-    const body=$('#propertyBody');if(!body)return;
-    let rows=$('.prop-row',body);
-    let fontRow=rows.find(row=>row.querySelector('label')?.textContent.trim()==='フォント');
-    if(!fontRow&&it.type==='voice'){
-      const section=$('.prop-section',body).find(x=>x.querySelector('summary')?.textContent.includes('ボイス'));
-      const content=section?.querySelector('.prop-content');
-      if(content){fontRow=rowInput('フォント','fontFamily',it.fontFamily||'Noto Sans JP','text');content.append(fontRow)}
-    }
-    if(!fontRow||fontRow.dataset.mmFontControls)return;
-    fontRow.dataset.mmFontControls='true';
-    const old=fontRow.querySelector('input,select');
-    const host=old?.parentElement||fontRow;
-    const select=buildFontSelect(it.fontFamily||'Noto Sans JP');
-    if(old)old.replaceWith(select);else host.append(select);
+    const it=selectedItem();
+    if(!it||!['text','voice'].includes(it.type))return;
+    const body=$('#propertyBody');
+    if(!body)return;
+    body.querySelector('.mm-font-picker')?.remove();
+
+    const picker=document.createElement('section');
+    picker.className='mm-font-picker';
+    const heading=document.createElement('div');
+    heading.className='mm-font-picker-title';
+    heading.textContent='フォント';
+    const note=document.createElement('div');
+    note.className='mm-font-picker-note';
+    note.textContent='フォントを検索して、下の枠から選択してください。候補はカテゴリ別に分かれています。';
+    const {select,search}=buildFontSelect(it.fontFamily||'Noto Sans JP');
+    const sample=document.createElement('div');
+    sample.className='mm-font-sample';
+    sample.textContent='あ Aa 123　フォント見本';
+    sample.style.fontFamily='"'+String(it.fontFamily||'Noto Sans JP').replace(/"/g,'')+'",sans-serif';
+
     const applyFont=async()=>{
       const family=select.value.trim();
       if(!family)return;
-      const match=[...fontGroups.flatMap(g=>g.items.map(x=>x[0])),...customFonts.map(f=>f.family)].find(x=>x.toLowerCase()===family.toLowerCase());
-      const resolved=match||family;
-      if(it.fontFamily===resolved)return;
-      snapshot();it.fontFamily=resolved;
-      if(fontNames.includes(resolved)&&!it.fontWeight){const script=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(resolved);it.fontWeight=script?'400':'700'}
-      renderPreview();queueAutoSave();
+      const resolved=family;
+      if(it.fontFamily!==resolved){
+        snapshot();
+        it.fontFamily=resolved;
+        const script=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Alex Brush|Italianno|Rouge Script|Yuji Syuku|Yuji Mai|Yuji Boku|Yomogi|Klee One/.test(resolved);
+        if(!it.fontWeight)it.fontWeight=script?'400':'700';
+        renderPreview();
+        queueAutoSave();
+      }
+      sample.style.fontFamily='"'+resolved.replace(/"/g,'')+'",sans-serif';
+      await ensureGoogleFont(resolved);
       const weight=it.fontWeight||'700';
-      try{await document.fonts.load(weight+' '+(it.fontSize||72)+'px "'+resolved+'"',it.text||'Sample');renderPreview()}catch{}
+      try{
+        await document.fonts.load(weight+' '+(it.fontSize||72)+'px "'+resolved.replace(/"/g,'')+'"',it.text||'Sample');
+        renderPreview();
+      }catch{}
     };
     select.addEventListener('change',applyFont);
-    select.addEventListener('input',()=>{
-      const v=select.value.trim().toLowerCase();
-      const known=[...fontGroups.flatMap(g=>g.items.map(x=>x[0])),...customFonts.map(f=>f.family)].find(x=>x.toLowerCase()===v);
-      if(known)applyFont();
-    });
-    select.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyFont()}});
-    const action=document.createElement('button');action.type='button';action.className='mm-font-action';action.textContent='＋ フォントファイルを追加（TTF / OTF / WOFF）';
-    action.onclick=()=>$('#mmFontFileInput').click();
-    fontRow.insertAdjacentElement('afterend',action);
-    const extra=document.createElement('div');extra.className='mm-text-extra-controls';
-    const weightLabel=document.createElement('label');weightLabel.textContent='太さ';
+
+    const action=document.createElement('button');
+    action.type='button';action.className='mm-font-action';
+    action.textContent='＋ フォントファイルを追加（TTF / OTF / WOFF / WOFF2）';
+    action.addEventListener('click',()=>$('#mmFontFileInput')?.click());
+
+    const extra=document.createElement('div');
+    extra.className='mm-text-extra-controls';
+    const weightLabel=document.createElement('label');
+    weightLabel.textContent='太さ';
     const weightSelect=document.createElement('select');
-    [['300','細い'],['400','通常'],['500','中太'],['600','太め'],['700','太字'],['800','極太'],['900','特太']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;weightSelect.append(o)});
-    const isScript=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(it.fontFamily||'');
-    weightSelect.value=String(it.fontWeight||(isScript?'400':'700'));weightSelect.onchange=()=>{snapshot();it.fontWeight=weightSelect.value;renderPreview();queueAutoSave()};
+    [['300','細い'],['400','通常'],['500','中太'],['600','太め'],['700','太字'],['800','極太'],['900','特太']].forEach(([value,label])=>{
+      const option=document.createElement('option');option.value=value;option.textContent=label;weightSelect.append(option);
+    });
+    const isScript=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Alex Brush|Italianno|Rouge Script|Yuji Syuku|Yuji Mai|Yuji Boku|Yomogi|Klee One/.test(it.fontFamily||'');
+    weightSelect.value=String(it.fontWeight||(isScript?'400':'700'));
+    weightSelect.addEventListener('change',()=>{snapshot();it.fontWeight=weightSelect.value;renderPreview();queueAutoSave()});
     weightLabel.append(weightSelect);
-    const alignLabel=document.createElement('label');alignLabel.textContent='文字揃え';
+
+    const alignLabel=document.createElement('label');
+    alignLabel.textContent='文字揃え';
     const alignSelect=document.createElement('select');
-    [['center','中央'],['left','左'],['right','右']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;alignSelect.append(o)});
-    alignSelect.value=it.textAlign||'center';alignSelect.onchange=()=>{snapshot();it.textAlign=alignSelect.value;renderPreview();queueAutoSave()};
-    alignLabel.append(alignSelect);extra.append(weightLabel,alignLabel);
-    action.insertAdjacentElement('afterend',extra);
+    [['center','中央'],['left','左'],['right','右']].forEach(([value,label])=>{
+      const option=document.createElement('option');option.value=value;option.textContent=label;alignSelect.append(option);
+    });
+    alignSelect.value=it.textAlign||'center';
+    alignSelect.addEventListener('change',()=>{snapshot();it.textAlign=alignSelect.value;renderPreview();queueAutoSave()});
+    alignLabel.append(alignSelect);
+    extra.append(weightLabel,alignLabel);
+
+    picker.append(heading,search,select,sample,note,action,extra);
+    body.insertBefore(picker,body.firstChild);
   }
   const originalMakeItem=makeItem;
   makeItem=function(type,extra={}){
