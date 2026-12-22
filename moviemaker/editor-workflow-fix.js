@@ -1,0 +1,635 @@
+/* MovieMaker Web workflow update:
+   - stable manual dock sizing
+   - one shared timeline scroll viewport
+   - 50-layer limit and no same-layer clip overlaps
+   - lightweight clip dragging
+   - per-property start/end animation and inline easing controls
+   Project/account contents are never removed. */
+(() => {
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+  const LIMIT = 50;
+  const frame = () => 1 / Math.max(1, Number(state.fps) || 30);
+  const sceneOf = item => item.scene || 'メイン';
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+  const near = (a, b) => Math.abs(a - b) < 0.00001;
+  const overlap = (start, dur, other) =>
+    start < Number(other.start || 0) + Number(other.dur || 0) - 0.0001 &&
+    start + dur > Number(other.start || 0) + 0.0001;
+
+  // Ignore old auto-restored panel sizes. New sizes are persisted only after a
+  // deliberate user drag; viewport resize does not rewrite the chosen widths.
+  const leftDock = $('.dock.left');
+  const rightDock = $('.dock.right');
+  const workspace = $('.workspace');
+  const timeline = $('.timeline');
+  const timelineBody = $('.timeline-body');
+  const heads = $('#trackHeads');
+  const trackScroll = $('#trackScroll');
+  const layoutKey = 'mm-ui-layout-v2';
+  let layoutPrefs = {};
+  try { layoutPrefs = JSON.parse(localStorage.getItem(layoutKey) || '{}') || {}; } catch {}
+  if (leftDock) leftDock.style.width = clampN(layoutPrefs.leftWidth || 195, 150, 420) + 'px';
+  if (rightDock) rightDock.style.width = clampN(layoutPrefs.rightWidth || 340, 240, 500) + 'px';
+  if (timeline && Number(layoutPrefs.timelineHeight) > 210) {
+    timeline.style.height = clampN(layoutPrefs.timelineHeight, 210, Math.max(260, innerHeight * 0.75)) + 'px';
+    timeline.style.maxHeight = 'none';
+  }
+  const saveManualLayout = () => {
+    try {
+      layoutPrefs.leftWidth = leftDock ? Math.round(leftDock.getBoundingClientRect().width) : 195;
+      layoutPrefs.rightWidth = rightDock ? Math.round(rightDock.getBoundingClientRect().width) : 340;
+      layoutPrefs.timelineHeight = timeline ? Math.round(timeline.getBoundingClientRect().height) : null;
+      localStorage.setItem(layoutKey, JSON.stringify(layoutPrefs));
+    } catch {}
+  };
+  ['splitLeft', 'splitRight', 'timelineSplitter'].forEach(id => {
+    const handle = $('#' + id);
+    if (!handle || handle.dataset.mmStableLayout) return;
+    handle.dataset.mmStableLayout = 'true';
+    handle.addEventListener('pointerup', saveManualLayout);
+    handle.addEventListener('pointercancel', saveManualLayout);
+  });
+
+  // One scroll owner for layer labels and clips. The old two-column arrangement
+  // used unrelated scroll containers, which caused row drift while scrolling.
+  let unified = $('.mm-timeline-unified');
+  if (timelineBody && heads && trackScroll && !unified) {
+    unified = document.createElement('div');
+    unified.className = 'mm-timeline-unified';
+    timelineBody.replaceChildren(unified);
+    unified.append(heads, trackScroll);
+  }
+  const style = document.createElement('style');
+  style.id = 'mm-workflow-layer-animation-style';
+  style.textContent = [
+    '.workspace{display:flex!important;grid-template-columns:none!important;grid-template-rows:none!important;min-width:0!important;overflow:hidden!important}',
+    '.workspace>.dock.left{flex:0 0 auto!important;min-width:150px!important;max-width:none!important}',
+    '.workspace>.dock.right{flex:0 0 auto!important;min-width:240px!important;max-width:none!important}',
+    '.workspace>.stage-area{flex:1 1 0!important;min-width:260px!important;min-height:0!important}',
+    '.workspace>.splitter.vertical{flex:0 0 6px!important;width:6px!important;min-width:6px!important;cursor:col-resize!important;touch-action:none!important}',
+    '.timeline{min-width:0!important;overflow:hidden!important}',
+    '.timeline-body{display:block!important;min-height:0!important;overflow:hidden!important;padding:0!important}',
+    '.mm-timeline-unified{display:grid!important;grid-template-columns:var(--headw,150px) max-content!important;grid-template-rows:max-content!important;align-content:start!important;align-items:start!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;overflow:auto!important;position:relative!important;overscroll-behavior:contain!important;scrollbar-gutter:stable}',
+    '.mm-timeline-unified>#trackHeads{grid-column:1!important;grid-row:1!important;position:sticky!important;left:0!important;top:0!important;z-index:9!important;width:var(--headw,150px)!important;min-width:var(--headw,150px)!important;height:max-content!important;overflow:visible!important;background:var(--mm-panel,#292a2d)!important}',
+    '.mm-timeline-unified>#trackScroll{grid-column:2!important;grid-row:1!important;position:relative!important;width:max-content!important;min-width:0!important;height:max-content!important;overflow:visible!important;flex:none!important}',
+    '.mm-timeline-unified .timeline-content{width:max-content!important;min-width:1800px!important;height:max-content!important;position:relative!important}',
+    '.mm-timeline-unified .track-head-spacer{height:27px!important;min-height:27px!important;position:sticky!important;top:0!important;z-index:12!important;background:var(--mm-panel-2,#303135)!important}',
+    '.mm-timeline-unified .ruler{height:27px!important;position:sticky!important;top:0!important;z-index:8!important}',
+    '.mm-timeline-unified .track-head{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important}',
+    '.mm-timeline-unified .track-row{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important;overflow:visible!important}',
+    '.mm-timeline-unified .clip{will-change:transform,left,width;touch-action:none}',
+    '.mm-timeline-unified .track-heads{scrollbar-width:none}',
+    '.mm-animation-toggle{flex:none!important;width:25px!important;height:22px!important;min-width:25px!important;padding:0!important;font-size:13px!important;line-height:1!important;border:1px solid var(--mm-border,#555)!important;background:var(--mm-control,#fff)!important;color:var(--mm-text,#222)!important}',
+    '.mm-animation-toggle[aria-expanded="true"]{background:var(--mm-accent,#2878c7)!important;color:white!important;border-color:var(--mm-accent,#2878c7)!important}',
+    '.prop-slider-row{grid-template-columns:84px minmax(50px,1fr) 62px 23px 25px!important;gap:5px!important}',
+    '.mm-animation-panel{margin:2px 0 8px 84px!important;padding:8px!important;border:1px solid var(--mm-border,#b9bdc3)!important;border-left:3px solid var(--mm-accent,#2878c7)!important;border-radius:4px!important;background:var(--mm-panel-3,#fafafa)!important;color:var(--mm-text,#202124)!important;display:flex!important;flex-direction:column!important;gap:7px!important}',
+    '.mm-animation-panel[hidden]{display:none!important}',
+    '.mm-animation-values{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important}',
+    '.mm-animation-field{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important}',
+    '.mm-animation-field label,.mm-animation-ease label{font-size:10px!important;color:var(--mm-muted,#666)!important}',
+    '.mm-animation-field input,.mm-animation-ease select{width:100%!important;min-width:0!important;height:26px!important;background:var(--mm-control,#fff)!important;color:var(--mm-control-text,#202124)!important;border:1px solid var(--mm-border,#aaa)!important;border-radius:3px!important;padding:3px 5px!important}',
+    '.mm-animation-ease{display:grid!important;grid-template-columns:78px minmax(0,1fr) auto!important;gap:6px!important;align-items:end!important}',
+    '.mm-animation-ease button{height:26px!important;padding:2px 7px!important;font-size:10px!important}',
+    '.mm-animation-help{font-size:10px!important;color:var(--mm-muted,#666)!important;line-height:1.5!important}',
+    '.mm-animation-graph{width:100%!important;height:92px!important;display:block!important;border:1px solid var(--mm-border-soft,#d3d6da)!important;border-radius:3px!important;background:var(--mm-panel-3,#fafafa)!important;touch-action:none!important}',
+    '.mm-animation-panel button{color:var(--mm-control-text,#202124)!important}',
+    '.mm-ymm-middle{display:none!important}',
+    '.mm-ymm-point-row{min-width:0!important}',
+    'body.mm-timeline-dragging,body.mm-timeline-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
+    '@media(max-width:900px){.mm-animation-panel{margin-left:0!important}.prop-slider-row{grid-template-columns:72px minmax(40px,1fr) 58px 22px 24px!important}}'
+  ].join('\n');
+  document.head.append(style);
+
+  // Layer placement helpers.
+  function canPlace(item, layer, start, dur, occupied) {
+    const eps = 0.0001;
+    return !occupied.some(other =>
+      other !== item &&
+      sceneOf(other) === sceneOf(item) &&
+      Number(other.layer) === layer &&
+      start < Number(other.start || 0) + Number(other.dur || 0) - eps &&
+      start + dur > Number(other.start || 0) + eps
+    );
+  }
+  function findPlacement(item, preferred, occupied, requestedStart = Number(item.start || 0), requestedDur = Math.max(frame(), Number(item.dur || 0))) {
+    const wanted = clampN(Math.round(Number(preferred) || 0), 0, LIMIT - 1);
+    const layers = Array.from({length: LIMIT}, (_, i) => i).sort((a,b) =>
+      Math.abs(a - wanted) - Math.abs(b - wanted) || a - b
+    );
+    for (const layer of layers) {
+      if (canPlace(item, layer, requestedStart, requestedDur, occupied)) {
+        return { layer, start: requestedStart, shifted: false };
+      }
+    }
+    // All 50 layers are occupied at this time. Preserve the item by moving it
+    // to the earliest free time slot rather than stacking it on another clip.
+    let best = null;
+    for (const layer of layers) {
+      const intervals = occupied
+        .filter(other => other !== item && sceneOf(other) === sceneOf(item) && Number(other.layer) === layer)
+        .map(other => ({ start: Number(other.start || 0), end: Number(other.start || 0) + Number(other.dur || 0) }))
+        .sort((a,b) => a.start - b.start);
+      let candidateStart = requestedStart;
+      for (const interval of intervals) {
+        if (candidateStart + requestedDur <= interval.start + 0.0001) break;
+        if (candidateStart < interval.end - 0.0001 && candidateStart + requestedDur > interval.start + 0.0001) {
+          candidateStart = interval.end;
+        }
+      }
+      if (!best || candidateStart < best.start) best = { layer, start: candidateStart, shifted: true };
+    }
+    return best || { layer: wanted, start: requestedStart, shifted: true };
+  }
+  function normalizeLayerCollisions() {
+    if (!Array.isArray(state.items)) return false;
+    let changed = false;
+    const original = state.items.slice();
+    const ordered = original.slice().sort((a,b) =>
+      clampN(a.layer,0,LIMIT-1) - clampN(b.layer,0,LIMIT-1) ||
+      sceneOf(a).localeCompare(sceneOf(b)) ||
+      Number(a.start || 0) - Number(b.start || 0)
+    );
+    const placed = [];
+    for (const item of ordered) {
+      const preferred = clampN(Math.round(Number(item.layer) || 0), 0, LIMIT - 1);
+      const oldLayer = Number(item.layer) || 0;
+      const placement = findPlacement(item, preferred, placed);
+      if (!near(oldLayer, placement.layer)) { item.layer = placement.layer; changed = true; }
+      if (!near(Number(item.start || 0), placement.start)) { item.start = placement.start; changed = true; }
+      placed.push(item);
+    }
+    const highest = state.items.reduce((max,item) => Math.max(max, clampN(Math.round(Number(item.layer) || 0),0,LIMIT-1)), 0);
+    const wantedCount = clampN(Math.max(Number(state.layerCount) || 8, highest + 1), 1, LIMIT);
+    if (Number(state.layerCount) !== wantedCount) { state.layerCount = wantedCount; changed = true; }
+    return changed;
+  }
+  function updateLayerButton() {
+    const button = $('#addLayer');
+    if (!button) return;
+    button.textContent = state.layerCount >= LIMIT ? '＋ レイヤー 50/50' : '＋ レイヤー ' + state.layerCount + '/' + LIMIT;
+    button.disabled = Number(state.layerCount) >= LIMIT;
+    button.title = '最大50レイヤー。追加したレイヤーはタイムラインを縦スクロールして表示できます。';
+  }
+
+  // Existing items in older projects are kept; only overlapping layers are
+  // reassigned to an available lane. New objects also choose a free lane.
+  if (typeof makeItem === 'function') {
+    const originalMakeItem = makeItem;
+    makeItem = function(type, extra = {}) {
+      const item = originalMakeItem(type, extra);
+      const placement = findPlacement(item, item.layer, state.items);
+      item.layer = placement.layer;
+      item.start = placement.start;
+      state.layerCount = Math.max(Number(state.layerCount) || 8, item.layer + 1);
+      if (placement.shifted) toast('空きレイヤーがなかったため、開始位置を後ろへ移動しました');
+      return item;
+    };
+  }
+  if (typeof renderAll === 'function') {
+    const originalRenderAll = renderAll;
+    renderAll = function() {
+      normalizeLayerCollisions();
+      updateLayerButton();
+      return originalRenderAll();
+    };
+  }
+  const addLayerButton = $('#addLayer');
+  if (addLayerButton) {
+    addLayerButton.onclick = () => {
+      if (Number(state.layerCount) >= LIMIT) {
+        toast('レイヤーは最大50までです');
+        updateLayerButton();
+        return;
+      }
+      snapshot();
+      state.layerCount = Math.min(LIMIT, (Number(state.layerCount) || 0) + 1);
+      renderTimeline();
+      updateLayerButton();
+      toast('レイヤー ' + state.layerCount + ' を追加しました');
+    };
+    updateLayerButton();
+  }
+
+  // One scroll position controls both the layer-name column and clip rows.
+  if (unified) {
+    unified.addEventListener('scroll', () => {
+      // Keep sticky left column and ruler in the same scroll frame.
+      if (heads) heads.style.transform = 'translateY(0)';
+    }, { passive: true });
+    trackScroll?.addEventListener('wheel', event => {
+      if (event.ctrlKey) return; // preserve timeline zoom shortcut
+      if (event.altKey) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        unified.scrollTop += event.deltaY;
+      } else if (Math.abs(event.deltaX) > 0) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        unified.scrollLeft += event.deltaX;
+      }
+    }, { passive: false });
+  }
+
+  // Fix native file/asset drops after the timeline became one shared scroller.
+  // The old handler used trackScroll.scrollTop, which is no longer the scroll owner.
+  window.addEventListener('drop', async event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    $('#dropOverlay')?.style && ($('#dropOverlay').style.display = 'none');
+    if (!trackScroll || !unified) return;
+    const rect = trackScroll.getBoundingClientRect();
+    const inTimeline = event.clientX >= rect.left && event.clientX <= rect.right &&
+      event.clientY >= rect.top && event.clientY <= rect.bottom;
+    if (inTimeline) {
+      const x = Math.max(0, event.clientX - rect.left);
+      const y = Math.max(0, event.clientY - rect.top);
+      const fps = Math.max(1, Number(state.fps) || 30);
+      state.playhead = clampN(Math.round((x / Math.max(1, Number(state.zoom) || 72)) * fps) / fps, 0, Number(state.duration) || 0);
+      const rowHeight = Math.max(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rowh')) || 40);
+      const layer = clampN(Math.floor((y - 27) / rowHeight), 0, Math.max(0, Number(state.layerCount) - 1));
+      window.__dropStart = state.playhead;
+      window.__dropLayer = layer;
+    } else {
+      window.__dropStart = undefined;
+      window.__dropLayer = undefined;
+    }
+    if (event.dataTransfer?.files?.length) {
+      if (typeof readFiles === 'function') {
+        $('#fileInput').dataset.target = '';
+        await readFiles(event.dataTransfer.files);
+      }
+    } else {
+      const assetId = event.dataTransfer?.getData('text/asset');
+      const asset = assetId ? findAsset(assetId) : null;
+      if (asset) {
+        if (inTimeline) {} // intentional no-op: drop target is checked below
+        if (inTimeline) addAssetToTimeline(asset);
+      }
+    }
+    window.__dropLayer = undefined;
+    window.__dropStart = undefined;
+  }, true);
+
+  // A lightweight timeline drag: move/resize DOM nodes while the pointer moves,
+  // then update state and render once on release. The old handler rebuilt every
+  // layer and every clip on every pointermove, which caused severe Chromebook lag.
+  function getClipNode(id) {
+    return document.querySelector('.clip[data-id="' + CSS.escape(String(id)) + '"]');
+  }
+  function currentItemsForScene(scene) {
+    return state.items.filter(item => sceneOf(item) === scene);
+  }
+  function clipPointerDownFast(event, item, clip) {
+    if (event.button !== 0) return;
+    if (item.locked) { toast('このアイテムはロックされています'); return; }
+    if (!state.selected.includes(item.id)) state.selected = [item.id];
+    const mode = event.target?.classList?.contains('grip')
+      ? (event.target === clip.firstElementChild ? 'left' : 'right')
+      : 'move';
+    const moving = mode === 'move' ? selectedItems().slice() : [item];
+    const records = moving.map(target => ({
+      item: target,
+      id: target.id,
+      start: Number(target.start || 0),
+      dur: Math.max(frame(), Number(target.dur || frame())),
+      inPoint: Number(target.inPoint || 0),
+      layer: clampN(Math.round(Number(target.layer) || 0), 0, LIMIT - 1),
+      node: getClipNode(target.id)
+    }));
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const pps = Math.max(1, Number(state.zoom) || 72);
+    const rowHeight = Math.max(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rowh')) || 40);
+    const fps = Math.max(1, Number(state.fps) || 30);
+    let deltaFrames = 0, layerDelta = 0, dirty = false, scheduled = false;
+    event.preventDefault();
+    event.stopPropagation();
+    clip.setPointerCapture?.(event.pointerId);
+    document.body.classList.add('mm-timeline-dragging');
+
+    const paint = () => {
+      scheduled = false;
+      if (!dirty) return;
+      dirty = false;
+      const delta = deltaFrames / fps;
+      if (mode === 'move') {
+        records.forEach(record => {
+          if (record.node) record.node.style.transform = 'translate(' + (delta * pps) + 'px,' + (layerDelta * rowHeight) + 'px)';
+        });
+      } else {
+        const record = records[0];
+        if (!record.node) return;
+        if (mode === 'right') {
+          const duration = Math.max(frame(), Math.round((record.dur + delta) * fps) / fps);
+          record.node.style.width = Math.max(18, duration * pps) + 'px';
+        } else {
+          const nextStart = clampN(record.start + delta, 0, record.start + record.dur - frame());
+          const nextDur = record.dur - (nextStart - record.start);
+          record.node.style.left = nextStart * pps + 'px';
+          record.node.style.width = Math.max(18, nextDur * pps) + 'px';
+        }
+      }
+    };
+    const onMove = ev => {
+      if (ev.pointerType === 'mouse' && ev.buttons === 0) return;
+      deltaFrames = Math.round(((ev.clientX - startX) / pps) * fps);
+      layerDelta = mode === 'move' ? Math.round((ev.clientY - startY) / rowHeight) : 0;
+      dirty = true;
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(paint);
+      }
+    };
+    const cleanVisuals = () => {
+      records.forEach(record => {
+        if (record.node) {
+          record.node.style.transform = '';
+          record.node.style.left = '';
+          record.node.style.width = '';
+        }
+      });
+    };
+    const finish = cancelled => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      document.body.classList.remove('mm-timeline-dragging');
+      if (!deltaFrames && !layerDelta) { cleanVisuals(); return; }
+      if (cancelled) { cleanVisuals(); return; }
+      snapshot();
+      const movingIds = new Set(records.map(record => record.id));
+      const occupied = state.items.filter(other => !movingIds.has(other.id));
+      let reassigned = false;
+      if (mode === 'move') {
+        for (const record of records) {
+          const requestedStart = Math.max(0, Math.round((record.start + deltaFrames / fps) * fps) / fps);
+          const requestedLayer = clampN(record.layer + layerDelta, 0, LIMIT - 1);
+          const placement = findPlacement(record.item, requestedLayer, occupied, requestedStart, record.dur);
+          record.item.start = placement.start;
+          record.item.layer = placement.layer;
+          if (placement.layer !== requestedLayer || placement.shifted) reassigned = true;
+          occupied.push(record.item);
+        }
+      } else {
+        const record = records[0];
+        const otherItems = state.items.filter(other =>
+          other !== record.item && sceneOf(other) === sceneOf(record.item) &&
+          Number(other.layer) === record.layer
+        );
+        if (mode === 'right') {
+          const requestedDur = Math.max(frame(), Math.round((record.dur + deltaFrames / fps) * fps) / fps);
+          const nextStart = otherItems
+            .filter(other => Number(other.start) >= record.start)
+            .reduce((min, other) => Math.min(min, Number(other.start)), Infinity);
+          record.item.dur = Math.max(frame(), Math.min(requestedDur, Number.isFinite(nextStart) ? nextStart - record.start : requestedDur));
+        } else {
+          const previousEnd = otherItems
+            .filter(other => Number(other.start) + Number(other.dur) <= record.start + 0.0001)
+            .reduce((max, other) => Math.max(max, Number(other.start) + Number(other.dur)), 0);
+          const requestedStart = clampN(record.start + deltaFrames / fps, previousEnd, record.start + record.dur - frame());
+          record.item.start = Math.round(requestedStart * fps) / fps;
+          record.item.dur = record.start + record.dur - record.item.start;
+          if (['audio','video','voice'].includes(record.item.type)) record.item.inPoint = record.inPoint + (record.item.start - record.start);
+        }
+      }
+      state.layerCount = clampN(Math.max(Number(state.layerCount) || 8, ...state.items.map(x => Number(x.layer) + 1)), 1, LIMIT);
+      normalizeLayerCollisions();
+      state.duration = Math.max(10, ...state.items.map(x => Number(x.start || 0) + Number(x.dur || 0) + 2));
+      renderTimeline();
+      renderProperties();
+      renderPreview();
+      updateTransport();
+      updateLayerButton();
+      if (reassigned) toast('同じレイヤーに重ならないよう、空きレイヤーへ移動しました');
+    };
+    const onUp = () => finish(false);
+    const onCancel = () => finish(true);
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp, { once: true });
+    window.addEventListener('pointercancel', onCancel, { once: true });
+  }
+  clipPointerDown = clipPointerDownFast;
+
+  // Every new or pasted project item is normalized before it is displayed.
+  // renderAll covers open/load/undo/redo/import workflows as well.
+  if (typeof renderAll === 'function') {
+    const previousRenderAll = renderAll;
+    renderAll = function() {
+      normalizeLayerCollisions();
+      updateLayerButton();
+      return previousRenderAll();
+    };
+  }
+
+  // Make the property controls start/end-first. Each animation block sits directly
+  // below its own parameter row (YMM4-like), not in a separate bottom-of-panel tab.
+  const previousRenderProperties = renderProperties;
+  const numericProps = new Set(['x','y','width','height','scale','opacity','rotation','volume','pan','speed']);
+  function ensureAnimationPoints(item, prop) {
+    item.points = item.points || {};
+    let points = item.points[prop];
+    const startValue = Number(item[prop] ?? 0);
+    if (!Array.isArray(points) || points.length < 2) {
+      points = [
+        { t: 0, v: startValue, ease: 'linear', c1: [.25,.1], c2: [.25,1] },
+        { t: Number(item.dur || 1), v: startValue, ease: 'linear', c1: [.25,.1], c2: [.25,1] }
+      ];
+      item.points[prop] = points;
+    }
+    points.sort((a,b) => Number(a.t) - Number(b.t));
+    if (Number(points[0].t) > 0.0001) points.unshift({ ...points[0], t: 0, v: startValue });
+    if (Number(points[points.length - 1].t) < Number(item.dur || 1) - 0.0001) {
+      points.push({ ...points[points.length - 1], t: Number(item.dur || 1), v: Number(item[prop] ?? 0) });
+    }
+    points[0].t = 0;
+    points[points.length - 1].t = Number(item.dur || 1);
+    points[0].c1 = points[0].c1 || [.25,.1];
+    points[0].c2 = points[0].c2 || [.25,1];
+    points[0].ease = points[0].ease || 'linear';
+    return points;
+  }
+  function drawInlineCurve(canvas, point) {
+    if (!canvas || !point) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height, pad = 12;
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--mm-panel-3').trim() || '#fafafa';
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--mm-border-soft').trim() || '#d3d6da';
+    ctx.lineWidth = 1;
+    for (let i=0;i<=4;i++) {
+      const x=pad+(w-pad*2)*i/4, y=pad+(h-pad*2)*i/4;
+      ctx.beginPath();ctx.moveTo(x,pad);ctx.lineTo(x,h-pad);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-pad,y);ctx.stroke();
+    }
+    const c1=point.c1||[.25,.1],c2=point.c2||[.25,1];
+    const X=x=>pad+x*(w-pad*2),Y=y=>h-pad-y*(h-pad*2);
+    ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue('--mm-accent').trim()||'#2878c7';
+    ctx.lineWidth=2.5;ctx.beginPath();
+    for(let i=0;i<=80;i++){
+      const x=i/80;
+      const y=easeValue(point.ease||'linear',x,c1,c2);
+      if(i===0)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));
+    }
+    ctx.stroke();
+    if(point.ease==='custom'){
+      ctx.strokeStyle='#d49a38';ctx.lineWidth=1.3;ctx.beginPath();
+      ctx.moveTo(X(0),Y(0));ctx.lineTo(X(c1[0]),Y(c1[1]));
+      ctx.moveTo(X(1),Y(1));ctx.lineTo(X(c2[0]),Y(c2[1]));ctx.stroke();
+      [c1,c2].forEach(p=>{ctx.fillStyle='#e3ae4d';ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),5,0,Math.PI*2);ctx.fill()});
+    }
+  }
+  function addAnimationPanel(row, item, prop) {
+    const cfg = propRangeConfig(prop);
+    const points = ensureAnimationPoints(item, prop);
+    const first = points[0], last = points[points.length - 1];
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'mm-animation-toggle';
+    toggle.textContent = '◇';
+    toggle.title = '開始値・終了値・イージングを設定';
+    toggle.setAttribute('aria-label', prop + 'のアニメーション設定');
+    toggle.setAttribute('aria-expanded', 'false');
+    row.append(toggle);
+
+    const panel = document.createElement('div');
+    panel.className = 'mm-animation-panel';
+    panel.hidden = true;
+    const values = document.createElement('div');
+    values.className = 'mm-animation-values';
+    const makeValueField = (labelText, point) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'mm-animation-field';
+      const label = document.createElement('label');
+      label.textContent = labelText + (cfg.unit ? ' (' + cfg.unit + ')' : '');
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = cfg.step;
+      input.min = cfg.min;
+      input.max = cfg.max;
+      input.value = Number(point.v ?? item[prop] ?? 0);
+      input.addEventListener('change', () => {
+        const next = clampN(input.value, cfg.min, cfg.max);
+        snapshot();
+        point.v = next;
+        if (point === first) item[prop] = next;
+        input.value = next;
+        renderPreview();
+        renderTimeline();
+        syncPropControls();
+        drawInlineCurve(graph, first);
+      });
+      wrap.append(label,input);
+      return wrap;
+    };
+    values.append(makeValueField('開始', first), makeValueField('終了', last));
+
+    const easeWrap = document.createElement('div');
+    easeWrap.className = 'mm-animation-ease';
+    const easeLabel = document.createElement('label');
+    easeLabel.textContent = '補間移動';
+    const easeSelect = document.createElement('select');
+    (Array.isArray(EASES) ? EASES : Object.keys(EASE_LABELS || {})).forEach(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = EASE_LABELS?.[name] || name;
+      easeSelect.append(option);
+    });
+    easeSelect.value = first.ease || 'linear';
+    const customButton = document.createElement('button');
+    customButton.type = 'button';
+    customButton.textContent = 'ベジェ';
+    customButton.title = 'カスタムベジェ曲線を編集';
+    customButton.addEventListener('click', () => {
+      snapshot();
+      first.ease = 'custom';
+      easeSelect.value = 'custom';
+      drawInlineCurve(graph, first);
+    });
+    easeSelect.addEventListener('change', () => {
+      snapshot();
+      first.ease = easeSelect.value;
+      drawInlineCurve(graph, first);
+      renderPreview();
+    });
+    easeWrap.append(easeLabel,easeSelect,customButton);
+
+    const help = document.createElement('div');
+    help.className = 'mm-animation-help';
+    help.textContent = 'アイテム開始時から終了時まで自動で補間します。中間点を追加しなくても動きます。';
+
+    const graph = document.createElement('canvas');
+    graph.className = 'mm-animation-graph';
+    graph.width = 320;
+    graph.height = 92;
+    graph.setAttribute('aria-label','イージングカーブ');
+    let dragHandle = null, historyStarted = false;
+    const pointFromEvent = e => {
+      const rect=graph.getBoundingClientRect();
+      const x=(e.clientX-rect.left)/rect.width*graph.width;
+      const y=(e.clientY-rect.top)/rect.height*graph.height;
+      const pad=12;
+      return [clampN((x-pad)/(graph.width-pad*2),0,1), clampN(1-(y-pad)/(graph.height-pad*2),-0.5,1.5)];
+    };
+    graph.addEventListener('pointerdown', e => {
+      if (first.ease !== 'custom') {
+        snapshot();
+        first.ease='custom';
+        first.c1=first.c1||[.25,.1];
+        first.c2=first.c2||[.25,1];
+        easeSelect.value='custom';
+      }
+      const [x,y]=pointFromEvent(e);
+      const c1=first.c1||[.25,.1],c2=first.c2||[.25,1];
+      const dist1=Math.hypot(x-c1[0],y-c1[1]);
+      const dist2=Math.hypot(x-c2[0],y-c2[1]);
+      dragHandle=dist1<=dist2?'c1':'c2';
+      historyStarted=false;
+      graph.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+    });
+    graph.addEventListener('pointermove', e => {
+      if(!dragHandle)return;
+      if(!historyStarted){snapshot();historyStarted=true}
+      const [x,y]=pointFromEvent(e);
+      first[dragHandle]=[x,y];
+      drawInlineCurve(graph,first);
+    });
+    const finishGraph=()=>{
+      if(dragHandle){dragHandle=null;historyStarted=false;renderPreview()}
+    };
+    graph.addEventListener('pointerup',finishGraph);
+    graph.addEventListener('pointercancel',finishGraph);
+
+    toggle.addEventListener('click', () => {
+      const open = panel.hidden;
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded',String(open));
+      toggle.classList.toggle('active',open);
+      if(open) requestAnimationFrame(()=>drawInlineCurve(graph,first));
+    });
+
+    panel.append(values,easeWrap,help,graph);
+    row.insertAdjacentElement('afterend',panel);
+  }
+
+  renderProperties = function() {
+    previousRenderProperties();
+    const body = $('#propertyBody');
+    if (!body) return;
+    body.querySelector('.mm-ymm-middle')?.remove();
+    const item = selectedItem();
+    if (!item) return;
+    body.querySelectorAll('.prop-slider-row').forEach(row => {
+      const control = row.querySelector('[data-prop-range],[data-prop-number]');
+      const prop = control?.dataset.propRange || control?.dataset.propNumber;
+      if (!prop || !numericProps.has(prop) || row.dataset.mmAnimationBound) return;
+      row.dataset.mmAnimationBound = 'true';
+      addAnimationPanel(row,item,prop);
+    });
+  };
+
+  // Use the current shared timeline scroll origin when dropping local assets.
+  // The capture handler above replaces the older split-scroll calculation.
+})();
