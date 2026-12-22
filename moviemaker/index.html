@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#202124"><meta name="description" content="MovieMaker Web — Chromebookで使えるオンライン動画編集ワークスペース">
+<title>MovieMaker Web</title>
+<style>
+html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.6 system-ui,"Noto Sans JP",sans-serif}body{display:grid;place-items:center;padding:20px}.status{max-width:540px;text-align:center;padding:28px;border:1px solid #45474d;border-radius:12px;background:#292a2d}.bar{height:5px;background:#45474d;border-radius:9px;overflow:hidden;margin:18px 0}.bar:after{content:"";display:block;height:100%;width:40%;background:#4c91e8;animation:load 1.2s ease-in-out infinite alternate}@keyframes load{to{transform:translateX(150%)}}small{color:#aeb2ba}
+</style></head><body>
+<main class="status"><h2>MovieMaker Web を起動中…</h2><div class="bar"></div><small>編集画面を読み込んでいます。</small><p id="error" hidden></p></main>
+<script>
+(async()=>{try{
+ if(!('DecompressionStream' in window))throw new Error('このブラウザはgzip展開に対応していません。Chromeを最新版に更新してください。');
+ const parts=await Promise.all(Array.from({length:8},(_,i)=>fetch('./app.'+String(i+1).padStart(2,'0')+'.txt',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('アプリデータの読込に失敗しました ('+r.status+')');return r.text()})));
+ const encoded=parts.join('').replace(/\s/g,''),raw=atob(encoded),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const html=await new Response(stream).text();document.open();document.write(html);document.close();
+}catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
+</script></body></html>
