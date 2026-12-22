@@ -429,23 +429,27 @@
     }catch(e){console.warn('Custom font init failed',e);return Promise.resolve(false)}
   }
   function buildFontSelect(current){
-    const select=document.createElement('select');select.className='mm-font-select';
-    for(const group of fontGroups){
-      const optgroup=document.createElement('optgroup');optgroup.label=group.label;
-      group.items.forEach(([family,label])=>{const opt=document.createElement('option');opt.value=family;opt.textContent=label;optgroup.append(opt)});
-      select.append(optgroup);
+    const input=document.createElement('input');
+    input.className='mm-font-select';
+    input.type='text';
+    input.setAttribute('list','mmFontSuggestions');
+    input.setAttribute('autocomplete','off');
+    input.setAttribute('placeholder','フォント名を入力・検索');
+    input.setAttribute('aria-label','フォント名（予測候補あり）');
+    input.value=current||'Noto Sans JP';
+    let list=$('#mmFontSuggestions');
+    if(!list){list=document.createElement('datalist');list.id='mmFontSuggestions';document.body.append(list)}
+    list.replaceChildren();
+    const all=[...fontGroups.flatMap(g=>g.items.map(([family,label])=>({family,label,group:g.label}))),...customFonts.map(f=>({family:f.family,label:f.name,group:'追加したフォント'}))];
+    if(current&&!all.some(x=>x.family===current))all.push({family:current,label:current,group:'現在使用中'});
+    for(const item of all){
+      const option=document.createElement('option');
+      option.value=item.family;
+      option.label=item.group+' / '+item.label;
+      list.append(option);
     }
-    if(customFonts.length){
-      const custom=document.createElement('optgroup');custom.label='追加したフォント';
-      customFonts.forEach(f=>{const opt=document.createElement('option');opt.value=f.family;opt.textContent=f.name;custom.append(opt)});
-      select.append(custom);
-    }
-    if(current&&!Array.from(select.options).some(o=>o.value===current)){
-      const opt=document.createElement('option');opt.value=current;opt.textContent=current+'（保存済み）';select.append(opt);
-    }
-    select.value=current||'Noto Sans JP';
-    if(!select.value)select.value='Noto Sans JP';
-    return select;
+    input.title='フォント名を入力すると候補が表示されます。矢印キーでも選択できます。';
+    return input;
   }
   function addFontControls(){
     const it=selectedItem();if(!it||!['text','voice'].includes(it.type))return;
@@ -463,13 +467,25 @@
     const host=old?.parentElement||fontRow;
     const select=buildFontSelect(it.fontFamily||'Noto Sans JP');
     if(old)old.replaceWith(select);else host.append(select);
-    select.addEventListener('change',async()=>{
-      snapshot();it.fontFamily=select.value;
-      if(fontNames.includes(select.value)&&!it.fontWeight){const script=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(select.value);it.fontWeight=script?'400':'700'}
-      const weight=it.fontWeight||'700';
-      try{await document.fonts.load(weight+' '+(it.fontSize||72)+'px "'+select.value+'"',it.text||'Sample')}catch{}
+    const applyFont=async()=>{
+      const family=select.value.trim();
+      if(!family)return;
+      const match=[...fontGroups.flatMap(g=>g.items.map(x=>x[0])),...customFonts.map(f=>f.family)].find(x=>x.toLowerCase()===family.toLowerCase());
+      const resolved=match||family;
+      if(it.fontFamily===resolved)return;
+      snapshot();it.fontFamily=resolved;
+      if(fontNames.includes(resolved)&&!it.fontWeight){const script=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(resolved);it.fontWeight=script?'400':'700'}
       renderPreview();queueAutoSave();
+      const weight=it.fontWeight||'700';
+      try{await document.fonts.load(weight+' '+(it.fontSize||72)+'px "'+resolved+'"',it.text||'Sample');renderPreview()}catch{}
+    };
+    select.addEventListener('change',applyFont);
+    select.addEventListener('input',()=>{
+      const v=select.value.trim().toLowerCase();
+      const known=[...fontGroups.flatMap(g=>g.items.map(x=>x[0])),...customFonts.map(f=>f.family)].find(x=>x.toLowerCase()===v);
+      if(known)applyFont();
     });
+    select.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyFont()}});
     const action=document.createElement('button');action.type='button';action.className='mm-font-action';action.textContent='＋ フォントファイルを追加（TTF / OTF / WOFF）';
     action.onclick=()=>$('#mmFontFileInput').click();
     fontRow.insertAdjacentElement('afterend',action);
@@ -503,7 +519,19 @@
     const originalRenderAll=renderAll;
     renderAll=function(){const result=originalRenderAll();updateProjectTitle();queueAutoSave();return result};
   }
-  document.addEventListener('input',e=>{if(!e.target?.closest?.('#mmProjectOverlay'))queueAutoSave()},true);
+  // Apply property edits continuously, not only after focus leaves the control.
+  document.addEventListener('input',e=>{
+    const el=e.target;
+    if(!el||el.closest?.('#mmProjectOverlay'))return;
+    if(el.closest?.('#propertyBody')&&el.matches?.('input,select')&&el!==$('#mmFontFileInput')){
+      if(el.classList.contains('mm-font-select'))return;
+      if(el.type==='color'||el.type==='range'||el.type==='number'||el.type==='text'){
+        el.dispatchEvent(new Event('change',{bubbles:true}));
+        requestAnimationFrame(()=>{try{renderPreview()}catch{}});
+      }
+    }
+    queueAutoSave();
+  },true);
   document.addEventListener('change',e=>{if(!e.target?.closest?.('#mmProjectOverlay'))queueAutoSave()},true);
   window.addEventListener('pointerup',()=>queueAutoSave(),{passive:true});
   window.addEventListener('pagehide',()=>{if(activeProjectId)saveCurrentProject(true)});
