@@ -7,8 +7,8 @@
   const PROJECTS = 'projects';
   const FONTS = 'fonts';
   const ACTIVE_KEY = 'mm-active-local-project-v1';
-  let db = null, dbReady = false, activeProjectId = '';
-  let projectBusy = false, saveTimer = 0, initPromise = null;
+  let db = null, dbReady = false, activeProjectId = '', currentCreatedAt = '';
+  let projectBusy = false, saveTimer = 0, initPromise = null, saveQueue = Promise.resolve();
   let customFonts = [];
 
   const fontGroups = [
@@ -82,6 +82,7 @@
   style.textContent = [
     '#mmProjectOverlay{position:fixed;inset:0;z-index:100000;background:rgba(12,14,18,.94);color:#f2f4f8;display:none;overflow:auto;padding:clamp(16px,3vw,36px);box-sizing:border-box;font-family:system-ui,"Noto Sans JP",sans-serif}',
     '#mmProjectOverlay.show{display:block}',
+    '#dialogBack{z-index:100020!important}',
     '.mm-project-shell{max-width:1100px;margin:0 auto}',
     '.mm-project-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}',
     '.mm-project-heading{font-size:25px;font-weight:800;letter-spacing:.02em}',
@@ -147,27 +148,33 @@
     document.title=(state.title||'MovieMaker Web')+' - MovieMaker Web';
   }
   async function saveCurrentProject(silent=false){
+    if(!dbReady&&initPromise){try{await initPromise}catch{}}
     if(!dbReady||!activeProjectId||projectBusy)return false;
-    try{
-      const all=await getProjects();
-      const prev=all.find(p=>p.id===activeProjectId);
-      const record={
-        id:activeProjectId,
-        title:String(state.title||'無題のプロジェクト').trim().slice(0,100)||'無題のプロジェクト',
-        state:cloneState(),
-        createdAt:prev?.createdAt||nowISO(),
-        updatedAt:nowISO()
-      };
-      await putProject(record);
-      try{localStorage.setItem(ACTIVE_KEY,activeProjectId)}catch{}
-      updateProjectTitle();
-      if(!silent)toast('サイト内に保存しました');
-      return true;
-    }catch(e){
-      console.error('Local project save failed',e);
-      if(!silent)toast('サイト内保存に失敗しました。ブラウザの空き容量を確認してください');
-      return false;
-    }
+    const perform=async()=>{
+      try{
+        const createdAt=currentCreatedAt||nowISO();
+        const record={
+          id:activeProjectId,
+          title:String(state.title||'無題のプロジェクト').trim().slice(0,100)||'無題のプロジェクト',
+          state:cloneState(),
+          createdAt,
+          updatedAt:nowISO()
+        };
+        await putProject(record);
+        currentCreatedAt=createdAt;
+        try{localStorage.setItem(ACTIVE_KEY,activeProjectId)}catch{}
+        updateProjectTitle();
+        if(!silent)toast('サイト内に保存しました');
+        return true;
+      }catch(e){
+        console.error('Local project save failed',e);
+        if(!silent)toast('サイト内保存に失敗しました。ブラウザの空き容量を確認してください');
+        return false;
+      }
+    };
+    const task=saveQueue.then(perform,perform);
+    saveQueue=task.catch(()=>false);
+    return task;
   }
   function queueAutoSave(){
     if(!dbReady||projectBusy||!activeProjectId)return;
@@ -204,6 +211,7 @@
       state=normalizeLoadedState(JSON.parse(JSON.stringify(record.state)));
       state.title=record.title||state.title||'無題のプロジェクト';
       activeProjectId=record.id;
+      currentCreatedAt=record.createdAt||nowISO();
       try{localStorage.setItem(ACTIVE_KEY,activeProjectId)}catch{}
       history=[];redoStack=[];mediaCache.clear();
       if(canvas){canvas.width=Number(state.width)||1920;canvas.height=Number(state.height)||1080}
@@ -221,7 +229,7 @@
       next.title=title;next.selected=[];
       const record={id,title,state:next,createdAt:nowISO(),updatedAt:nowISO()};
       await putProject(record);
-      activeProjectId=id;state=next;
+      activeProjectId=id;currentCreatedAt=record.createdAt;state=next;
       try{localStorage.setItem(ACTIVE_KEY,id)}catch{}
       history=[];redoStack=[];mediaCache.clear();
       if(canvas){canvas.width=state.width;canvas.height=state.height}
@@ -313,7 +321,7 @@
       if(all.length<=1){toast('最後の1件は削除できません。別のプロジェクトを作成してください');closeDialog();return}
       await deleteProject(record.id);closeDialog();
       if(record.id===activeProjectId){
-        activeProjectId='';
+        activeProjectId='';currentCreatedAt='';
         try{localStorage.removeItem(ACTIVE_KEY)}catch{}
         const next=(await getProjects()).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
         await activateRecord(next);
@@ -511,7 +519,8 @@
       if(!records.length){
         activeProjectId=newId();
         const title=String(state.title||'無題のプロジェクト');
-        await putProject({id:activeProjectId,title,state:cloneState(),createdAt:nowISO(),updatedAt:nowISO()});
+        currentCreatedAt=nowISO();
+        await putProject({id:activeProjectId,title,state:cloneState(),createdAt:currentCreatedAt,updatedAt:currentCreatedAt});
         try{localStorage.setItem(ACTIVE_KEY,activeProjectId)}catch{}
       }else{
         let id='';try{id=localStorage.getItem(ACTIVE_KEY)||''}catch{}
@@ -520,7 +529,7 @@
           projectBusy=true;
           state=normalizeLoadedState(JSON.parse(JSON.stringify(record.state)));
           state.title=record.title||state.title;
-          activeProjectId=record.id;
+          activeProjectId=record.id;currentCreatedAt=record.createdAt||nowISO();
           if(canvas){canvas.width=state.width;canvas.height=state.height}
           try{localStorage.setItem(ACTIVE_KEY,activeProjectId)}catch{}
           renderAll();updateProjectTitle();
