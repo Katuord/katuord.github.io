@@ -66,12 +66,14 @@
 
   const fontNames = [...new Set(fontGroups.flatMap(g=>g.items.map(x=>x[0])))];
   const googleNames = fontNames.filter(x=>!['Yu Gothic','Yu Mincho','Meiryo','Hiragino Kaku Gothic ProN','Hiragino Mincho ProN','Arial','Georgia','Verdana','Times New Roman','Impact','Comic Sans MS','monospace','cursive','serif','sans-serif'].includes(x));
-  const fontLink = document.createElement('link');
-  fontLink.rel = 'stylesheet';
-  fontLink.href = 'https://fonts.googleapis.com/css2?' +
-    googleNames.map(n=>'family='+encodeURIComponent(n).replace(/%20/g,'+')).join('&') +
-    '&display=swap';
-  document.head.append(fontLink);
+  for(let i=0;i<googleNames.length;i+=8){
+    const fontLink=document.createElement('link');
+    fontLink.rel='stylesheet';
+    fontLink.href='https://fonts.googleapis.com/css2?'+
+      googleNames.slice(i,i+8).map(n=>'family='+encodeURIComponent(n).replace(/%20/g,'+')).join('&')+
+      '&display=swap';
+    document.head.append(fontLink);
+  }
   const preconnect1=document.createElement('link');preconnect1.rel='preconnect';preconnect1.href='https://fonts.googleapis.com';document.head.append(preconnect1);
   const preconnect2=document.createElement('link');preconnect2.rel='preconnect';preconnect2.href='https://fonts.gstatic.com';preconnect2.crossOrigin='anonymous';document.head.append(preconnect2);
 
@@ -454,7 +456,8 @@
     const weightLabel=document.createElement('label');weightLabel.textContent='太さ';
     const weightSelect=document.createElement('select');
     [['300','細い'],['400','通常'],['500','中太'],['600','太め'],['700','太字'],['800','極太'],['900','特太']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;weightSelect.append(o)});
-    weightSelect.value=String(it.fontWeight||'700');weightSelect.onchange=()=>{snapshot();it.fontWeight=weightSelect.value;renderPreview();queueAutoSave()};
+    const isScript=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(it.fontFamily||'');
+    weightSelect.value=String(it.fontWeight||(isScript?'400':'700'));weightSelect.onchange=()=>{snapshot();it.fontWeight=weightSelect.value;renderPreview();queueAutoSave()};
     weightLabel.append(weightSelect);
     const alignLabel=document.createElement('label');alignLabel.textContent='文字揃え';
     const alignSelect=document.createElement('select');
