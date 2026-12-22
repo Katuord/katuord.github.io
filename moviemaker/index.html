@@ -31,9 +31,12 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const workflowResponse=await fetch('./editor-workflow-fix.js?v=20261222-8',{cache:'no-store'});
  if(!workflowResponse.ok)throw new Error('レイヤー・アニメーション操作修正データの読込に失敗しました ('+workflowResponse.status+')');
  const workflowCode=await workflowResponse.text();
+ const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261222-1',{cache:'no-store'});
+ if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
+ const projectCode=await projectResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\nrenderInit();mmInitAuth();');
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
