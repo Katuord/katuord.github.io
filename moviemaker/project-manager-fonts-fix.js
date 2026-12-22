@@ -313,6 +313,8 @@
       if(all.length<=1){toast('最後の1件は削除できません。別のプロジェクトを作成してください');closeDialog();return}
       await deleteProject(record.id);closeDialog();
       if(record.id===activeProjectId){
+        activeProjectId='';
+        try{localStorage.removeItem(ACTIVE_KEY)}catch{}
         const next=(await getProjects()).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
         await activateRecord(next);
       }
@@ -467,7 +469,11 @@
     action.insertAdjacentElement('afterend',extra);
   }
   const oldRenderProperties=renderProperties;
-  renderProperties=function(){oldRenderProperties();addFontControls()};
+  renderProperties=function(){oldRenderProperties();addFontControls();queueAutoSave()};
+  const oldRenderAssets=renderAssets;
+  renderAssets=function(){const result=oldRenderAssets();queueAutoSave();return result};
+  const oldRenderTimeline=renderTimeline;
+  renderTimeline=function(){const result=oldRenderTimeline();queueAutoSave();return result};
   if(typeof renderAll==='function'){
     const originalRenderAll=renderAll;
     renderAll=function(){const result=originalRenderAll();updateProjectTitle();queueAutoSave();return result};
