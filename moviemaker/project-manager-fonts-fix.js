@@ -383,6 +383,7 @@
   },true);
 
   // Correct text drawing and expose style controls in addition to the font menu.
+  const requestedCanvasFonts=new Set();
   drawTextObject=function(ctx,it,boxW,boxH){
     const txt=String(it.text??it.title??'');
     if(!txt.length)return;
@@ -393,7 +394,12 @@
     const fontStyle=it.fontStyle==='italic'?'italic':'normal';
     ctx.textAlign=['left','center','right'].includes(it.textAlign)?it.textAlign:'center';
     ctx.textBaseline='middle';
-    ctx.font=fontStyle+' '+weight+' '+size+'px '+familyCss+', sans-serif';
+    const fontSpec=fontStyle+' '+weight+' '+size+'px '+familyCss+', sans-serif';
+    ctx.font=fontSpec;
+    if(document.fonts&&!requestedCanvasFonts.has(fontSpec)){
+      requestedCanvasFonts.add(fontSpec);
+      document.fonts.load(fontSpec,txt).then(()=>requestAnimationFrame(()=>{try{renderPreview()}catch{}})).catch(()=>{});
+    }
     ctx.lineJoin='round';
     const maxWidth=Math.max(1,Number(boxW)||1),lineHeight=size*clamp(Number(it.lineHeight)||1.22,.8,2.5);
     const lines=[];
