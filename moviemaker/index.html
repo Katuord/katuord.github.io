@@ -25,9 +25,12 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const themeResponse=await fetch('./theme-mode.js?v=20261222-5',{cache:'no-store'});
  if(!themeResponse.ok)throw new Error('テーマ設定データの読込に失敗しました ('+themeResponse.status+')');
  const themeCode=await themeResponse.text();
+ const layoutResponse=await fetch('./layout-resize-preview.js?v=20261222-6',{cache:'no-store'});
+ if(!layoutResponse.ok)throw new Error('操作・プレビュー修正データの読込に失敗しました ('+layoutResponse.status+')');
+ const layoutCode=await layoutResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\nrenderInit();mmInitAuth();');
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\nrenderInit();mmInitAuth();');
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
