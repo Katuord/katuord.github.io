@@ -1,14 +1,34 @@
-/* MovieMaker Web timeline interaction repair.
-   Injected inside the editor's main IIFE so it can safely use editor state/functions. */
+/* MovieMaker Web timeline + playback repair.
+   Loaded inside the editor IIFE after bindUI(), before initial render. */
 (() => {
+  const frameRate = () => Math.max(1, Number(state.fps) || 30);
+  const globalPlaybackRate = () => clamp(Number($('#playSpeed')?.value || 1), 0.1, 4);
+  const clipEnd = (item) => Number(item.start || 0) + Math.max(0, Number(item.dur || 0));
+
+  // Integrate animated speed values into media-source time. Sampling at 60 Hz
+  // keeps the source offset stable when a clip is split in the middle of a speed curve.
+  const sourceSecondsAt = (item, timelineSeconds) => {
+    const duration = clamp(Number(timelineSeconds || 0), 0, Number(item.dur || 0));
+    if (duration <= 0) return 0;
+    const count = Math.max(1, Math.min(12000, Math.ceil(duration * 60)));
+    const step = duration / count;
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      const t0 = Number(item.start || 0) + i * step;
+      const t1 = t0 + step;
+      const s0 = clamp(Number(currentValue(item, 'speed', t0) || 1), 0.0625, 16);
+      const s1 = clamp(Number(currentValue(item, 'speed', t1) || 1), 0.0625, 16);
+      total += (s0 + s1) * 0.5 * step;
+    }
+    return total;
+  };
+
   const scrubFromClientX = (clientX) => {
     const content = $('#timelineContent');
     if (!content) return;
     const rect = content.getBoundingClientRect();
-    const fps = Math.max(1, Number(state.fps) || 30);
     const rawTime = (clientX - rect.left) / Math.max(1, Number(state.zoom) || 72);
-    const frameTime = Math.round(rawTime * fps) / fps;
-    seek(clamp(frameTime, 0, Number(state.duration) || 0));
+    seek(clamp(Math.round(rawTime * frameRate()) / frameRate(), 0, Number(state.duration) || 0));
   };
 
   const beginScrub = (event, captureElement) => {
@@ -33,12 +53,10 @@
     window.addEventListener('pointercancel', finish, { once: true });
   };
 
-  // Clicking and dragging the ruler remains supported, including after horizontal scrolling.
   rulerPointerDown = function (event) {
     beginScrub(event, event.currentTarget);
   };
 
-  // The red playhead itself becomes a proper draggable hit target.
   const playhead = $('#playhead');
   if (playhead && !playhead.dataset.dragEnabled) {
     playhead.dataset.dragEnabled = 'true';
@@ -49,7 +67,7 @@
     playhead.setAttribute('aria-valuemax', String(state.duration || 0));
     playhead.addEventListener('pointerdown', (event) => beginScrub(event, playhead));
     playhead.addEventListener('keydown', (event) => {
-      const frame = 1 / Math.max(1, Number(state.fps) || 30);
+      const frame = 1 / frameRate();
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         seek(state.playhead + (event.key === 'ArrowLeft' ? -frame : frame));
@@ -61,7 +79,6 @@
     });
   }
 
-  // Correct the empty-track click position when the timeline is horizontally scrolled.
   const trackScroll = $('#trackScroll');
   if (trackScroll && !trackScroll.dataset.emptyTrackScrubEnabled) {
     trackScroll.dataset.emptyTrackScrubEnabled = 'true';
@@ -71,22 +88,138 @@
     }, true);
   }
 
-  // Split at the exact frame under the playhead. If nothing is selected, split clips
-  // crossing the playhead on the current scene. Animation point values are sampled
-  // before the original clip is shortened, preventing the previous boundary-value bug.
+  // Audio playback must respect each clip's timeline end. The old renderer started
+  // HTMLAudioElements but never stopped them at the clip boundary, so a split audio
+  // item kept playing its full original file while the new right-hand clip started.
+  stopAudioPlayback = function () {
+    playSources.forEach((source) => {
+      try {
+        clearTimeout(source.timer);
+        clearTimeout(source.endTimer);
+        source.el.pause();
+        source.el.removeAttribute('src');
+        source.el.load?.();
+      } catch (error) {
+        console.warn('Audio cleanup failed', error);
+      }
+    });
+    playSources = [];
+  };
+
+  syncAudioPlayback = function () {
+    stopAudioPlayback();
+    const globalRate = globalPlaybackRate();
+    const now = Number(state.playhead || 0);
+    const eps = 1 / frameRate() * 0.05;
+    const clips = state.items.filter((item) =>
+      ['audio', 'voice', 'video'].includes(item.type) &&
+      item.assetId &&
+      !item.muted &&
+      clipEnd(item) > now + eps &&
+      findAsset(item.assetId)?.data
+    );
+
+    clips.forEach((item) => {
+      const asset = findAsset(item.assetId);
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = asset.data;
+      const sourceOffsetAtStart = clamp(now - Number(item.start || 0), 0, Number(item.dur || 0));
+      const sourceStart = Number(item.inPoint || 0) + sourceSecondsAt(item, sourceOffsetAtStart);
+      const firstRate = clamp(Number(currentValue(item, 'speed', Math.max(now, item.start)) || 1) * globalRate, 0.0625, 16);
+      try {
+        audio.currentTime = Math.max(0, sourceStart);
+        audio.playbackRate = firstRate;
+        audio.volume = clamp(Number(currentValue(item, 'volume', Math.max(now, item.start)) || 0) / 100, 0, 1);
+      } catch (error) {
+        console.warn('Audio initialization failed', asset.name, error);
+      }
+
+      const delayMs = Math.max(0, Number(item.start || 0) - now) / globalRate * 1000;
+      const remainingMs = Math.max(0, clipEnd(item) - now) / globalRate * 1000;
+      const source = { el: audio, timer: 0, endTimer: 0, itemId: item.id };
+      source.timer = setTimeout(() => {
+        if (!playing) return;
+        const offsetNow = clamp(Number(state.playhead || 0) - Number(item.start || 0), 0, Number(item.dur || 0));
+        const mediaNow = Number(item.inPoint || 0) + sourceSecondsAt(item, offsetNow);
+        try {
+          audio.currentTime = Math.max(0, mediaNow);
+          audio.playbackRate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalPlaybackRate(), 0.0625, 16);
+          audio.volume = item.muted ? 0 : clamp(Number(currentValue(item, 'volume', state.playhead) || 0) / 100, 0, 1);
+          const result = audio.play();
+          if (result?.catch) result.catch((error) => console.warn('Audio playback failed', asset.name, error));
+        } catch (error) {
+          console.warn('Audio start failed', asset.name, error);
+        }
+      }, delayMs);
+
+      // Stop exactly when the timeline clip ends, not when the original media file ends.
+      source.endTimer = setTimeout(() => {
+        try { audio.pause(); } catch {}
+      }, remainingMs);
+      playSources.push(source);
+    });
+  };
+
+  // Keep animated audio speed / volume controls live during playback without
+  // recreating Audio elements every animation frame.
+  const basePlayLoop = playLoop;
+  playLoop = function (now) {
+    basePlayLoop(now);
+    if (!playing) return;
+    const globalRate = globalPlaybackRate();
+    for (const source of playSources) {
+      const item = state.items.find((entry) => entry.id === source.itemId);
+      if (!item) continue;
+      try {
+        source.el.playbackRate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalRate, 0.0625, 16);
+        source.el.volume = item.muted ? 0 : clamp(Number(currentValue(item, 'volume', state.playhead) || 0) / 100, 0, 1);
+      } catch {}
+    }
+  };
+
+  // Stop speech synthesis as well as media elements when playback is stopped.
+  const baseStopPlayback = stopPlayback;
+  stopPlayback = function () {
+    try { window.speechSynthesis?.cancel(); } catch {}
+    baseStopPlayback();
+  };
+
+  const splitVoiceText = (value, ratio) => {
+    const chars = Array.from(String(value || ''));
+    if (chars.length < 2) return null;
+    const target = clamp(Math.round(chars.length * ratio), 1, chars.length - 1);
+    const boundaries = [];
+    const isBoundary = (ch) => /[、。，．.!！?？\s\n]/u.test(ch);
+    for (let i = 1; i < chars.length; i++) if (isBoundary(chars[i - 1])) boundaries.push(i);
+    let index = target;
+    if (boundaries.length) {
+      const nearest = boundaries.reduce((best, n) => Math.abs(n - target) < Math.abs(best - target) ? n : best, boundaries[0]);
+      if (Math.abs(nearest - target) <= Math.max(3, chars.length * 0.18)) index = nearest;
+    }
+    const left = chars.slice(0, index).join('').trimEnd();
+    const right = chars.slice(index).join('').trimStart();
+    if (!left || !right) return null;
+    return [left, right];
+  };
+
+  // Split selected clips at the playhead. Audio source position is calculated from
+  // the speed curve, and each resulting segment has a precise independent end time.
+  // TTS-only voice clips split their text rather than reading the original sentence twice.
   splitAt = function (time) {
-    const fps = Math.max(1, Number(state.fps) || 30);
+    if (playing) stopPlayback();
+    const fps = frameRate();
     const frame = 1 / fps;
     const cutTime = clamp(Math.round(Number(time || 0) * fps) / fps, 0, Number(state.duration) || 0);
     const isCurrentScene = (item) => !item.scene || item.scene === state.scene;
     const selected = selectedItems().filter(isCurrentScene);
-    const pool = selected.length
-      ? selected
-      : state.items.filter(isCurrentScene);
+    const pool = selected.length ? selected : state.items.filter(isCurrentScene);
     const targets = pool.filter((item) => {
       if (item.locked) return false;
-      const cut = cutTime - Number(item.start || 0);
-      return cut >= frame * 0.5 && cut <= Number(item.dur || 0) - frame * 0.5;
+      const offset = cutTime - Number(item.start || 0);
+      if (offset < frame * 0.5 || offset > Number(item.dur || 0) - frame * 0.5) return false;
+      if (item.type === 'voice' && !item.assetId && !splitVoiceText(item.text, offset / Number(item.dur || 1))) return false;
+      return true;
     });
 
     if (!targets.length) {
@@ -101,15 +234,36 @@
     for (const item of targets) {
       const original = JSON.parse(JSON.stringify(item));
       const cutOffset = cutTime - Number(original.start || 0);
-      const rightDuration = Number(original.dur || 0) - cutOffset;
+      const originalDuration = Number(original.dur || 0);
+      const rightDuration = originalDuration - cutOffset;
       const right = JSON.parse(JSON.stringify(original));
       right.id = uid();
       right.start = cutTime;
       right.dur = rightDuration;
-      right.title = original.title || 'アイテム';
-      if (['audio', 'voice', 'video'].includes(original.type)) {
-        right.inPoint = Number(original.inPoint || 0) + cutOffset * (Number(original.speed) || 1);
+      right.title = String(original.title || 'アイテム') + '（後半）';
+
+      if (original.assetId && ['audio', 'voice', 'video'].includes(original.type)) {
+        right.inPoint = Number(original.inPoint || 0) + sourceSecondsAt(original, cutOffset);
       }
+
+      if (original.type === 'voice' && !original.assetId) {
+        const pieces = splitVoiceText(original.text, cutOffset / Math.max(0.001, originalDuration));
+        if (pieces) {
+          item.text = pieces[0];
+          right.text = pieces[1];
+          item.title = String(original.title || 'ボイス') + '（前半）';
+        }
+      }
+
+      // Split fade envelopes at the same timeline boundary instead of applying
+      // the original full fade-in to both halves.
+      const fadeIn = Math.max(0, Number(original.fadeIn || 0));
+      const fadeOut = Math.max(0, Number(original.fadeOut || 0));
+      item.fadeIn = Math.min(fadeIn, cutOffset);
+      right.fadeIn = Math.max(0, fadeIn - cutOffset);
+      const fadeOutStart = originalDuration - fadeOut;
+      item.fadeOut = clamp(cutOffset - fadeOutStart, 0, cutOffset);
+      right.fadeOut = Math.min(fadeOut, rightDuration);
 
       const pointsByProp = original.points || {};
       const leftPoints = {};
@@ -118,26 +272,31 @@
         if (!Array.isArray(rawPoints) || rawPoints.length < 2) continue;
         const points = rawPoints.map((point) => ({ ...point })).sort((a, b) => a.t - b.t);
         const boundaryValue = currentValue(original, prop, cutTime);
-        const exact = points.find((point) => Math.abs(point.t - cutOffset) < frame * 0.25);
+        const tolerance = frame * 0.25;
+        const exact = points.find((point) => Math.abs(point.t - cutOffset) < tolerance);
         const previous = [...points].filter((point) => point.t < cutOffset).pop() || points[0];
         const nextStart = exact || previous;
-        const left = points.filter((point) => point.t < cutOffset - frame * 0.25);
+        const left = points.filter((point) => point.t < cutOffset - tolerance);
+        if (!left.some((point) => Math.abs(point.t) < tolerance)) {
+          left.unshift({ ...points[0], t: 0 });
+        }
         left.push({ ...nextStart, t: cutOffset, v: boundaryValue });
 
         const rightTail = points
-          .filter((point) => point.t > cutOffset + frame * 0.25)
+          .filter((point) => point.t > cutOffset + tolerance)
           .map((point) => ({ ...point, t: Math.max(0, point.t - cutOffset) }));
         const rightStart = { ...nextStart, t: 0, v: boundaryValue };
         const rightList = [rightStart, ...rightTail];
-        const originalEndValue = currentValue(original, prop, Number(original.start || 0) + Number(original.dur || 0));
-        if (!rightList.some((point) => Math.abs(point.t - rightDuration) < frame * 0.25)) {
-          rightList.push({ ...rightList[rightList.length - 1], t: rightDuration, v: originalEndValue });
+        const endValue = currentValue(original, prop, Number(original.start || 0) + originalDuration);
+        if (!rightList.some((point) => Math.abs(point.t - rightDuration) < tolerance)) {
+          rightList.push({ ...rightList[rightList.length - 1], t: rightDuration, v: endValue });
         }
         leftPoints[prop] = left;
         rightPoints[prop] = rightList;
       }
       if (Object.keys(leftPoints).length) item.points = leftPoints;
       if (Object.keys(rightPoints).length) right.points = rightPoints;
+
       item.dur = cutOffset;
       state.items.push(right);
       newSelection.push(item.id, right.id);
@@ -145,49 +304,19 @@
 
     state.selected = newSelection;
     renderAll();
-    toast(String(targets.length) + '個のアイテムを再生位置で分割しました');
+    toast(String(targets.length) + '個のアイテムを分割しました（音声の重なりを防止）');
   };
 
-  // Make the split command visually obvious and improve pointer affordance.
   const style = document.createElement('style');
   style.id = 'mm-timeline-interaction-fix';
   style.textContent = [
-    '.playhead {',
-    '  width: 16px !important;',
-    '  margin-left: -8px !important;',
-    '  background: transparent !important;',
-    '  pointer-events: auto !important;',
-    '  cursor: ew-resize !important;',
-    '  touch-action: none;',
-    '  z-index: 30 !important;',
-    '}',
-    '.playhead::after {',
-    '  content: "";',
-    '  position: absolute;',
-    '  top: 0;',
-    '  bottom: 0;',
-    '  left: 7px;',
-    '  width: 2px;',
-    '  background: #ff5959;',
-    '  box-shadow: 0 0 4px #ff5959aa;',
-    '  pointer-events: none;',
-    '}',
-    '.playhead::before {',
-    '  left: 3px !important;',
-    '  z-index: 1;',
-    '  pointer-events: none;',
-    '}',
-    '#ruler { cursor: ew-resize !important; }',
-    '#splitBtn {',
-    '  min-width: 98px;',
-    '  padding-inline: 12px !important;',
-    '  border-color: #b34d4d !important;',
-    '  background: #6b3034 !important;',
-    '  color: #fff !important;',
-    '  font-weight: 700;',
-    '}',
-    '#splitBtn:hover { background: #873c42 !important; }',
-    '#timelineHint { color: #d2d7df; }'
+    '.playhead { width:16px !important; margin-left:-8px !important; background:transparent !important; pointer-events:auto !important; cursor:ew-resize !important; touch-action:none; z-index:30 !important; }',
+    '.playhead::after { content:""; position:absolute; top:0; bottom:0; left:7px; width:2px; background:#ff5959; box-shadow:0 0 4px #ff5959aa; pointer-events:none; }',
+    '.playhead::before { left:3px !important; z-index:1; pointer-events:none; }',
+    '#ruler { cursor:ew-resize !important; }',
+    '#splitBtn { min-width:98px; padding-inline:12px !important; border-color:#b34d4d !important; background:#6b3034 !important; color:#fff !important; font-weight:700; }',
+    '#splitBtn:hover { background:#873c42 !important; }',
+    '#timelineHint { color:#d2d7df; }'
   ].join('\n');
   document.head.append(style);
   const splitButton = $('#splitBtn');
@@ -195,4 +324,6 @@
     splitButton.title = '選択中のアイテムを再生位置で分割（Ctrl+B）';
     splitButton.setAttribute('aria-label', '再生位置で分割');
   }
+  const hint = $('#timelineHint');
+  if (hint) hint.textContent = '赤い再生位置バーをドラッグ / クリップ選択 → 分割・Ctrl+B / 端をドラッグで長さ変更';
 })();
