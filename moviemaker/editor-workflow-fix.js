@@ -80,7 +80,7 @@
     '.mm-timeline-unified .track-row{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important;overflow:visible!important}',
     '.mm-timeline-unified .clip{will-change:transform,left,width;touch-action:none}',
     '.mm-timeline-unified .track-heads{scrollbar-width:none}',
-    '.mm-animation-toggle{flex:none!important;width:25px!important;height:22px!important;min-width:25px!important;padding:0!important;font-size:13px!important;line-height:1!important;border:1px solid var(--mm-border,#555)!important;background:var(--mm-control,#fff)!important;color:var(--mm-text,#222)!important}',
+    '.mm-animation-toggle{flex:none!important;width:42px!important;height:22px!important;min-width:42px!important;padding:0 4px!important;font-size:10px!important;line-height:1!important;border:1px solid var(--mm-border,#555)!important;background:var(--mm-control,#fff)!important;color:var(--mm-text,#222)!important}',
     '.mm-animation-toggle[aria-expanded="true"]{background:var(--mm-accent,#2878c7)!important;color:white!important;border-color:var(--mm-accent,#2878c7)!important}',
     '.prop-slider-row{grid-template-columns:84px minmax(50px,1fr) 62px 23px 25px!important;gap:5px!important}',
     '.mm-animation-panel{margin:2px 0 8px 84px!important;padding:8px!important;border:1px solid var(--mm-border,#b9bdc3)!important;border-left:3px solid var(--mm-accent,#2878c7)!important;border-radius:4px!important;background:var(--mm-panel-3,#fafafa)!important;color:var(--mm-text,#202124)!important;display:flex!important;flex-direction:column!important;gap:7px!important}',
@@ -97,7 +97,7 @@
     '.mm-ymm-middle{display:none!important}',
     '.mm-ymm-point-row{min-width:0!important}',
     'body.mm-timeline-dragging,body.mm-timeline-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
-    '@media(max-width:900px){.mm-animation-panel{margin-left:0!important}.prop-slider-row{grid-template-columns:72px minmax(40px,1fr) 58px 22px 24px!important}}'
+    '@media(max-width:900px){.mm-animation-panel{margin-left:0!important}.prop-slider-row{grid-template-columns:72px minmax(40px,1fr) 58px 22px 42px!important}}'
   ].join('\n');
   document.head.append(style);
 
@@ -478,7 +478,7 @@
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'mm-animation-toggle';
-    toggle.textContent = '◇';
+    toggle.textContent = '動き';
     toggle.title = '開始値・終了値・イージングを設定';
     toggle.setAttribute('aria-label', prop + 'のアニメーション設定');
     toggle.setAttribute('aria-expanded', 'false');
