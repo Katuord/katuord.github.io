@@ -70,14 +70,19 @@
     '.workspace>.splitter.vertical{flex:0 0 6px!important;width:6px!important;min-width:6px!important;cursor:col-resize!important;touch-action:none!important}',
     '.timeline{min-width:0!important;overflow:hidden!important}',
     '.timeline-body{display:block!important;min-height:0!important;overflow:hidden!important;padding:0!important}',
-    '.mm-timeline-unified{display:grid!important;grid-template-columns:var(--headw,150px) max-content!important;grid-template-rows:max-content!important;align-content:start!important;align-items:start!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;overflow:auto!important;position:relative!important;overscroll-behavior:contain!important;scrollbar-gutter:stable}',
-    '.mm-timeline-unified>#trackHeads{grid-column:1!important;grid-row:1!important;position:sticky!important;left:0!important;z-index:9!important;width:var(--headw,150px)!important;min-width:var(--headw,150px)!important;height:max-content!important;overflow:visible!important;background:var(--mm-panel,#292a2d)!important}',
-    '.mm-timeline-unified>#trackScroll{grid-column:2!important;grid-row:1!important;position:relative!important;width:max-content!important;min-width:0!important;height:max-content!important;overflow:visible!important;flex:none!important}',
-    '.mm-timeline-unified .timeline-content{min-width:1800px!important;height:max-content!important;position:relative!important}',
-    '.mm-timeline-unified .track-head-spacer{height:27px!important;min-height:27px!important;position:sticky!important;top:0!important;z-index:12!important;background:var(--mm-panel-2,#303135)!important}',
-    '.mm-timeline-unified .ruler{height:27px!important;position:sticky!important;top:0!important;z-index:8!important}',
-    '.mm-timeline-unified .track-head{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important}',
-    '.mm-timeline-unified .track-row{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important;overflow:visible!important}',
+    '.mm-timeline-unified{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:flex-start!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;overflow:auto!important;position:relative!important;overscroll-behavior:contain!important;scrollbar-gutter:stable}',
+    '.mm-timeline-unified>#trackHeads{display:block!important;box-sizing:border-box!important;position:sticky!important;left:0!important;top:auto!important;z-index:20!important;flex:0 0 var(--headw,150px)!important;width:var(--headw,150px)!important;min-width:var(--headw,150px)!important;max-width:var(--headw,150px)!important;height:max-content!important;overflow:visible!important;margin:0!important;padding:0!important;background:var(--mm-panel,#292a2d)!important}',
+    '.mm-timeline-unified>#trackScroll{display:block!important;position:relative!important;flex:0 0 auto!important;width:max-content!important;min-width:0!important;height:max-content!important;overflow:visible!important;margin:0!important;padding:0!important}',
+    '.mm-timeline-unified .timeline-content{min-width:100%!important;height:max-content!important;position:relative!important}',
+    '.mm-timeline-unified .track-head-spacer{box-sizing:border-box!important;height:27px!important;min-height:27px!important;position:sticky!important;top:0!important;left:0!important;z-index:22!important;background:var(--mm-panel-2,#303135)!important}',
+    '.mm-timeline-unified .ruler{box-sizing:border-box!important;height:27px!important;min-height:27px!important;position:sticky!important;top:0!important;z-index:10!important;margin:0!important}',
+    '.mm-timeline-unified .track-head{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important;margin:0!important}',
+    '.mm-timeline-unified .track-row{height:var(--rowh,40px)!important;min-height:var(--rowh,40px)!important;box-sizing:border-box!important;overflow:visible!important;margin:0!important}',
+    '.mm-timeline-unified>#trackScroll .ruler{width:100%!important;min-width:100%!important}',
+    '.mm-timeline-zoombar{position:absolute!important;right:9px!important;top:50%!important;transform:translateY(-50%)!important;z-index:30!important;display:flex!important;align-items:center!important;gap:5px!important;padding:3px 6px!important;border:1px solid var(--mm-border,#555)!important;border-radius:6px!important;background:var(--mm-panel-2,#303135)!important;color:var(--mm-text,#222)!important;font-size:11px!important;box-shadow:0 1px 4px #0002!important}',
+    '.mm-timeline-zoombar button{width:22px!important;height:22px!important;padding:0!important;line-height:1!important;border:1px solid var(--mm-border,#777)!important;border-radius:4px!important;background:var(--mm-control,#fff)!important;color:var(--mm-control-text,#222)!important}',
+    '.mm-timeline-zoombar input[type=range]{width:104px!important;height:18px!important;accent-color:var(--mm-accent,#2878c7)!important;margin:0!important;cursor:ew-resize!important}',
+    '.mm-timeline-zoombar output{min-width:36px!important;text-align:right!important;font-variant-numeric:tabular-nums!important}',
     '.mm-timeline-unified .clip{will-change:transform,left,width;touch-action:none}',
     '.mm-timeline-unified .track-heads{scrollbar-width:none}',
     '.mm-animation-toggle{flex:none!important;width:42px!important;height:22px!important;min-width:42px!important;padding:0 4px!important;font-size:10px!important;line-height:1!important;border:1px solid var(--mm-border,#555)!important;background:var(--mm-control,#fff)!important;color:var(--mm-text,#222)!important}',
@@ -231,6 +236,93 @@
     }, { passive: false });
   }
 
+  // Directly own the horizontal splitter drag. This avoids competing native
+  // handlers that could leave the timeline height unchanged on some browsers.
+  const timelineSplitHandle = $('#timelineSplitter');
+  if (timelineSplitHandle && timeline && !timelineSplitHandle.dataset.mmDirectResize) {
+    timelineSplitHandle.dataset.mmDirectResize = 'true';
+    timelineSplitHandle.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      const startY = event.clientY;
+      const startHeight = timeline.getBoundingClientRect().height;
+      const pointerId = event.pointerId;
+      try { timelineSplitHandle.setPointerCapture(pointerId); } catch {}
+      document.body.classList.add('mm-resizing-vertical');
+      const move = ev => {
+        if (ev.pointerId !== pointerId) return;
+        ev.preventDefault();
+        const maxHeight = Math.max(260, innerHeight * 0.78);
+        const nextHeight = clampN(startHeight - (ev.clientY - startY), 210, maxHeight);
+        timeline.style.height = Math.round(nextHeight) + 'px';
+        timeline.style.maxHeight = 'none';
+        timeline.style.flex = '0 0 auto';
+      };
+      const finish = ev => {
+        if (ev && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', cancel);
+        document.body.classList.remove('mm-resizing-vertical');
+        saveManualLayout();
+      };
+      const cancel = () => finish();
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', finish, { once: true });
+      window.addEventListener('pointercancel', cancel, { once: true });
+    }, true);
+  }
+
+  // Explicit time-scale control: the ruler width follows this value and can
+  // be adjusted by dragging the slider, +/- buttons, or Ctrl+wheel.
+  const timelineTop = $('.timeline-top');
+  if (timelineTop && !$('.mm-timeline-zoombar', timelineTop)) {
+    timelineTop.style.position = 'relative';
+    const zoomBar = document.createElement('div');
+    zoomBar.className = 'mm-timeline-zoombar';
+    zoomBar.innerHTML = '<span>時間幅</span><button type="button" data-mm-zoom="-">−</button><input type="range" min="18" max="240" step="1" aria-label="タイムラインの時間幅"><button type="button" data-mm-zoom="+">＋</button><output></output>';
+    const range = zoomBar.querySelector('input');
+    const output = zoomBar.querySelector('output');
+    const getZoom = () => clampN(state.zoom || 72, 18, 240);
+    let zoomFrame = 0;
+    const paintZoom = () => {
+      range.value = String(getZoom());
+      output.value = Math.round(getZoom()) + ' px/s';
+      output.textContent = output.value;
+    };
+    const applyZoom = value => {
+      state.zoom = clampN(value, 18, 240);
+      paintZoom();
+      if (!zoomFrame) zoomFrame = requestAnimationFrame(() => {
+        zoomFrame = 0;
+        renderTimeline();
+      });
+    };
+    range.addEventListener('input', () => applyZoom(Number(range.value)));
+    zoomBar.querySelector('[data-mm-zoom="-"]').addEventListener('click', () => applyZoom(getZoom() - 8));
+    zoomBar.querySelector('[data-mm-zoom="+"]').addEventListener('click', () => applyZoom(getZoom() + 8));
+    paintZoom();
+    timelineTop.append(zoomBar);
+  }
+  if (unified && !unified.dataset.mmZoomWheel) {
+    unified.dataset.mmZoomWheel = 'true';
+    unified.addEventListener('wheel', event => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const current = clampN(state.zoom || 72, 18, 240);
+      const next = current * (event.deltaY < 0 ? 1.08 : 0.92);
+      state.zoom = clampN(next, 18, 240);
+      const range = $('.mm-timeline-zoombar input');
+      const output = $('.mm-timeline-zoombar output');
+      if (range) range.value = String(state.zoom);
+      if (output) { output.value = Math.round(state.zoom) + ' px/s'; output.textContent = output.value; }
+      renderTimeline();
+    }, { passive: false, capture: true });
+  }
+
   // Fix native file/asset drops after the timeline became one shared scroller.
   // The old handler used trackScroll.scrollTop, which is no longer the scroll owner.
   window.addEventListener('drop', async event => {
@@ -286,9 +378,10 @@
     if (event.button !== 0) return;
     if (item.locked) { toast('このアイテムはロックされています'); return; }
     if (!state.selected.includes(item.id)) state.selected = [item.id];
-    const mode = event.target?.classList?.contains('grip')
-      ? (event.target === clip.firstElementChild ? 'left' : 'right')
-      : 'move';
+    const grip = event.target?.closest?.('.grip,.clip-grip,.resize-handle');
+    const grips = Array.from(clip.querySelectorAll('.grip,.clip-grip,.resize-handle'));
+    const isLeftGrip = !!grip && (grip.classList.contains('left') || grip.dataset.edge === 'left' || grip.dataset.side === 'left' || grip === grips[0]);
+    const mode = grip ? (isLeftGrip ? 'left' : 'right') : 'move';
     const moving = mode === 'move' ? selectedItems().slice() : [item];
     const records = moving.map(target => ({
       item: target,
