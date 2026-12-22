@@ -226,7 +226,7 @@
     projectBusy=true;
     try{
       const id=newId(),next=sourceState?normalizeLoadedState(JSON.parse(JSON.stringify(sourceState))):blankProjectState(title);
-      next.title=title;next.selected=[];
+      next.title=title;next.selected=[];delete next.cloudProjectId;
       const record={id,title,state:next,createdAt:nowISO(),updatedAt:nowISO()};
       await putProject(record);
       activeProjectId=id;currentCreatedAt=record.createdAt;state=next;
