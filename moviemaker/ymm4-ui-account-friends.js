@@ -250,6 +250,7 @@
           if(event.button!==0)return;
           event.preventDefault();event.stopPropagation();
           const startX=event.clientX,originalTime=localTime;
+          const otherTimes=pointTimes(item).filter(t=>Math.abs(t-originalTime)>frame()*.25);
           let moved=false;
           const move=ev=>{
             const dx=ev.clientX-startX;
@@ -257,7 +258,7 @@
             if(!moved){snapshot();moved=true}
             let next=Math.round((originalTime+dx/Math.max(1,state.zoom))/frame())*frame();
             next=clamp(next,frame(),Math.max(frame(),item.dur-frame()));
-            const other=pointTimes(item).filter(t=>Math.abs(t-originalTime)>frame()*.25);
+            const other=otherTimes;
             const lower=Math.max(0,...other.filter(t=>t<originalTime));
             const upper=Math.min(item.dur,...other.filter(t=>t>originalTime));
             next=clamp(next,Math.max(frame(),lower+frame()),Math.min(item.dur-frame(),upper-frame()));
@@ -329,6 +330,46 @@
     if(userLabel)userLabel.textContent='ユーザーID（Username）';
     const userInput=$('#mmUsername');if(userInput)userInput.autocapitalize='none';
   }
+
+  // Separate account creation from the follow-up login so a successful registration
+  // is never misreported as a failed creation when the second step has a network issue.
+  mmSubmitAuth=async function(event){
+    event.preventDefault();
+    const button=$('#mmAuthSubmit');
+    button.disabled=true;
+    mmSetAuthError('');
+    const username=$('#mmUsername').value.trim().toLowerCase();
+    const passwordValue=$('#mmPassword').value;
+    const displayName=$('#mmDisplayName').value.trim()||username;
+    const registering=mmAuthMode==='register';
+    try{
+      if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error('ユーザーIDは英小文字・数字・_の3〜24文字で入力してください。');
+      if(passwordValue.length<8||passwordValue.length>72)throw new Error('パスワードは8〜72文字で入力してください。');
+      mmSetTrustedPreference();
+      if(registering){
+        const registration=await mmAccountRequest('register',{username,password:passwordValue,displayName});
+        if(!registration?.ok)throw new Error(registration?.error||'アカウントを作成できませんでした。');
+      }
+      let login;
+      try{
+        login=await mmAccountRequest('login',{username,password:passwordValue});
+      }catch(loginError){
+        if(registering){
+          mmSetAuthMode('login');
+          mmSetAuthError('アカウントは作成済みです。ログインに失敗しました。ユーザーIDとパスワードを確認して、もう一度ログインしてください。詳細: '+(loginError.message||'接続エラー'));
+          return;
+        }
+        throw loginError;
+      }
+      await mmCompleteSession(login.session);
+      $('#mmPassword').value='';
+      toast(registering?'アカウントを作成してログインしました':'ログインしました');
+    }catch(error){
+      mmSetAuthError(error.message||'認証に失敗しました。ネットワークを確認してください。');
+    }finally{
+      button.disabled=false;
+    }
+  };
 
   // Friend inbox real-time subscriptions and a low-frequency recovery poll.
   let mmFriendChannel=null, mmFriendPoll=0;
