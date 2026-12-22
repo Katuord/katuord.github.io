@@ -28,7 +28,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const layoutResponse=await fetch('./layout-resize-preview.js?v=20261222-6',{cache:'no-store'});
  if(!layoutResponse.ok)throw new Error('操作・プレビュー修正データの読込に失敗しました ('+layoutResponse.status+')');
  const layoutCode=await layoutResponse.text();
- const workflowResponse=await fetch('./editor-workflow-fix.js?v=20261222-7',{cache:'no-store'});
+ const workflowResponse=await fetch('./editor-workflow-fix.js?v=20261222-8',{cache:'no-store'});
  if(!workflowResponse.ok)throw new Error('レイヤー・アニメーション操作修正データの読込に失敗しました ('+workflowResponse.status+')');
  const workflowCode=await workflowResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
