@@ -65,7 +65,7 @@
   ];
 
   const fontNames = [...new Set(fontGroups.flatMap(g=>g.items.map(x=>x[0])))];
-  const googleNames = fontNames.filter(x=>!['Yu Gothic','Yu Mincho','Meiryo','Hiragino Kaku Gothic ProN','Hiragino Mincho ProN','Arial','Georgia','Verdana','Times New Roman','Impact','Comic Sans MS','monospace','cursive','serif','sans-serif'].includes(x));
+  const googleNames = fontNames.filter(x=>!['Source Han Sans JP','Yu Gothic','Yu Mincho','Meiryo','Hiragino Kaku Gothic ProN','Hiragino Mincho ProN','Arial','Georgia','Verdana','Times New Roman','Impact','Comic Sans MS','monospace','cursive','serif','sans-serif'].includes(x));
   for(let i=0;i<googleNames.length;i+=8){
     const fontLink=document.createElement('link');
     fontLink.rel='stylesheet';
@@ -384,7 +384,7 @@
 
   // Correct text drawing and expose style controls in addition to the font menu.
   drawTextObject=function(ctx,it,boxW,boxH){
-    const txt=String(it.text??'');
+    const txt=String(it.text??it.title??'');
     if(!txt.length)return;
     const family=String(it.fontFamily||'Noto Sans JP');
     const familyCss=/^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i.test(family)?family:'"'+family.replace(/"/g,'')+'"';
@@ -442,10 +442,15 @@
     return select;
   }
   function addFontControls(){
-    const it=selectedItem();if(!it||it.type!=='text')return;
+    const it=selectedItem();if(!it||!['text','voice'].includes(it.type))return;
     const body=$('#propertyBody');if(!body)return;
-    const rows=$$('.prop-row',body);
-    const fontRow=rows.find(row=>row.querySelector('label')?.textContent.trim()==='フォント');
+    let rows=$('.prop-row',body);
+    let fontRow=rows.find(row=>row.querySelector('label')?.textContent.trim()==='フォント');
+    if(!fontRow&&it.type==='voice'){
+      const section=$('.prop-section',body).find(x=>x.querySelector('summary')?.textContent.includes('ボイス'));
+      const content=section?.querySelector('.prop-content');
+      if(content){fontRow=rowInput('フォント','fontFamily',it.fontFamily||'Noto Sans JP','text');content.append(fontRow)}
+    }
     if(!fontRow||fontRow.dataset.mmFontControls)return;
     fontRow.dataset.mmFontControls='true';
     const old=fontRow.querySelector('input,select');
@@ -454,7 +459,7 @@
     if(old)old.replaceWith(select);else host.append(select);
     select.addEventListener('change',async()=>{
       snapshot();it.fontFamily=select.value;
-      if(fontNames.includes(select.value))it.fontWeight=it.fontWeight||'700';
+      if(fontNames.includes(select.value)&&!it.fontWeight){const script=/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(select.value);it.fontWeight=script?'400':'700'}
       const weight=it.fontWeight||'700';
       try{await document.fonts.load(weight+' '+(it.fontSize||72)+'px "'+select.value+'"',it.text||'Sample')}catch{}
       renderPreview();queueAutoSave();
@@ -476,6 +481,12 @@
     alignLabel.append(alignSelect);extra.append(weightLabel,alignLabel);
     action.insertAdjacentElement('afterend',extra);
   }
+  const originalMakeItem=makeItem;
+  makeItem=function(type,extra={}){
+    const next={...extra};
+    if(type==='text'&&next.text===undefined)next.text='テキスト';
+    return originalMakeItem(type,next);
+  };
   const oldRenderProperties=renderProperties;
   renderProperties=function(){oldRenderProperties();addFontControls();queueAutoSave()};
   const oldRenderAssets=renderAssets;
