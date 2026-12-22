@@ -458,7 +458,7 @@
   };
 
   const loginForm=$('#mmAuthForm');
-  if(loginForm)loginForm.addEventListener('paste',()=>{},true);
+  if(loginForm){loginForm.onsubmit=mmSubmitAuth;loginForm.addEventListener('paste',()=>{},true);}
   const usernameField=$('#mmUsername');
   if(usernameField){usernameField.setAttribute('autocomplete','username');usernameField.spellcheck=false}
   const passField=$('#mmPassword');
