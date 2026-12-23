@@ -147,6 +147,17 @@
     playSources = [];
   };
 
+  // Start media elements directly from the Play-button event. Deferring every
+  // audio.play() through setTimeout(0) can lose Chrome's user-activation grant.
+  // Future clips are started muted immediately, then seeked/unmuted at their
+  // timeline in-point so they do not depend on a later autoplay permission.
+  const audioVolumeAt = (item, time) => {
+    const current = currentValue(item, 'volume', time);
+    const raw = current == null ? item.volume : current;
+    const value = Number(raw);
+    return clamp((Number.isFinite(value) ? value : 100) / 100, 0, 1);
+  };
+
   syncAudioPlayback = function () {
     stopAudioPlayback();
     const globalRate = globalPlaybackRate();
@@ -160,41 +171,78 @@
       findAsset(item.assetId)?.data
     );
 
+    let autoplayBlockedNotice = false;
     clips.forEach((item) => {
       const asset = findAsset(item.assetId);
       const audio = new Audio();
       audio.preload = 'auto';
       audio.src = asset.data;
-      const sourceOffsetAtStart = clamp(now - Number(item.start || 0), 0, Number(item.dur || 0));
-      const sourceStart = Number(item.inPoint || 0) + sourceSecondsAt(item, sourceOffsetAtStart);
-      const firstRate = clamp(Number(currentValue(item, 'speed', Math.max(now, item.start)) || 1) * globalRate, 0.0625, 16);
+
+      const itemStart = Number(item.start || 0);
+      const itemEnd = clipEnd(item);
+      const isActive = now >= itemStart;
+      const sourceOffsetAtStart = clamp(now - itemStart, 0, Number(item.dur || 0));
+      const sourceStart = Math.max(0, Number(item.inPoint || 0) + sourceSecondsAt(item, sourceOffsetAtStart));
+      const firstRate = clamp(Number(currentValue(item, 'speed', Math.max(now, itemStart)) || 1) * globalRate, 0.0625, 16);
+      const startVolume = audioVolumeAt(item, Math.max(now, itemStart));
+      const source = { el: audio, timer: 0, endTimer: 0, itemId: item.id, started: isActive };
+      audio.playbackRate = firstRate;
+      audio.volume = isActive ? startVolume : 0;
+      audio.muted = !isActive;
+
+      // Set a pending seek before playback where the browser allows it. If
+      // metadata is not ready yet, retry once it becomes available.
+      let seekPending = false;
       try {
-        audio.currentTime = Math.max(0, sourceStart);
-        audio.playbackRate = firstRate;
-        audio.volume = clamp(Number(currentValue(item, 'volume', Math.max(now, item.start)) || 0) / 100, 0, 1);
-      } catch (error) {
-        console.warn('Audio initialization failed', asset.name, error);
+        audio.currentTime = sourceStart;
+      } catch {
+        seekPending = true;
+      }
+      if (seekPending) {
+        audio.addEventListener('loadedmetadata', () => {
+          try { audio.currentTime = sourceStart; } catch (error) {
+            console.warn('Audio seek failed', asset.name, error);
+          }
+        }, { once: true });
       }
 
-      const delayMs = Math.max(0, Number(item.start || 0) - now) / globalRate * 1000;
-      const remainingMs = Math.max(0, clipEnd(item) - now) / globalRate * 1000;
-      const source = { el: audio, timer: 0, endTimer: 0, itemId: item.id };
-      source.timer = setTimeout(() => {
-        if (!playing || Number(state.playhead || 0) >= clipEnd(item) - 0.25 / frameRate()) return;
-        const offsetNow = clamp(Number(state.playhead || 0) - Number(item.start || 0), 0, Number(item.dur || 0));
-        const mediaNow = Number(item.inPoint || 0) + sourceSecondsAt(item, offsetNow);
-        try {
-          audio.currentTime = Math.max(0, mediaNow);
-          audio.playbackRate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalPlaybackRate(), 0.0625, 16);
-          audio.volume = item.muted ? 0 : clamp(Number(currentValue(item, 'volume', state.playhead) || 0) / 100, 0, 1);
-          const result = audio.play();
-          if (result?.catch) result.catch((error) => console.warn('Audio playback failed', asset.name, error));
-        } catch (error) {
-          console.warn('Audio start failed', asset.name, error);
-        }
-      }, delayMs);
+      // IMPORTANT: this call is synchronous for every clip, including clips
+      // whose timeline start is in the future. A future clip is muted until
+      // its scheduled start, preserving browser user activation.
+      try {
+        const initialPlay = audio.play();
+        if (initialPlay?.catch) initialPlay.catch((error) => {
+          console.warn('Audio playback failed', asset.name, error);
+          if (error?.name === 'NotAllowedError' && !autoplayBlockedNotice) {
+            autoplayBlockedNotice = true;
+            try { toast('ブラウザが音声再生をブロックしました。再生ボタンをもう一度押してください。'); } catch {}
+          }
+        });
+      } catch (error) {
+        console.warn('Audio start failed', asset.name, error);
+      }
 
-      // Stop exactly when the timeline clip ends, not when the original media file ends.
+      const delayMs = Math.max(0, itemStart - now) / globalRate * 1000;
+      const remainingMs = Math.max(0, itemEnd - now) / globalRate * 1000;
+
+      if (!isActive) {
+        source.timer = setTimeout(() => {
+          if (!playing || Number(state.playhead || 0) >= itemEnd - 0.25 / frameRate()) return;
+          const offsetNow = clamp(Number(state.playhead || 0) - itemStart, 0, Number(item.dur || 0));
+          const mediaNow = Math.max(0, Number(item.inPoint || 0) + sourceSecondsAt(item, offsetNow));
+          try {
+            audio.currentTime = mediaNow;
+            audio.playbackRate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalPlaybackRate(), 0.0625, 16);
+            audio.volume = audioVolumeAt(item, state.playhead);
+            audio.muted = false;
+            source.started = true;
+          } catch (error) {
+            console.warn('Scheduled audio start failed', asset.name, error);
+          }
+        }, delayMs);
+      }
+
+      // Stop at the end of the timeline clip rather than the end of the source file.
       source.endTimer = setTimeout(() => {
         try { audio.pause(); } catch {}
       }, remainingMs);
@@ -211,10 +259,10 @@
     const globalRate = globalPlaybackRate();
     for (const source of playSources) {
       const item = state.items.find((entry) => entry.id === source.itemId);
-      if (!item) continue;
+      if (!item || !source.started) continue;
       try {
         source.el.playbackRate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalRate, 0.0625, 16);
-        source.el.volume = item.muted ? 0 : clamp(Number(currentValue(item, 'volume', state.playhead) || 0) / 100, 0, 1);
+        source.el.volume = item.muted ? 0 : audioVolumeAt(item, state.playhead);
       } catch {}
     }
   };
