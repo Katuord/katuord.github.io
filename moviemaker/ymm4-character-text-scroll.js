@@ -305,11 +305,6 @@
     };
   }
 
-  // Retain scroll positions even when a different UI callback rebuilds panels.
-  document.addEventListener('click',event=>{
-    const target=event.target;
-    if(target?.closest?.('.mm-char-section'))event.stopPropagation();
-  },true);
   window.mmCharacterTextRuntime={
     graphemeSegmentation:'Intl.Segmenter',
     perCharacterEffects:true,
