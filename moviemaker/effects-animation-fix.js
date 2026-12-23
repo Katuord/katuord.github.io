@@ -432,6 +432,20 @@
     try { return typeof easeValue === 'function' ? easeValue(a?.ease||'linear',u,a?.c1,a?.c2) : u; }
     catch { return u; }
   }
+  // Cache sorted keyframes. Sorting a new array for every active effect on
+  // every preview frame was unnecessary work during playback.
+  const mmEffectPointCache = new WeakMap();
+  function sortedEffectPoints(fx) {
+    const raw = Array.isArray(fx?.points) ? fx.points : [];
+    if (raw.length < 2) return raw;
+    const signature = raw.map(point => String(Number(point?.t)||0)+':'+String(Number(point?.v)||0)+':'+String(point?.ease||'')).join('|');
+    const cached = mmEffectPointCache.get(fx);
+    if (cached && cached.signature === signature) return cached.points;
+    const points = raw.slice().sort((a,b)=>Number(a.t)-Number(b.t));
+    mmEffectPointCache.set(fx,{signature,points});
+    return points;
+  }
+
   function effectValue(item,fx,time=state.playhead) {
     const fallback = Number(fx?.value ?? effectDefs[fx?.name]?.value ?? 50);
     const animation = fx?.animation;
@@ -449,7 +463,7 @@
       try { eased = typeof easeValue==='function' ? easeValue(animation.ease||'linear',u,animation.c1,animation.c2) : u; } catch {}
       return from+(to-from)*eased;
     }
-    const points = Array.isArray(fx?.points) ? fx.points.slice().sort((a,b)=>Number(a.t)-Number(b.t)) : [];
+    const points = sortedEffectPoints(fx);
     if (points.length < 2) return fallback;
     const t = localTime(item,time);
     if (t <= Number(points[0].t||0)) return Number(points[0].v ?? fallback);
@@ -911,7 +925,15 @@
   // Only clips with the effect are sampled; the foreground frame is rendered once.
   const oldRenderPreview=renderPreview;
   let mmTrailCanvas=null,mmTrailContext=null,mmCurrentCanvas=null,mmCurrentContext=null,mmMotionBusy=false;
+  let mmLastPlaybackPreviewAt=0;
   renderPreview=function(...args) {
+    // Keep the editor responsive on low-power devices. Playback timing stays
+    // exact; only the live preview is capped at 30 fps. Paused edits remain instant.
+    if(playing){
+      const now=performance.now();
+      if(now-mmLastPlaybackPreviewAt<1000/30)return;
+      mmLastPlaybackPreviewAt=now;
+    }
     if(mmMotionBusy)return oldRenderPreview.apply(this,args);
     const playhead=Number(state.playhead||0);
     const blurItems=state.items.filter(item=>
@@ -935,7 +957,8 @@
       state.selected=[];
       state.items.forEach(item=>{if(!selectedIds.has(item.id))item.hidden=true;});
       state.projectColor='rgba(0,0,0,0)';
-      const samples=Math.max(2,Math.min(6,...blurItems.map(item=>Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.samples)||3))));
+      const requestedSamples=Math.max(2,Math.min(6,...blurItems.map(item=>Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.samples)||3))));
+      const samples=Math.min(playing?2:3,requestedSamples);
       const trailDuration=Math.max(.03,Math.min(.6,...blurItems.map(item=>Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.trailDuration)||.18)));
       for(let step=samples;step>=1;step--){
         state.playhead=Math.max(0,playhead-trailDuration*step/samples);
