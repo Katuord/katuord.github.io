@@ -160,9 +160,15 @@
     }
     ctx.closePath();
   }
+  function shapeNumericValue(item,key,fallback){
+    try{
+      const value=typeof currentValue==='function'?currentValue(item,key,state.playhead):item[key];
+      return Number.isFinite(Number(value))?Number(value):fallback;
+    }catch{return Number(item[key]??fallback)}
+  }
   function drawShapePath(ctx,it,x,y,w,h,fallbackRadius){
     const kind=it.shapeKind||'roundedRect',hw=Math.abs(w)/2,hh=Math.abs(h)/2;
-    const round=clampN(it.roundness??28,0,100),n=Math.round(clampN(it.vertexCount??6,0,32));
+    const round=clampN(shapeNumericValue(it,'roundness',28),0,100),n=Math.round(clampN(shapeNumericValue(it,'vertexCount',6),0,32));
     ctx.beginPath();
     if(kind==='roundedRect'){const native=ctx.__mmOriginalRoundRect||(typeof ctx.roundRect==='function'?ctx.roundRect.bind(ctx):null);if(native)native(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
     if(kind==='rect'){ctx.rect(x,y,w,h);return}
@@ -229,9 +235,10 @@
         shapeForContext.delete(this);drawShapePath(this,shape,x,y,w,h,r);
         // The compact export renderer historically omitted shape strokes.
         // Draw them here for non-preview contexts so preview and export match.
-        if(this!==pctx&&Number(shape.strokeWidth||0)>0){
+        const liveStrokeWidth=shapeNumericValue(shape,'strokeWidth',10);
+        if(this!==pctx&&liveStrokeWidth>0){
           this.strokeStyle=shape.stroke||'#ffffff';
-          this.lineWidth=Number(shape.strokeWidth)||1;
+          this.lineWidth=liveStrokeWidth||1;
           this.stroke();
         }
       };
@@ -273,6 +280,77 @@
   const shapeButton=$('[data-add="shape"]');
   if(shapeButton)shapeButton.onclick=e=>{e.preventDefault();openShapePicker()};
 
+  function shapeLocalTime(item){
+    return Math.max(0,Math.min(Number(item.dur)||1,Number(state.playhead||0)-Number(item.start||0)));
+  }
+  function ensureShapePoints(item,key,def){
+    item.points=item.points||{};
+    let points=item.points[key];
+    const base=Number(item[key]??def),duration=Math.max(.001,Number(item.dur)||1);
+    if(!Array.isArray(points)||points.length<2){
+      points=[
+        {t:0,v:base,ease:'linear',c1:[.25,.1],c2:[.25,1]},
+        {t:duration,v:base,ease:'linear',c1:[.25,.1],c2:[.25,1]}
+      ];
+      item.points[key]=points;
+    }
+    points.sort((a,b)=>Number(a.t)-Number(b.t));
+    if(Number(points[0].t)>0.0001)points.unshift({...points[0],t:0,v:base});
+    if(Number(points[points.length-1].t)<duration-.0001)points.push({...points[points.length-1],t:duration,v:base});
+    return points;
+  }
+  function setShapeNumeric(item,key,value){
+    const points=item.points?.[key];
+    if(Array.isArray(points)&&points.length>=2){
+      const t=shapeLocalTime(item),frame=1/Math.max(1,Number(state.fps)||30);
+      const nearest=points.reduce((best,p)=>Math.abs(Number(p.t)-t)<Math.abs(Number(best.t)-t)?p:best,points[0]);
+      if(Math.abs(Number(nearest.t)-t)<=frame*.5)nearest.v=value;
+      else{points.push({...nearest,t,v:value});points.sort((a,b)=>Number(a.t)-Number(b.t))}
+      if(t<=frame*.25)item[key]=value;
+    }else item[key]=value;
+  }
+  function addShapeAnimation(row,key,label,min,max,step,def){
+    const button=document.createElement('button');button.type='button';button.className='mm-shape-animate';button.textContent='動き';button.title=label+'を時間変化させる';
+    const panel=document.createElement('div');panel.className='mm-shape-animation-panel';panel.hidden=true;
+    const points=()=>ensureShapePoints(itemForRow,key,def);
+    let itemForRow=null;
+    // The current item is captured by the numeric-field factory via the owner
+    // argument set immediately after this helper returns.
+    button.addEventListener('click',()=>{
+      const open=panel.hidden;panel.hidden=!open;
+      if(open){const pts=points();sync(pts);drawCurve()}
+    });
+    const values=document.createElement('div');values.className='mm-shape-animation-values';
+    const start=document.createElement('input');start.type='number';start.step=String(step);start.min=String(min);start.max=String(max);
+    const end=document.createElement('input');end.type='number';end.step=String(step);end.min=String(min);end.max=String(max);
+    const makeValue=(title,input)=>{const l=document.createElement('label');l.textContent=title;l.append(input);return l};
+    const ease=document.createElement('select');
+    const easingNames=Array.isArray(EASES)?EASES:['linear','easeIn','easeOut','easeInOut'];
+    easingNames.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=(typeof EASE_LABELS!=='undefined'&&EASE_LABELS[name])||name;ease.append(o)});
+    const sync=pts=>{start.value=String(pts[0].v);end.value=String(pts[pts.length-1].v);ease.value=pts[0].ease||'linear';};
+    const update=(which,input)=>{
+      const v=clampN(input.value,min,max);snapshot();
+      const pts=points();
+      if(which==='start'){pts[0].v=v;itemForRow[key]=v}
+      else pts[pts.length-1].v=v;
+      input.value=String(v);renderPreview();renderTimeline();
+    };
+    start.addEventListener('change',()=>update('start',start));
+    end.addEventListener('change',()=>update('end',end));
+    ease.addEventListener('change',()=>{snapshot();points()[0].ease=ease.value;renderPreview()});
+    values.append(makeValue('開始',start),makeValue('終了',end),makeValue('イージング',ease));
+    const note=document.createElement('div');note.className='mm-shape-animation-note';note.textContent='開始から終了まで、選択したイージングで補間します。中間点を追加すると区間ごとに調整できます。';
+    const graph=document.createElement('canvas');graph.width=240;graph.height=54;graph.className='mm-shape-animation-graph';
+    const drawCurve=()=>{
+      const c=graph.getContext('2d');if(!c)return;c.clearRect(0,0,graph.width,graph.height);
+      c.strokeStyle='rgba(130,150,175,.35)';c.lineWidth=1;c.strokeRect(5,5,graph.width-10,graph.height-10);
+      c.strokeStyle='var(--mm-accent,#4b91d3)';c.lineWidth=2;c.beginPath();
+      for(let i=0;i<=80;i++){const x=i/80,y=typeof easeValue==='function'?easeValue(ease.value,x):x;const px=5+x*(graph.width-10),py=graph.height-5-y*(graph.height-10);if(i)c.lineTo(px,py);else c.moveTo(px,py)}
+      c.stroke();
+    };
+    panel.append(values,note,graph);row.append(button,panel);
+    return owner=>{itemForRow=owner};
+  }
   function shapeSettings(item){
     const section=document.createElement('details');section.className='prop-section mm-shape-settings';section.open=true;
     const summary=document.createElement('summary');summary.textContent='図形の種類・形状';section.append(summary);
@@ -300,9 +378,9 @@
       let captured=false;
       const begin=()=>{if(!captured){snapshot();captured=true}};
       const apply=value=>{
-        const v=clampN(value,min,max);
-        item[key]=step===1?Math.round(v):Number(v.toFixed(3));
-        range.value=String(item[key]);number.value=String(item[key]);
+        const v=clampN(value,min,max),next=step===1?Math.round(v):Number(v.toFixed(3));
+        setShapeNumeric(item,key,next);
+        range.value=String(next);number.value=String(next);
         renderPreview();
       };
       range.addEventListener('pointerdown',begin);
@@ -313,7 +391,10 @@
       number.addEventListener('input',()=>{begin();if(number.value!=='')apply(number.value)});
       const finish=()=>{captured=false};
       range.addEventListener('change',finish);number.addEventListener('change',finish);
-      controls.append(range,number);row.append(title,controls);return row;
+      controls.append(range,number);row.append(title,controls);
+      const bindAnimation=addShapeAnimation(row,key,label,min,max,step,def);
+      bindAnimation(item);
+      return row;
     };
     const sizeMode=document.createElement('select');
     [['widthHeight','幅・高さで指定'],['sizeAspect','サイズ・縦横比で指定']].forEach(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;sizeMode.append(o)});
