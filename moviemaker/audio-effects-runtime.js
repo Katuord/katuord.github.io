@@ -182,7 +182,8 @@
           if(fx.name==='フェードアウト')envelope*=clamp((Number(item.dur||0)-local)/Math.max(.01,v||.5),0,1);
         }
         graph.envelope.gain.setTargetAtTime(envelope,graph.ctx.currentTime,.015);
-        const base=clamp(Number(currentValue(item,'speed',state.playhead)||1)*globalPlaybackRate()*Number(source.mmPitchMultiplier||1),.0625,16);
+        const globalRate=clamp(Number(document.querySelector('#playSpeed')?.value||1),.1,4);
+        const base=clamp(Number(currentValue(item,'speed',state.playhead)||1)*globalRate*Number(source.mmPitchMultiplier||1),.0625,16);
         if(Math.abs(source.el.playbackRate-base)>.001)source.el.playbackRate=base;
       }catch{}
     }
