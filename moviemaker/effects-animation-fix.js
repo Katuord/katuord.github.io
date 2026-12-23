@@ -1,0 +1,450 @@
+/* MovieMaker Web: working video effects, time-keyframed effect values,
+   entrance/exit motion presets, and frame-history motion blur. */
+(() => {
+  const $ = (selector, root=document) => root.querySelector(selector);
+  const clampN = (value,min,max) => Math.max(min,Math.min(max,Number(value)||0));
+  const localTime = (item,time=state.playhead) => clampN(time-Number(item.start||0),0,Math.max(0,Number(item.dur||0)));
+  const effectDefs = {
+    'ぼかし': {min:0,max:30,step:.1,value:4,unit:'px'},
+    'セピア': {min:0,max:100,step:1,value:100,unit:'%'},
+    'グレースケール': {min:0,max:100,step:1,value:100,unit:'%'},
+    '色相': {min:0,max:360,step:1,value:0,unit:'°'},
+    '明るさ': {min:0,max:200,step:1,value:100,unit:'%'},
+    'コントラスト': {min:0,max:200,step:1,value:100,unit:'%'},
+    '彩度': {min:0,max:200,step:1,value:100,unit:'%'},
+    '反転': {min:0,max:100,step:1,value:100,unit:'%'},
+    'シャープ': {min:0,max:100,step:1,value:30,unit:'%'},
+    'ドロップシャドウ': {min:0,max:50,step:1,value:12,unit:'px'},
+    '縁取り': {min:0,max:40,step:1,value:8,unit:'px'},
+    'フェード': {min:0,max:100,step:1,value:100,unit:'%'},
+    '拡大縮小': {min:0,max:100,step:1,value:0,unit:'%'},
+    '揺れ': {min:0,max:100,step:1,value:0,unit:'px'},
+    'モーションブラー': {min:0,max:100,step:1,value:65,unit:'%'},
+    'グロー': {min:0,max:50,step:1,value:14,unit:'px'},
+    '色温度': {min:0,max:100,step:1,value:30,unit:'%'},
+    'RGBずれ': {min:0,max:20,step:.1,value:3,unit:'px'},
+    'モザイク': {min:0,max:30,step:.1,value:4,unit:'px'},
+    'ノイズ': {min:0,max:100,step:1,value:20,unit:'%'},
+    'クロマキー': {min:0,max:100,step:1,value:50,unit:'%'}
+  };
+  const easeList = Array.isArray(EASES) ? EASES : ['linear','easeIn','easeOut','easeInOut'];
+  const easeText = typeof EASE_LABELS === 'object' ? EASE_LABELS : {};
+  const videoNames = [
+    'ぼかし','モザイク','セピア','グレースケール','色相','明るさ','コントラスト',
+    '彩度','反転','シャープ','ドロップシャドウ','縁取り','フェード','拡大縮小',
+    '揺れ','モーションブラー','グロー','色温度','RGBずれ','ノイズ','クロマキー'
+  ];
+  if (Array.isArray(FX_VIDEO)) FX_VIDEO.splice(0,FX_VIDEO.length,...videoNames);
+
+  function pointEase(a,u) {
+    try { return typeof easeValue === 'function' ? easeValue(a?.ease||'linear',u,a?.c1,a?.c2) : u; }
+    catch { return u; }
+  }
+  function effectValue(item,fx,time=state.playhead) {
+    const fallback = Number(fx?.value ?? effectDefs[fx?.name]?.value ?? 50);
+    const points = Array.isArray(fx?.points) ? fx.points.slice().sort((a,b)=>Number(a.t)-Number(b.t)) : [];
+    if (points.length < 2) return fallback;
+    const t = localTime(item,time);
+    if (t <= Number(points[0].t||0)) return Number(points[0].v ?? fallback);
+    let index=0;
+    while(index<points.length-2 && Number(points[index+1].t)<t) index++;
+    const a=points[index],b=points[index+1],at=Number(a.t||0),bt=Number(b.t||0);
+    if (t >= bt) return Number(b.v ?? fallback);
+    const span=Math.max(.000001,bt-at);
+    const u=clampN((t-at)/span,0,1);
+    const eased=pointEase(a,u);
+    return Number(a.v??fallback)+(Number(b.v??fallback)-Number(a.v??fallback))*eased;
+  }
+  function ensureEffectPoints(item,fx) {
+    if (Array.isArray(fx.points) && fx.points.length >= 2) return fx.points;
+    const value=Number(fx.value ?? effectDefs[fx.name]?.value ?? 50);
+    fx.points=[
+      {t:0,v:value,ease:'linear',c1:[.25,.1],c2:[.25,1]},
+      {t:Math.max(.001,Number(item.dur)||5),v:value,ease:'linear',c1:[.25,.1],c2:[.25,1]}
+    ];
+    return fx.points;
+  }
+  function setEffectAt(item,fx,time,value) {
+    const t=localTime(item,time),points=ensureEffectPoints(item,fx);
+    let point=points.find(p=>Math.abs(Number(p.t)-t)<Math.max(.001,1/(Number(state.fps)||30)*.25));
+    if (!point) {
+      point={t,v:effectValue(item,fx,time),ease:'linear',c1:[.25,.1],c2:[.25,1]};
+      points.push(point);
+    }
+    point.v=Number(value);
+    fx.value=Number(value);
+    points.sort((a,b)=>Number(a.t)-Number(b.t));
+  }
+  function addEffectKey(item,fx,time) {
+    const t=localTime(item,time),points=ensureEffectPoints(item,fx);
+    if (!points.some(p=>Math.abs(Number(p.t)-t)<Math.max(.001,1/(Number(state.fps)||30)*.25))) {
+      points.push({t,v:effectValue(item,fx,time),ease:'linear',c1:[.25,.1],c2:[.25,1]});
+      points.sort((a,b)=>Number(a.t)-Number(b.t));
+    }
+  }
+  function makeNumber(label,value,step,onChange,min,max) {
+    const wrap=document.createElement('label');
+    wrap.className='mm-effect-number';
+    const name=document.createElement('span');name.textContent=label;
+    const input=document.createElement('input');input.type='number';input.step=String(step||1);input.value=String(value);
+    if(min!==undefined)input.min=String(min);if(max!==undefined)input.max=String(max);
+    input.addEventListener('change',()=>onChange(Number(input.value)));
+    wrap.append(name,input);return wrap;
+  }
+  function effectCardList(effects,kind) {
+    const owner=selectedItem();
+    const wrap=document.createElement('div');
+    if(!Array.isArray(effects)||!effects.length){
+      const empty=document.createElement('div');empty.className='muted tiny';empty.textContent='適用中のエフェクトはありません';wrap.append(empty);return wrap;
+    }
+    effects.forEach((fx,index)=>{
+      const def=effectDefs[fx.name]||{min:0,max:200,step:1,value:50,unit:''};
+      if(fx.enabled===undefined)fx.enabled=true;
+      const card=document.createElement('div');card.className='fx-card mm-effect-card';
+      const head=document.createElement('div');head.className='fx-title';
+      const enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=fx.enabled!==false;
+      enabled.addEventListener('change',()=>{snapshot();fx.enabled=enabled.checked;renderPreview()});
+      const name=document.createElement('strong');name.textContent=fx.name;
+      const up=document.createElement('button');up.className='small';up.textContent='↑';up.title='順序を上へ';
+      up.onclick=()=>{if(index>0){snapshot();[effects[index-1],effects[index]]=[effects[index],effects[index-1]];renderProperties();renderPreview()}};
+      const down=document.createElement('button');down.className='small';down.textContent='↓';down.title='順序を下へ';
+      down.onclick=()=>{if(index<effects.length-1){snapshot();[effects[index+1],effects[index]]=[effects[index],effects[index+1]];renderProperties();renderPreview()}};
+      const del=document.createElement('button');del.className='small';del.textContent='×';del.title='エフェクトを削除';
+      del.onclick=()=>{snapshot();effects.splice(index,1);renderProperties();renderPreview()};
+      head.append(enabled,name,up,down,del);card.append(head);
+
+      const value=effectValue(owner,fx);
+      const sliderRow=document.createElement('div');sliderRow.className='mm-effect-slider';
+      const slider=document.createElement('input');slider.type='range';slider.min=String(def.min);slider.max=String(def.max);slider.step=String(def.step);slider.value=String(value);
+      const number=document.createElement('input');number.type='number';number.min=String(def.min);number.max=String(def.max);number.step=String(def.step);number.value=String(Number(value.toFixed?value.toFixed(2):value));
+      const unit=document.createElement('span');unit.className='mm-effect-unit';unit.textContent=def.unit||'';
+      let historyStarted=false;
+      const begin=()=>{if(!historyStarted){snapshot();historyStarted=true}};
+      const commit=()=>{historyStarted=false;renderProperties();renderTimeline()};
+      const edit=next=>{
+        if(!owner)return;
+        begin();
+        const value=clampN(next,def.min,def.max);
+        setEffectAt(owner,fx,state.playhead,value);
+        slider.value=String(value);number.value=String(value);
+        renderPreview();
+      };
+      slider.addEventListener('pointerdown',begin);
+      slider.addEventListener('keydown',begin);
+      slider.addEventListener('input',()=>edit(Number(slider.value)));
+      slider.addEventListener('change',commit);
+      number.addEventListener('focus',begin);
+      number.addEventListener('input',()=>edit(Number(number.value)));
+      number.addEventListener('change',commit);
+      sliderRow.append(slider,number,unit);card.append(sliderRow);
+
+      if (fx.name==='モーションブラー') {
+        const advanced=document.createElement('div');advanced.className='mm-effect-advanced';
+        const duration=makeNumber('残像時間（秒）',Number(fx.trailDuration??.18),.01,v=>{snapshot();fx.trailDuration=clampN(v,.03,.6);renderPreview()},.03,.6);
+        const samples=makeNumber('サンプル数',Number(fx.samples??4),1,v=>{snapshot();fx.samples=Math.round(clampN(v,2,8));renderPreview()},2,8);
+        advanced.append(duration,samples);card.append(advanced);
+      }
+
+      const timing=document.createElement('div');timing.className='mm-effect-timing';
+      const now=document.createElement('span');
+      now.textContent='再生位置 '+(owner?localTime(owner).toFixed(2):'0.00')+' s';
+      const key=document.createElement('button');key.type='button';key.className='small mm-effect-key';
+      key.textContent='◆ キー追加';key.title='現在の再生位置に数値キーを追加';
+      key.onclick=()=>{if(!owner)return;snapshot();addEffectKey(owner,fx,state.playhead);renderProperties();renderTimeline();renderPreview()};
+      const count=document.createElement('span');count.className='muted tiny';
+      count.textContent=(fx.points?.length||0)+' keys';
+      timing.append(now,key,count);card.append(timing);
+
+      const points=Array.isArray(fx.points)?fx.points.slice().sort((a,b)=>Number(a.t)-Number(b.t)):[];
+      if(points.length){
+        const keyList=document.createElement('div');keyList.className='mm-effect-key-list';
+        points.forEach((point,pointIndex)=>{
+          const row=document.createElement('div');row.className='mm-effect-key-row';
+          const time=document.createElement('input');time.type='number';time.min='0';time.max=String(owner?.dur||9999);time.step=String(1/(Number(state.fps)||30));time.value=Number(point.t||0).toFixed(3);time.title='クリップ開始からの時間（秒）';
+          time.addEventListener('change',()=>{if(!owner)return;snapshot();point.t=clampN(time.value,0,Number(owner.dur)||9999);points.sort((a,b)=>Number(a.t)-Number(b.t));fx.points=points;renderProperties();renderPreview();renderTimeline()});
+          const val=document.createElement('input');val.type='number';val.step=String(def.step);val.value=String(point.v??fx.value??def.value);val.title='この時刻のエフェクト値';
+          val.addEventListener('change',()=>{snapshot();point.v=clampN(val.value,def.min,def.max);fx.value=point.v;renderPreview();renderProperties()});
+          const jump=document.createElement('button');jump.className='small';jump.textContent='移動';jump.title='このキーの時刻へ再生位置を移動';
+          jump.onclick=()=>{if(owner){state.playhead=Number(owner.start||0)+Number(point.t||0);updatePlayhead();renderPreview();renderProperties()}};
+          const remove=document.createElement('button');remove.className='small';remove.textContent='×';remove.title='キーを削除';remove.disabled=pointIndex===0||pointIndex===points.length-1;
+          remove.onclick=()=>{snapshot();fx.points=fx.points.filter(p=>p!==point);renderProperties();renderPreview();renderTimeline()};
+          row.append(time,val,jump,remove);keyList.append(row);
+          if(pointIndex<points.length-1){
+            const interp=document.createElement('select');
+            easeList.forEach(e=>{const opt=document.createElement('option');opt.value=e;opt.textContent=easeText[e]||e;interp.append(opt)});
+            interp.value=point.ease||'linear';
+            interp.addEventListener('change',()=>{snapshot();point.ease=interp.value;renderPreview()});
+            const interpRow=document.createElement('div');interpRow.className='mm-effect-interpolation';interpRow.append('次のキーまで ',interp);keyList.append(interpRow);
+          }
+        });
+        card.append(keyList);
+      }
+      wrap.append(card);
+    });
+    return wrap;
+  }
+
+  // Rebuild the visible picker with effects that have a live renderer.
+  if (typeof openFxPicker==='function') {
+    openFxPicker = function(kind) {
+      const names=kind==='video'?videoNames:FX_AUDIO;
+      const content=document.createElement('div');
+      const search=document.createElement('input');search.placeholder='エフェクトを検索';search.style.width='100%';
+      const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px';
+      const fill=()=>{
+        list.innerHTML='';
+        names.filter(name=>name.toLowerCase().includes(search.value.trim().toLowerCase())).forEach(name=>{
+          const button=document.createElement('button');button.type='button';button.textContent=name;
+          button.onclick=()=>{addEffect(kind,name);closeDialog()};
+          list.append(button);
+        });
+      };
+      search.addEventListener('input',fill);content.append(search,list);fill();
+      showDialog(kind==='video'?'映像エフェクトを追加':'音声エフェクトを追加',content,[['閉じる',closeDialog]]);
+      search.focus();
+    };
+  }
+
+  addEffect = function(kind,name) {
+    const item=selectedItem();if(!item)return;
+    snapshot();
+    const target=kind==='video'?item.effects:item.audioEffects;
+    const def=effectDefs[name]||{value:50};
+    const value=Number(def.value??50);
+    const fx={id:uid(),name,enabled:true,value,points:[
+      {t:0,v:value,ease:'linear',c1:[.25,.1],c2:[.25,1]},
+      {t:Math.max(.001,Number(item.dur)||5),v:value,ease:'linear',c1:[.25,.1],c2:[.25,1]}
+    ]};
+    if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=4;}
+    target.push(fx);
+    renderProperties();renderPreview();toast(name+'を追加しました。再生位置ごとに数値キーを設定できます');
+  };
+
+  // Effects stack rather than overwriting each other's Canvas filter.
+  const oldApplyCanvasEffects=applyCanvasEffects;
+  applyCanvasEffects=function(ctx,item) {
+    const filters=[];
+    let transitionBlur=0;
+    const local=localTime(item);
+    const inDur=clampN(item.enterDuration??.5,.01,Math.max(.01,Number(item.dur)||.01));
+    const outDur=clampN(item.exitDuration??.5,.01,Math.max(.01,Number(item.dur)||.01));
+    if(item.enterAnim==='ブラー') {
+      const p=typeof easeValue==='function'?easeValue(item.enterEase||'easeOut',clampN(local/inDur,0,1)) : clampN(local/inDur,0,1);
+      transitionBlur=Math.max(transitionBlur,(1-p)*12);
+    }
+    if(item.exitAnim==='ブラー') {
+      const p=typeof easeValue==='function'?easeValue(item.exitEase||'easeIn',clampN((local-(item.dur-outDur))/outDur,0,1)) : clampN((local-(item.dur-outDur))/outDur,0,1);
+      transitionBlur=Math.max(transitionBlur,p*12);
+    }
+    for(const fx of item.effects||[]){
+      if(fx.enabled===false)continue;
+      const v=effectValue(item,fx);
+      if(fx.name==='ぼかし')filters.push('blur('+Math.max(0,v)+'px)');
+      else if(fx.name==='セピア')filters.push('sepia('+clampN(v,0,100)/100+')');
+      else if(fx.name==='グレースケール')filters.push('grayscale('+clampN(v,0,100)/100+')');
+      else if(fx.name==='色相')filters.push('hue-rotate('+v+'deg)');
+      else if(fx.name==='明るさ')filters.push('brightness('+Math.max(0,v)/100+')');
+      else if(fx.name==='コントラスト')filters.push('contrast('+Math.max(0,v)/100+')');
+      else if(fx.name==='彩度')filters.push('saturate('+Math.max(0,v)/100+')');
+      else if(fx.name==='反転')filters.push('invert('+clampN(v,0,100)/100+')');
+      else if(fx.name==='シャープ')filters.push('contrast('+(1+clampN(v,0,100)/120)+') saturate(1.04)');
+      else if(fx.name==='ドロップシャドウ')filters.push('drop-shadow(0 4px '+clampN(v,0,50)+'px rgba(0,0,0,.75))');
+      else if(fx.name==='縁取り')filters.push('drop-shadow(0 0 '+clampN(v,0,40)+'px '+(item.outlineColor||'#ffffff')+')');
+      else if(fx.name==='グロー')filters.push('drop-shadow(0 0 '+clampN(v,0,50)+'px rgba(150,205,255,.95))');
+      else if(fx.name==='色温度')filters.push('sepia('+clampN(v,0,100)/100+') saturate(1.12)');
+      else if(fx.name==='RGBずれ'){
+        const shift=clampN(v,0,20);
+        if(shift>0)filters.push('drop-shadow('+shift+'px 0 rgba(255,30,60,.65)) drop-shadow(-'+shift+'px 0 rgba(0,220,255,.65))');
+      }
+      else if(fx.name==='モザイク')filters.push('blur('+Math.max(0,v/7)+'px) contrast(1.35)');
+      else if(fx.name==='ノイズ')filters.push('contrast('+(1+clampN(v,0,100)/260)+')');
+      else if(fx.name==='クロマキー')filters.push('saturate('+(1+clampN(v,0,100)/100)+')');
+      else if(fx.name==='揺れ'){
+        const amount=clampN(v,0,100);
+        ctx.translate(Math.sin(local*28)*amount/8,Math.cos(local*23)*amount/8);
+      } else if(fx.name==='拡大縮小'){
+        const amount=clampN(v,0,100);
+        const pulse=1+Math.sin(local*2*Math.PI)*amount/1000;
+        ctx.scale(pulse,pulse);
+      } else if(fx.name==='フェード'){
+        ctx.globalAlpha*=clampN(v,0,100)/100;
+      }
+    }
+    if(transitionBlur>0)filters.push('blur('+transitionBlur+'px)');
+    ctx.filter=filters.length?filters.join(' '):'none';
+  };
+
+  // Entrance/exit animation curves modify the same transform and opacity used
+  // by preview and canvas export.
+  function transitionProgress(item,time,which) {
+    const local=localTime(item,time),duration=Math.max(.01,Number(item[which+'Duration']??.5));
+    if(which==='enter')return typeof easeValue==='function'?easeValue(item.enterEase||'easeOut',clampN(local/duration,0,1)):clampN(local/duration,0,1);
+    const start=Math.max(0,Number(item.dur||0)-duration);
+    return typeof easeValue==='function'?easeValue(item.exitEase||'easeIn',clampN((local-start)/duration,0,1)):clampN((local-start)/duration,0,1);
+  }
+  const oldCurrentValue=currentValue;
+  currentValue=function(item,prop,time=state.playhead) {
+    const base=oldCurrentValue(item,prop,time);
+    if(prop!=='opacity')return base;
+    let alpha=1;
+    if(item.enterAnim==='フェード')alpha*=transitionProgress(item,time,'enter');
+    if(item.exitAnim==='フェード')alpha*=1-transitionProgress(item,time,'exit');
+    return base*alpha;
+  };
+  const oldItemPreviewTransform=itemPreviewTransform;
+  itemPreviewTransform=function(item,items,time=state.playhead) {
+    const result=oldItemPreviewTransform(item,items,time);
+    const distance=Math.max(0,Number(item.transitionDistance??420));
+    const inP=transitionProgress(item,time,'enter'),outP=transitionProgress(item,time,'exit');
+    const applySlide=(name,p,enter)=>{
+      const remaining=enter?1-p:p;
+      if(name==='左からスライド')result.x-=distance*remaining;
+      else if(name==='右からスライド')result.x+=distance*remaining;
+      else if(name==='上からスライド')result.y-=distance*remaining;
+      else if(name==='下からスライド')result.y+=distance*remaining;
+    };
+    applySlide(item.enterAnim,inP,true);
+    applySlide(item.exitAnim,outP,false);
+    if(item.enterAnim==='ズーム')result.scale*=.15+.85*inP;
+    else if(item.enterAnim==='ポップ')result.scale*=Math.max(.01,.2+.8*inP+Math.sin(inP*Math.PI)*.16);
+    else if(item.enterAnim==='回転')result.rotation+=(1-inP)*-Math.PI;
+    if(item.exitAnim==='ズーム')result.scale*=1-.85*outP;
+    else if(item.exitAnim==='ポップ')result.scale*=Math.max(.01,1-.8*outP);
+    else if(item.exitAnim==='回転')result.rotation+=outP*Math.PI;
+    return result;
+  };
+
+  // Motion blur is built from a small history of the clip's own rendered frames.
+  // Only clips with the effect are sampled; the foreground frame is rendered once.
+  const oldRenderPreview=renderPreview;
+  let mmTrailCanvas=null,mmTrailContext=null,mmCurrentCanvas=null,mmCurrentContext=null,mmMotionBusy=false;
+  renderPreview=function(...args) {
+    if(mmMotionBusy)return oldRenderPreview.apply(this,args);
+    const playhead=Number(state.playhead||0);
+    const blurItems=state.items.filter(item=>
+      !item.hidden && (item.scene||'メイン')===state.scene &&
+      playhead>=Number(item.start||0) && playhead<=Number(item.start||0)+Number(item.dur||0) &&
+      (item.effects||[]).some(fx=>fx.name==='モーションブラー'&&fx.enabled!==false&&effectValue(item,fx,playhead)>0)
+    );
+    if(!blurItems.length || playhead<=0.001)return oldRenderPreview.apply(this,args);
+    mmMotionBusy=true;
+    const original={playhead:state.playhead,projectColor:state.projectColor,selected:state.selected.slice()};
+    const hidden=state.items.map(item=>[item,item.hidden]);
+    try {
+      if(!mmTrailCanvas)mmTrailCanvas=document.createElement('canvas');
+      if(!mmCurrentCanvas)mmCurrentCanvas=document.createElement('canvas');
+      if(mmTrailCanvas.width!==canvas.width||mmTrailCanvas.height!==canvas.height){mmTrailCanvas.width=canvas.width;mmTrailCanvas.height=canvas.height;}
+      if(mmCurrentCanvas.width!==canvas.width||mmCurrentCanvas.height!==canvas.height){mmCurrentCanvas.width=canvas.width;mmCurrentCanvas.height=canvas.height;}
+      mmTrailContext=mmTrailCanvas.getContext('2d');
+      mmCurrentContext=mmCurrentCanvas.getContext('2d');
+      mmTrailContext.clearRect(0,0,canvas.width,canvas.height);
+      const selectedIds=new Set(blurItems.map(item=>item.id));
+      state.selected=[];
+      state.items.forEach(item=>{if(!selectedIds.has(item.id))item.hidden=true;});
+      state.projectColor='rgba(0,0,0,0)';
+      const samples=Math.max(2,Math.min(8,...blurItems.map(item=>Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.samples)||4))));
+      const trailDuration=Math.max(.03,Math.min(.6,...blurItems.map(item=>Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.trailDuration)||.18)));
+      for(let step=samples;step>=1;step--){
+        state.playhead=Math.max(0,playhead-trailDuration*step/samples);
+        oldRenderPreview();
+        const strength=blurItems.reduce((sum,item)=>{
+          const fx=(item.effects||[]).find(fx=>fx.name==='モーションブラー'&&fx.enabled!==false);
+          return sum+Math.min(1,effectValue(item,fx,playhead)/100);
+        },0)/Math.max(1,blurItems.length);
+        mmTrailContext.globalAlpha=strength*.28*(1-step/(samples+1));
+        mmTrailContext.drawImage(canvas,0,0);
+      }
+      mmTrailContext.globalAlpha=1;
+      hidden.forEach(([item,value])=>{item.hidden=value;});
+      state.playhead=original.playhead;state.projectColor=original.projectColor;state.selected=original.selected;
+      oldRenderPreview.apply(this,args);
+      mmCurrentContext.clearRect(0,0,canvas.width,canvas.height);
+      mmCurrentContext.drawImage(canvas,0,0);
+      pctx.clearRect(0,0,canvas.width,canvas.height);
+      pctx.drawImage(mmTrailCanvas,0,0);
+      pctx.drawImage(mmCurrentCanvas,0,0);
+    } catch(error) {
+      console.warn('Motion blur render fallback',error);
+      hidden.forEach(([item,value])=>{item.hidden=value;});
+      state.playhead=original.playhead;state.projectColor=original.projectColor;state.selected=original.selected;
+      oldRenderPreview.apply(this,args);
+    } finally {
+      mmMotionBusy=false;
+    }
+  };
+
+  function transitionSettings(item) {
+    const section=document.createElement('details');section.className='prop-section mm-transition-section';section.open=true;
+    const summary=document.createElement('summary');summary.textContent='登場・退場';section.append(summary);
+    const box=document.createElement('div');box.className='prop-content mm-transition-controls';
+    const presets=[
+      ['なし','なし'],['フェード','フェード'],['左からスライド','左からスライド'],
+      ['右からスライド','右からスライド'],['上からスライド','上からスライド'],
+      ['下からスライド','下からスライド'],['ズーム','ズーム'],['ポップ','ポップ'],
+      ['回転','回転'],['ブラー','ブラー']
+    ];
+    const fieldSelect=(title,key)=>{
+      const label=document.createElement('label');label.className='mm-transition-field';
+      const name=document.createElement('span');name.textContent=title;
+      const select=document.createElement('select');
+      presets.forEach(([value,text])=>{const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option)});
+      select.value=item[key]||'なし';
+      select.addEventListener('change',()=>{snapshot();item[key]=select.value;renderPreview()});
+      label.append(name,select);return label;
+    };
+    const enterRow=document.createElement('div');enterRow.className='mm-transition-row';
+    enterRow.append(fieldSelect('登場', 'enterAnim'));
+    enterRow.append(makeNumber('登場時間（秒）',Number(item.enterDuration??.5),.01,v=>{snapshot();item.enterDuration=clampN(v,.01,Math.max(.01,item.dur/2));renderPreview()},.01,Math.max(.01,item.dur/2)));
+    const exitRow=document.createElement('div');exitRow.className='mm-transition-row';
+    exitRow.append(fieldSelect('退場','exitAnim'));
+    exitRow.append(makeNumber('退場時間（秒）',Number(item.exitDuration??.5),.01,v=>{snapshot();item.exitDuration=clampN(v,.01,Math.max(.01,item.dur/2));renderPreview()},.01,Math.max(.01,item.dur/2)));
+    const distance=document.createElement('div');distance.className='mm-transition-row';
+    distance.append(makeNumber('移動距離（px）',Number(item.transitionDistance??420),1,v=>{snapshot();item.transitionDistance=clampN(v,0,4000);renderPreview()},0,4000));
+    const eases=document.createElement('div');eases.className='mm-transition-row';
+    const makeEase=(label,key)=>{
+      const wrap=document.createElement('label');wrap.className='mm-transition-field';const name=document.createElement('span');name.textContent=label;
+      const select=document.createElement('select');easeList.forEach(e=>{const o=document.createElement('option');o.value=e;o.textContent=easeText[e]||e;select.append(o)});select.value=item[key]||'easeOut';
+      select.addEventListener('change',()=>{snapshot();item[key]=select.value;renderPreview()});wrap.append(name,select);return wrap;
+    };
+    eases.append(makeEase('登場イージング','enterEase'),makeEase('退場イージング','exitEase'));
+    box.append(enterRow,exitRow,distance,eases);
+    section.append(box);return section;
+  }
+
+  const oldRenderProperties=renderProperties;
+  renderProperties=function(...args) {
+    const result=oldRenderProperties.apply(this,args);
+    const item=selectedItem(),body=$('#propertyBody');
+    if(item&&body&&!body.querySelector('.mm-transition-section'))body.append(transitionSettings(item));
+    return result;
+  };
+
+  const style=document.createElement('style');style.id='mm-effects-animation-style';
+  style.textContent=[
+    '.mm-effect-card{padding:8px!important;margin:8px 0!important;border:1px solid var(--mm-border,#555)!important;border-radius:7px!important;background:var(--mm-panel-2,#303135)!important}',
+    '.mm-effect-card .fx-title{display:flex!important;align-items:center!important;gap:6px!important}',
+    '.mm-effect-card .fx-title strong{flex:1;min-width:0;font-size:12px!important}',
+    '.mm-effect-slider{display:grid!important;grid-template-columns:minmax(60px,1fr) 76px 22px!important;gap:6px!important;align-items:center!important;margin-top:8px!important}',
+    '.mm-effect-slider input[type=range]{width:100%!important;min-width:0!important}',
+    '.mm-effect-slider input[type=number],.mm-effect-key-row input{min-width:0!important;width:100%!important;box-sizing:border-box!important}',
+    '.mm-effect-unit{font-size:10px;color:var(--mm-muted,#aaa)}',
+    '.mm-effect-timing{display:flex!important;align-items:center!important;gap:6px!important;margin-top:7px!important;font-size:10px!important}',
+    '.mm-effect-timing>span:first-child{flex:1;color:var(--mm-muted,#aaa)}',
+    '.mm-effect-key{white-space:nowrap!important}',
+    '.mm-effect-key-list{display:grid!important;gap:4px!important;margin-top:7px!important;padding-top:7px!important;border-top:1px solid var(--mm-border,#555)!important}',
+    '.mm-effect-key-row{display:grid!important;grid-template-columns:1fr 1fr 38px 28px!important;gap:4px!important;align-items:center!important}',
+    '.mm-effect-key-row input{height:25px!important;padding:2px 4px!important}',
+    '.mm-effect-key-row button{height:25px!important;min-width:0!important;padding:0 4px!important}',
+    '.mm-effect-interpolation{font-size:10px!important;color:var(--mm-muted,#aaa);display:flex;align-items:center;gap:6px;margin:1px 0 5px}',
+    '.mm-effect-interpolation select{flex:1;min-width:0;height:24px}',
+    '.mm-effect-advanced{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;margin-top:8px!important}',
+    '.mm-effect-number{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important;font-size:10px!important;color:var(--mm-muted,#aaa)!important}',
+    '.mm-effect-number input{width:100%!important;min-width:0!important;box-sizing:border-box!important;height:27px!important}',
+    '.mm-transition-controls{display:flex!important;flex-direction:column!important;gap:8px!important}',
+    '.mm-transition-row{display:grid!important;grid-template-columns:1fr 1fr!important;gap:7px!important;align-items:end!important}',
+    '.mm-transition-field{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important;font-size:11px!important;color:var(--mm-muted,#aaa)!important}',
+    '.mm-transition-field select{height:29px!important;width:100%!important;min-width:0!important}',
+    '@media(max-width:900px){.mm-effect-key-row{grid-template-columns:1fr 1fr 34px 26px!important}.mm-transition-row{grid-template-columns:1fr 1fr!important}}'
+  ].join('\n');
+  document.head.append(style);
+})();
