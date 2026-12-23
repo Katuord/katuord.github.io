@@ -190,8 +190,10 @@
     const content=document.createElement('div');content.className='prop-content';
     const toolbar=document.createElement('div');toolbar.className='mm-ymm-middle-toolbar';
     const selector=document.createElement('select');
-    propKeys.forEach(key=>{const option=document.createElement('option');option.value=key;option.textContent=propLabels[key];selector.append(option)});
-    selector.value=state.selectedProp||'x';
+    const shapeOnlyProps=new Set(['vertexCount','roundness','strokeWidth']);
+    const availableProps=propKeys.filter(key=>!shapeOnlyProps.has(key)||item.type==='shape');
+    availableProps.forEach(key=>{const option=document.createElement('option');option.value=key;option.textContent=propLabels[key];selector.append(option)});
+    selector.value=availableProps.includes(state.selectedProp)?state.selectedProp:'x';
     selector.onchange=()=>{state.selectedProp=selector.value;renderProperties();renderTimeline()};
     const addAll=document.createElement('button');addAll.type='button';addAll.textContent='＋ 中間点';
     addAll.title='現在位置に全パラメータの中間点を追加';addAll.onclick=()=>addMiddle();
