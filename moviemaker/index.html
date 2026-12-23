@@ -31,7 +31,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const layoutResponse=await fetch('./layout-resize-preview.js?v=20261222-6',{cache:'no-store'});
  if(!layoutResponse.ok)throw new Error('操作・プレビュー修正データの読込に失敗しました ('+layoutResponse.status+')');
  const layoutCode=await layoutResponse.text();
- const optimizedPreviewResponse=await fetch('./preview-render-optimized.js?v=20261224-render1',{cache:'no-store'});
+ const optimizedPreviewResponse=await fetch('./preview-render-optimized.js?v=20261224-render2',{cache:'no-store'});
  if(!optimizedPreviewResponse.ok)throw new Error('プレビュー描画最適化データの読込に失敗しました ('+optimizedPreviewResponse.status+')');
  const optimizedPreviewCode=await optimizedPreviewResponse.text();
  const workflowResponse=await fetch('./editor-workflow-fix.js?v=20261223-perf2',{cache:'no-store'});
@@ -67,18 +67,21 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const easingResponse=await fetch('./universal-effect-easing.js?v=20261224-ease3',{cache:'no-store'});
  if(!easingResponse.ok)throw new Error('全エフェクトのイージングデータの読込に失敗しました ('+easingResponse.status+')');
  const easingCode=await easingResponse.text();
- const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261224-save2',{cache:'no-store'});
+ const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261224-save3',{cache:'no-store'});
  if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
  const projectCode=await projectResponse.text();
- const backgroundResponse=await fetch('./background-controls.js?v=20261224-bg5',{cache:'no-store'});
+ const backgroundResponse=await fetch('./background-controls.js?v=20261224-bg6',{cache:'no-store'});
  if(!backgroundResponse.ok)throw new Error('背景色設定データの読込に失敗しました ('+backgroundResponse.status+')');
  const backgroundCode=await backgroundResponse.text();
  const previewPerformanceResponse=await fetch('./preview-performance.js?v=20261224-video2',{cache:'no-store'});
  if(!previewPerformanceResponse.ok)throw new Error('動画プレビュー軽量化データの読込に失敗しました ('+previewPerformanceResponse.status+')');
  const previewPerformanceCode=await previewPerformanceResponse.text();
+ const backgroundFillResponse=await fetch('./ymm4-background-fill-rebuild.js?v=20261224-fill1',{cache:'no-store'});
+ if(!backgroundFillResponse.ok)throw new Error('YMM4背景塗りつぶし再現データの読込に失敗しました ('+backgroundFillResponse.status+')');
+ const backgroundFillCode=await backgroundFillResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+timelineBaseCode+'\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+timelineBaseCode+'\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode+'\n'+backgroundFillCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
