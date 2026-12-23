@@ -973,13 +973,18 @@
       console.warn('Motion blur transform check failed',error);return false;
     }
   }
+  let mmCompareCanvasA=null,mmCompareCanvasB=null,mmCompareContextA=null,mmCompareContextB=null;
   function videoFrameMoves(previous,current){
     if(!previous||!current)return false;
     try{
       const w=40,h=23;
-      const a=document.createElement('canvas'),b=document.createElement('canvas');
-      a.width=b.width=w;a.height=b.height=h;
-      const ac=a.getContext('2d',{willReadFrequently:true}),bc=b.getContext('2d',{willReadFrequently:true});
+      if(!mmCompareCanvasA){
+        mmCompareCanvasA=document.createElement('canvas');mmCompareCanvasA.width=w;mmCompareCanvasA.height=h;
+        mmCompareCanvasB=document.createElement('canvas');mmCompareCanvasB.width=w;mmCompareCanvasB.height=h;
+        mmCompareContextA=mmCompareCanvasA.getContext('2d',{willReadFrequently:true});
+        mmCompareContextB=mmCompareCanvasB.getContext('2d',{willReadFrequently:true});
+      }
+      const ac=mmCompareContextA,bc=mmCompareContextB;
       ac.drawImage(previous,0,0,w,h);bc.drawImage(current,0,0,w,h);
       const pa=ac.getImageData(0,0,w,h).data,pb=bc.getImageData(0,0,w,h).data;
       let total=0,changed=0;
@@ -1015,7 +1020,7 @@
     )));
     const moving=candidates.filter(item=>transformMoves(item,playhead,trailDuration));
     const videoCandidates=candidates.filter(item=>item.type==='video');
-    if(!moving.length&&!videoCandidates.length)return oldRenderPreview.apply(this,args);
+    if(!moving.length&&(!videoCandidates.length||!playing))return oldRenderPreview.apply(this,args);
 
     mmMotionBusy=true;
     const original={playhead:state.playhead,projectColor:state.projectColor,selected:state.selected.slice()};
