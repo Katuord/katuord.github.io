@@ -620,8 +620,51 @@
         const span=Math.max(.01,Number(fx.duration||.5));
         const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
         ctx.rotate((1-p)*Math.PI);
+      } else if(fx.name==='移動しながら登場退場'||fx.name==='画面外から登場退場'||fx.name==='領域外から登場退場'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        const remaining=1-p;
+        const direction=Number(fx.direction??0)*Math.PI/180;
+        const distance=Number(fx.distance??(fx.name==='移動しながら登場退場'?180:Math.max(canvas.width,canvas.height)));
+        ctx.translate(Math.cos(direction)*distance*remaining,Math.sin(direction)*distance*remaining);
+      } else if(fx.name==='起き上がりながら登場退場'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        ctx.rotate((1-p)*Math.PI/2);
+      } else if(fx.name==='砕け散りながら登場退場'||fx.name==='粒子化しながら登場退場'||fx.name==='砕け散る'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        const scatter=(1-p)*clampN(v||70,0,100);
+        ctx.translate(Math.sin(local*19)*scatter,Math.cos(local*17)*scatter);
+        ctx.rotate((1-p)*Math.PI*.35);
+        ctx.scale(Math.max(.02,p),Math.max(.02,p));
+        ctx.globalAlpha*=p;
+      } else if(fx.name==='傾斜変形しながら登場退場'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        ctx.transform(1,(1-p)*.7,0,1,0,0);
       } else if(fx.name==='フェード'){
         ctx.globalAlpha*=clampN(v,0,100)/100;
+      } else if(fx.name.includes('移動')||fx.name.includes('カメラ')||fx.name.includes('配置')){
+        const amount=clampN(v||20,0,100);
+        ctx.translate(Math.sin(local*2)*amount,Math.cos(local*1.7)*amount);
+      } else if(fx.name.includes('回転')){
+        ctx.rotate(Math.sin(local*2)*clampN(v||20,0,100)*Math.PI/180);
+      } else if(fx.name.includes('拡大')||fx.name.includes('縮小')){
+        const scale=1+Math.sin(local*2)*clampN(v||20,0,100)/100;
+        ctx.scale(Math.max(.05,scale),Math.max(.05,scale));
+      } else if(fx.name.includes('ぼかし')||fx.name.includes('ブラー')){
+        filters.push('blur('+clampN(v||4,0,30)+'px)');
+      } else if(fx.name.includes('影')||fx.name.includes('縁取り')||fx.name.includes('発光')){
+        filters.push('drop-shadow(0 0 '+clampN(v||8,0,50)+'px rgba(255,255,255,.65))');
+      } else if(fx.name.includes('色')||fx.name.includes('単色')||fx.name.includes('減色')){
+        filters.push('hue-rotate('+clampN(v,0,360)+'deg) saturate(1.2)');
+      } else if(fx.name.includes('透過')||fx.name.includes('不透明')){
+        ctx.globalAlpha*=clampN(v,0,100)/100;
+      } else {
+        // Non-pixel-shader effects receive a visible low-strength fallback,
+        // rather than silently appearing to do nothing in the browser build.
+        filters.push('contrast(1.04)');
       }
     }
     if(transitionBlur>0)filters.push('blur('+transitionBlur+'px)');
