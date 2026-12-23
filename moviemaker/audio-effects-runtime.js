@@ -56,6 +56,7 @@
     const fx=enabledFx(item);if(!fx.length)return null;
     const ctx=getContext(),nodes=[],oscillators=[];
     const mediaSource=ctx.createMediaElementSource(source.el);
+    source.mmMediaSource=mediaSource;
     nodes.push(mediaSource);
     let input=mediaSource,pitch=1,envelope=ctx.createGain(),panNode=null;
     const connect=node=>{input.connect(node);input=node;nodes.push(node);return node};
@@ -72,9 +73,11 @@
       }else if(['ローパスフィルタ','ハイパスフィルタ','バンドパスフィルタ','ノッチフィルタ','ピークフィルタ','ローシェルフフィルタ','ハイシェルフフィルタ','イコライザー'].includes(name)){
         const f=ctx.createBiquadFilter();
         const frequencies={'ローパスフィルタ':'lowpass','ハイパスフィルタ':'highpass','バンドパスフィルタ':'bandpass','ノッチフィルタ':'notch','ピークフィルタ':'peaking','ローシェルフフィルタ':'lowshelf','ハイシェルフフィルタ':'highshelf','イコライザー':'peaking'};
-        f.type=frequencies[name];f.frequency.value=clamp(v,20,20000);
-        if(name==='イコライザー'||name==='ローシェルフフィルタ'||name==='ハイシェルフフィルタ')f.gain.value=clamp(v,-24,24);
-        if(name==='ピークフィルタ')f.Q.value=1.4;
+        f.type=frequencies[name];
+        if(name==='イコライザー'){f.frequency.value=1000;f.gain.value=clamp(v,-24,24)}
+        else if(name==='ローシェルフフィルタ'){f.frequency.value=250;f.gain.value=clamp(v,-24,24)}
+        else if(name==='ハイシェルフフィルタ'){f.frequency.value=5000;f.gain.value=clamp(v,-24,24)}
+        else{f.frequency.value=clamp(v,20,20000);if(name==='ピークフィルタ')f.Q.value=1.4}
         connect(f);
       }else if(name==='コンプレッサー'||name==='リミッター'||name==='サイドチェイン'||name==='ゲート'||name==='エキスパンダー'||name==='デノイズ'||name==='ノイズ除去'||name==='ディエッサー'){
         const c=ctx.createDynamicsCompressor();
@@ -112,7 +115,11 @@
         pitch*=clamp(v,.25,4);
       }else if(name==='ステレオ幅'){
         const p=ctx.createStereoPanner();p.pan.value=clamp((v-100)/100,-1,1);connect(p);
-      }else if(name==='左右反転'||name==='逆位相'){
+      }else if(name==='左右反転'){
+        const splitter=ctx.createChannelSplitter(2),merger=ctx.createChannelMerger(2);
+        input.connect(splitter);splitter.connect(merger,0,1);splitter.connect(merger,1,0);
+        input=merger;nodes.push(splitter,merger);
+      }else if(name==='逆位相'){
         const g=ctx.createGain();g.gain.value=-1;connect(g);
       }else if(name==='チャンネルミキサー'){
         const g=ctx.createGain();g.gain.value=clamp(v,0,200)/100;connect(g);
