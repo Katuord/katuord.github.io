@@ -46,6 +46,7 @@
     const weight=String(item.fontWeight||((/Great Vibes|Allura|Dancing Script|Pacifico|Caveat|Sacramento|Parisienne|Satisfy|Marck Script|Courgette|Playball|Kaushan Script|Yellowtail|Tangerine|Yuji Syuku|Yuji Mai|Yomogi|Klee One/.test(family))?'400':'700'));
     const style=item.fontStyle==='italic'?'italic':'normal';
     const font=style+' '+weight+' '+size+'px '+safeFamily+', sans-serif';
+    const fontSpec=font;
     const lineHeight=size*clamp(item.lineHeight??1.22,.8,2.5);
     const letterSpacing=Number(item.letterSpacing)||0;
     const align=['left','center','right'].includes(item.textAlign)?item.textAlign:'center';
@@ -85,7 +86,7 @@
         x+=glyph.width+((glyphIndex<row.glyphs.length-1)?letterSpacing:0);
       });
     });
-    const result={key,glyphs,count:glyphs.length,fontSize:size,lineHeight,letterSpacing};
+    const result={key,glyphs,count:glyphs.length,fontSize:size,lineHeight,letterSpacing,font:fontSpec};
     layouts.set(item,result);
     return result;
   }
@@ -129,8 +130,14 @@
       }
       const backgroundOnly=(charItem.effects||[]).some(fx=>fx.enabled!==false&&fx.name==='背景塗りつぶし'&&fx.backgroundOnly);
       if(!backgroundOnly){
-        const charWidth=Math.max(layout.fontSize*.3,glyph.width+Math.abs(layout.letterSpacing)+4);
-        baseDrawText.call(this,ctx,charItem,charWidth,layout.lineHeight*1.65);
+        ctx.font=layout.font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+        if(Number(charItem.outline)>0){
+          ctx.strokeStyle=charItem.outlineColor||'#222';
+          ctx.lineWidth=Math.max(0,Number(charItem.outline)||0)*2;
+          ctx.strokeText(glyph.text,0,0);
+        }
+        ctx.fillStyle=charItem.textColor||'#fff';
+        ctx.fillText(glyph.text,0,0);
       }
     }catch(error){console.warn('Character renderer skipped a glyph',error)}
     finally{ctx.restore()}
