@@ -645,7 +645,15 @@
     }
   }
   function addAnimationPanel(row, item, prop) {
-    const cfg = propRangeConfig(prop);
+    const control = row.querySelector('[data-prop-range],[data-prop-number]');
+    const sourceCfg = propRangeConfig(prop) || {};
+    const cfg = {
+      ...sourceCfg,
+      min: prop==='rotation' ? -3600 : Number(sourceCfg.min ?? control?.min ?? -10000),
+      max: prop==='rotation' ? 3600 : Number(sourceCfg.max ?? control?.max ?? 10000),
+      step: Number(sourceCfg.step ?? control?.step ?? 1),
+      unit: sourceCfg.unit || ''
+    };
     const points = ensureAnimationPoints(item, prop);
     const first = points[0], last = points[points.length - 1];
     const toggle = document.createElement('button');
@@ -788,7 +796,18 @@
     body.querySelectorAll('.prop-slider-row').forEach(row => {
       const control = row.querySelector('[data-prop-range],[data-prop-number]');
       const prop = control?.dataset.propRange || control?.dataset.propNumber;
-      if (!prop || !numericProps.has(prop) || row.dataset.mmAnimationBound) return;
+      if (!prop || row.dataset.mmAnimationBound) return;
+      const excluded = new Set(['start','dur','layer','sceneIndex','trackIndex','inPoint','outPoint']);
+      const numericValue = item[prop];
+      const isAnimatable = numericProps.has(prop) ||
+        (!excluded.has(prop) && control?.type==='range' && typeof numericValue==='number' && Number.isFinite(numericValue));
+      if (!isAnimatable) return;
+      numericProps.add(prop);
+      if(prop==='rotation'){
+        row.querySelectorAll('[data-prop-range="rotation"],[data-prop-number="rotation"]').forEach(input=>{
+          input.min='-3600';input.max='3600';input.step='1';
+        });
+      }
       row.dataset.mmAnimationBound = 'true';
       addAnimationPanel(row,item,prop);
     });
