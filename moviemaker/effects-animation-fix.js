@@ -476,6 +476,9 @@
     const eased=pointEase(a,u);
     return Number(a.v??fallback)+(Number(b.v??fallback)-Number(a.v??fallback))*eased;
   }
+  // Read-only bridge for additional browser-native effect renderers.
+  window.mmGetEffectValue = (item,fx,time=state.playhead) => effectValue(item,fx,time);
+
   function ensureEffectPoints(item,fx) {
     if (Array.isArray(fx.points) && fx.points.length >= 2) return fx.points;
     const value=Number(fx.value ?? effectDefs[fx.name]?.value ?? 50);
