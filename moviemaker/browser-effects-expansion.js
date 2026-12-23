@@ -56,7 +56,7 @@
     patched.add(ctx);
   }
   function paintOverlay(ctx,item,fx,type){
-    const {w,h}=dimensions(item),opacity=clamp(fx.opacity??100,0,100)/100;
+    const {w,h}=dimensions(item),opacity=clamp(fx.opacity??value(item,fx),0,100)/100;
     const source=assetSource(fx.assetId,item);
     if(type==='background'){
       if(source){
