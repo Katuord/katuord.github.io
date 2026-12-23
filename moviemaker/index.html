@@ -43,12 +43,15 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const audioEffectsResponse=await fetch('./audio-effects-runtime.js?v=20261223-audiofx3',{cache:'no-store'});
  if(!audioEffectsResponse.ok)throw new Error('音声エフェクトデータの読込に失敗しました ('+audioEffectsResponse.status+')');
  const audioEffectsCode=await audioEffectsResponse.text();
+ const communityResponse=await fetch('./community-publishing-chat.js?v=20261223-community1',{cache:'no-store'});
+ if(!communityResponse.ok)throw new Error('コミュニティ機能の読込に失敗しました ('+communityResponse.status+')');
+ const communityCode=await communityResponse.text();
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261222-1',{cache:'no-store'});
  if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
  const projectCode=await projectResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+shapeLayerCode+'\n'+advancedEffectsCode+'\n'+audioEffectsCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+shapeLayerCode+'\n'+advancedEffectsCode+'\n'+audioEffectsCode+'\n'+communityCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
