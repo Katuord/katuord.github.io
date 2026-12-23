@@ -183,4 +183,5 @@
 
   window.mmCanvasEffectImplementations=implemented.slice();
   window.mmCanvasEffectApproximations=approximate.slice();
+  window.mmCanvasEffectUnsupported=['プレビュー時にのみ表示'];
 })();
