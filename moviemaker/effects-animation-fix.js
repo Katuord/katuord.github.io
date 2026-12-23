@@ -889,15 +889,15 @@
         ctx.transform(1,(1-p)*.7,0,1,0,0);
       } else if(fx.name==='フェード'){
         ctx.globalAlpha*=clampN(v,0,100)/100;
-      } else if(fx.name.includes('移動')||fx.name.includes('カメラ')||fx.name.includes('配置')){
+      } else if((fx.name.includes('移動')||fx.name.includes('カメラ')||fx.name.includes('配置'))&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
         const amount=clampN(v||20,0,100);
         ctx.translate(Math.sin(local*2)*amount,Math.cos(local*1.7)*amount);
-      } else if(fx.name.includes('回転')){
+      } else if(fx.name.includes('回転')&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
         ctx.rotate(Math.sin(local*2)*clampN(v||20,0,100)*Math.PI/180);
-      } else if(fx.name.includes('拡大')||fx.name.includes('縮小')){
+      } else if((fx.name.includes('拡大')||fx.name.includes('縮小'))&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
         const scale=1+Math.sin(local*2)*clampN(v||20,0,100)/100;
         ctx.scale(Math.max(.05,scale),Math.max(.05,scale));
-      } else if(fx.name.includes('ぼかし')||fx.name.includes('ブラー')){
+      } else if((fx.name.includes('ぼかし')||fx.name.includes('ブラー'))&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
         filters.push('blur('+clampN(v||4,0,30)+'px)');
       } else if(fx.name.includes('影')||fx.name.includes('縁取り')||fx.name.includes('発光')){
         filters.push('drop-shadow(0 0 '+clampN(v||8,0,50)+'px rgba(255,255,255,.65))');
