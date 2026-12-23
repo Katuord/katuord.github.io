@@ -17,7 +17,7 @@
     const lh=size*clamp(item.lineHeight??1.22,.8,2.5);
     const key=[text,font,w,h,lh,item.textAlign,item.outline].join('|');
     const old=textBoundsCache.get(item);if(old?.key===key)return old.bounds;
-    measure.font=font;measure.textAlign=['left','center','right'].includes(item.textAlign)?item.textAlign:'center';
+    measure.font=font;measure.textBaseline='middle';measure.textAlign=['left','center','right'].includes(item.textAlign)?item.textAlign:'center';
     const lines=[];
     for(const source of text.split('\n')){
       let line='';for(const ch of source){const next=line+ch;if(line&&measure.measureText(next).width>w){lines.push(line);line=ch}else line=next}lines.push(line);
@@ -134,6 +134,23 @@
     if(drew&&backgroundOnly&&window.__mmBackgroundOnlyIds instanceof Set)window.__mmBackgroundOnlyIds.add(item.id);
     return result;
   };
+
+  const bgDefaults={color:'#202124',color2:'#30343b',opacity:100,padding:0,pattern:'solid',patternAngle:0,patternSpacing:24,patternSize:3,patternScale:1,blendMode:'source-over',backgroundOnly:false};
+  function normalizeBackgroundFillParameters(){
+    if(!Array.isArray(state?.items))return;
+    for(const item of state.items)for(const fx of item.effects||[]){
+      if(fx.name!=='背景塗りつぶし')continue;
+      for(const [key,value] of Object.entries(bgDefaults))if(fx[key]===undefined)fx[key]=value;
+    }
+  }
+  normalizeBackgroundFillParameters();
+  if(typeof renderProperties==='function'){
+    const priorRenderProperties=renderProperties;
+    renderProperties=function(...args){
+      normalizeBackgroundFillParameters();
+      return priorRenderProperties.apply(this,args);
+    };
+  }
 
   if(typeof renderPreview==='function'){
     const oldRenderPreview=renderPreview;
