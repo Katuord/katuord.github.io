@@ -228,8 +228,9 @@
     {label:'装飾',names:['縁取り','影','影（内側）','網点影','網点影（内側）','網点縁取り','枠線','グラデーション','放射光','グロー','背景塗りつぶし','前景塗りつぶし']},
     {label:'登場・退場',names:['フェードイン・アウト','ぼかしを解除しながら登場退場','境界ぼかしを解除しながら登場退場','モザイクを解除しながら登場退場','移動しながら登場退場','画面外から登場退場','領域外から登場退場','回転しながら登場退場','拡大縮小しながら登場退場','傾斜変形しながら登場退場','跳ねながら登場退場','起き上がりながら登場退場','砕け散りながら登場退場']},
     {label:'配置',names:['円形配置','ランダム配置','複製して反転','敷き詰め','画像の貼り付け','余白追加']},
-    {label:'描画',names:['描画位置','描画位置（極座標）','極座標変換','極座標変換（描画位置）','拡大縮小','3D回転','不透明度','角丸め','傾斜変形','色反転','画面内に収まるように拡大縮小']},
-    {label:'その他',names:['背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ','ドロップシャドウ','フェード','揺れ']}
+    {label:'描画',names:['描画位置','描画位置（極座標）','極座標変換','極座標変換（描画位置）','拡大縮小','3D回転','不透明度','角丸め','傾斜変形','色反転','画面内に収まるように拡大縮小','上下左右反転']},
+    {label:'分岐',names:['分岐と合成','分岐','合成して分岐','ルミナンスキー','アルファキー']},
+    {label:'その他',names:['背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ','ドロップシャドウ','フェード','揺れ','手ぶれカメラ','音量に合わせて拡大縮小','LUT適用','パーティクル']}
   ];
   videoGroups.forEach(group=>group.names.forEach(name=>{if(!videoNames.includes(name))videoNames.push(name)}));
   const audioGroups=[
@@ -258,7 +259,7 @@
     const animation = fx?.animation;
     if (animation?.enabled) {
       const duration = Math.max(.001,Number(item?.dur)||.001);
-      const startTime = clampN(animation.startTime ?? 0,0,duration);
+      const startTime = clampN(animation.startTime ?? 0,0,Math.max(0,duration-.001));
       const endTime = clampN(animation.endTime ?? duration,startTime+.001,duration);
       const from = Number(animation.startValue ?? 0);
       const to = Number(animation.endValue ?? fallback);
@@ -398,8 +399,11 @@
         if(!owner)return;
         snapshot();
         const animation=getAnimation();
-        if(key==='startTime')animation.startTime=clampN(value,0,Math.max(0,Number(owner.dur)||0));
-        else if(key==='endTime')animation.endTime=clampN(value,animation.startTime+.001,Number(owner.dur)||9999);
+        const duration=Math.max(.001,Number(owner.dur)||.001);
+        if(key==='startTime'){
+          animation.startTime=clampN(value,0,duration-.001);
+          animation.endTime=Math.min(duration,Math.max(Number(animation.endTime)||duration,animation.startTime+.001));
+        } else if(key==='endTime')animation.endTime=clampN(value,animation.startTime+.001,duration);
         else if(key==='startValue')animation.startValue=clampN(value,def.min,def.max);
         else if(key==='endValue'){animation.endValue=clampN(value,def.min,def.max);fx.value=animation.endValue;number.value=String(animation.endValue);slider.value=String(animation.endValue)}
         else animation[key]=value;
@@ -442,40 +446,12 @@
         advanced.append(duration,samples);card.append(advanced);
       }
 
-      const timing=document.createElement('div');timing.className='mm-effect-timing';
-      const now=document.createElement('span');
-      now.textContent='再生位置 '+(owner?localTime(owner).toFixed(2):'0.00')+' s';
-      const key=document.createElement('button');key.type='button';key.className='small mm-effect-key';
-      key.textContent='◆ キー追加';key.title='現在の再生位置に数値キーを追加';
-      key.onclick=()=>{if(!owner)return;snapshot();addEffectKey(owner,fx,state.playhead);renderProperties();renderTimeline();renderPreview()};
-      const count=document.createElement('span');count.className='muted tiny';
-      count.textContent=(fx.points?.length||0)+' keys';
-      timing.append(now,key,count);card.append(timing);
-
-      const points=Array.isArray(fx.points)?fx.points.slice().sort((a,b)=>Number(a.t)-Number(b.t)):[];
-      if(points.length){
-        const keyList=document.createElement('div');keyList.className='mm-effect-key-list';
-        points.forEach((point,pointIndex)=>{
-          const row=document.createElement('div');row.className='mm-effect-key-row';
-          const time=document.createElement('input');time.type='number';time.min='0';time.max=String(owner?.dur||9999);time.step=String(1/(Number(state.fps)||30));time.value=Number(point.t||0).toFixed(3);time.title='クリップ開始からの時間（秒）';
-          time.addEventListener('change',()=>{if(!owner)return;snapshot();point.t=clampN(time.value,0,Number(owner.dur)||9999);points.sort((a,b)=>Number(a.t)-Number(b.t));fx.points=points;renderProperties();renderPreview();renderTimeline()});
-          const val=document.createElement('input');val.type='number';val.step=String(def.step);val.value=String(point.v??fx.value??def.value);val.title='この時刻のエフェクト値';
-          val.addEventListener('change',()=>{snapshot();point.v=clampN(val.value,def.min,def.max);fx.value=point.v;renderPreview();renderProperties()});
-          const jump=document.createElement('button');jump.className='small';jump.textContent='移動';jump.title='このキーの時刻へ再生位置を移動';
-          jump.onclick=()=>{if(owner){state.playhead=Number(owner.start||0)+Number(point.t||0);updatePlayhead();renderPreview();renderProperties()}};
-          const remove=document.createElement('button');remove.className='small';remove.textContent='×';remove.title='キーを削除';remove.disabled=pointIndex===0||pointIndex===points.length-1;
-          remove.onclick=()=>{snapshot();fx.points=fx.points.filter(p=>p!==point);renderProperties();renderPreview();renderTimeline()};
-          row.append(time,val,jump,remove);keyList.append(row);
-          if(pointIndex<points.length-1){
-            const interp=document.createElement('select');
-            easeList.forEach(e=>{const opt=document.createElement('option');opt.value=e;opt.textContent=easeText[e]||e;interp.append(opt)});
-            interp.value=point.ease||'linear';
-            interp.addEventListener('change',()=>{snapshot();point.ease=interp.value;renderPreview()});
-            const interpRow=document.createElement('div');interpRow.className='mm-effect-interpolation';interpRow.append('次のキーまで ',interp);keyList.append(interpRow);
-          }
-        });
-        card.append(keyList);
-      }
+      const modeNote=document.createElement('div');
+      modeNote.className='mm-effect-timing';
+      modeNote.textContent=fx.animation?.enabled
+        ? '開始値から終了値へイージングで補間'
+        : '固定値で適用中（時間変化をONにすると開始・終了を設定できます）';
+      card.append(modeNote);
       wrap.append(card);
     });
     return wrap;
@@ -518,7 +494,7 @@
     const fx={id:uid(),name,enabled:true,value};
     if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=4;}
     target.push(fx);
-    renderProperties();renderPreview();toast(name+'を追加しました。再生位置ごとに数値キーを設定できます');
+    renderProperties();renderPreview();toast(name+'を追加しました。開始値・終了値とイージングを設定できます');
   };
 
   // Effects stack rather than overwriting each other's Canvas filter.
@@ -1050,12 +1026,6 @@
     '.mm-effect-timing{display:flex!important;align-items:center!important;gap:6px!important;margin-top:7px!important;font-size:10px!important}',
     '.mm-effect-timing>span:first-child{flex:1;color:var(--mm-muted,#aaa)}',
     '.mm-effect-key{white-space:nowrap!important}',
-    '.mm-effect-key-list{display:grid!important;gap:4px!important;margin-top:7px!important;padding-top:7px!important;border-top:1px solid var(--mm-border,#555)!important}',
-    '.mm-effect-key-row{display:grid!important;grid-template-columns:1fr 1fr 38px 28px!important;gap:4px!important;align-items:center!important}',
-    '.mm-effect-key-row input{height:25px!important;padding:2px 4px!important}',
-    '.mm-effect-key-row button{height:25px!important;min-width:0!important;padding:0 4px!important}',
-    '.mm-effect-interpolation{font-size:10px!important;color:var(--mm-muted,#aaa);display:flex;align-items:center;gap:6px;margin:1px 0 5px}',
-    '.mm-effect-interpolation select{flex:1;min-width:0;height:24px}',
     '.mm-effect-advanced{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;margin-top:8px!important}',
     '.mm-effect-number{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important;font-size:10px!important;color:var(--mm-muted,#aaa)!important}',
     '.mm-effect-number input{width:100%!important;min-width:0!important;box-sizing:border-box!important;height:27px!important}',
