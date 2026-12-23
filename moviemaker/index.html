@@ -28,6 +28,9 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const layoutResponse=await fetch('./layout-resize-preview.js?v=20261222-6',{cache:'no-store'});
  if(!layoutResponse.ok)throw new Error('操作・プレビュー修正データの読込に失敗しました ('+layoutResponse.status+')');
  const layoutCode=await layoutResponse.text();
+ const optimizedPreviewResponse=await fetch('./preview-render-optimized.js?v=20261224-render1',{cache:'no-store'});
+ if(!optimizedPreviewResponse.ok)throw new Error('プレビュー描画最適化データの読込に失敗しました ('+optimizedPreviewResponse.status+')');
+ const optimizedPreviewCode=await optimizedPreviewResponse.text();
  const workflowResponse=await fetch('./editor-workflow-fix.js?v=20261223-perf2',{cache:'no-store'});
  if(!workflowResponse.ok)throw new Error('レイヤー・アニメーション操作修正データの読込に失敗しました ('+workflowResponse.status+')');
  const workflowCode=await workflowResponse.text();
@@ -72,7 +75,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const previewPerformanceCode=await previewPerformanceResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
