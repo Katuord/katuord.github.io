@@ -29,11 +29,176 @@
   };
   const easeList = Array.isArray(EASES) ? EASES : ['linear','easeIn','easeOut','easeInOut'];
   const easeText = typeof EASE_LABELS === 'object' ? EASE_LABELS : {};
+  const audioEffectDefs = {
+    'エコー':{min:0,max:100,step:1,value:35,unit:'%'},
+    'ディレイ':{min:0,max:1000,step:1,value:250,unit:'ms'},
+    'フェードイン':{min:0,max:10,step:.01,value:0.5,unit:'秒'},
+    'フェードアウト':{min:0,max:10,step:.01,value:0.5,unit:'秒'},
+    'コンプレッサー':{min:0,max:100,step:1,value:55,unit:'%'},
+    'リミッター':{min:0,max:100,step:1,value:85,unit:'%'},
+    'ノイズ除去':{min:0,max:100,step:1,value:45,unit:'%'},
+    'ローパスフィルタ':{min:20,max:20000,step:10,value:8000,unit:'Hz'},
+    'ハイパスフィルタ':{min:20,max:20000,step:10,value:80,unit:'Hz'},
+    'イコライザー':{min:-24,max:24,step:.5,value:0,unit:'dB'},
+    'ローシェルフフィルタ':{min:-24,max:24,step:.5,value:0,unit:'dB'},
+    'ハイシェルフフィルタ':{min:-24,max:24,step:.5,value:0,unit:'dB'},
+    'バンドパスフィルタ':{min:20,max:20000,step:10,value:1800,unit:'Hz'},
+    'ノッチフィルタ':{min:20,max:20000,step:10,value:1000,unit:'Hz'},
+    'リバーブ':{min:0,max:100,step:1,value:25,unit:'%'},
+    'コーラス':{min:0,max:100,step:1,value:30,unit:'%'},
+    'フランジャー':{min:0,max:100,step:1,value:25,unit:'%'},
+    'フェイザー':{min:0,max:100,step:1,value:35,unit:'%'},
+    'ディストーション':{min:0,max:100,step:1,value:20,unit:'%'},
+    'オーバードライブ':{min:0,max:100,step:1,value:20,unit:'%'},
+    'サイドチェイン':{min:0,max:100,step:1,value:35,unit:'%'},
+    'ピッチシフト':{min:-12,max:12,step:.1,value:0,unit:'半音'},
+    'タイムストレッチ':{min:.25,max:4,step:.01,value:1,unit:'倍'},
+    'ステレオ幅':{min:0,max:200,step:1,value:100,unit:'%'},
+    '左右反転':{min:0,max:1,step:1,value:1,unit:''},
+    '音量':{min:0,max:200,step:1,value:100,unit:'%'},
+    '音量（dB）':{min:-60,max:12,step:.1,value:0,unit:'dB'},
+    'パン':{min:-100,max:100,step:1,value:0,unit:''},
+    'ラウドネス':{min:-24,max:0,step:.1,value:-14,unit:'LUFS'},
+    'ゲート':{min:-80,max:0,step:1,value:-45,unit:'dB'},
+    'エキスパンダー':{min:0,max:100,step:1,value:35,unit:'%'},
+    'デノイズ':{min:0,max:100,step:1,value:40,unit:'%'},
+    'ディエッサー':{min:0,max:100,step:1,value:35,unit:'%'},
+    'エンハンサー':{min:0,max:100,step:1,value:25,unit:'%'},
+    'ビットクラッシャー':{min:1,max:16,step:1,value:8,unit:'bit'},
+    'サンプルレート変換':{min:1000,max:48000,step:100,value:12000,unit:'Hz'},
+    '逆位相':{min:0,max:1,step:1,value:1,unit:''},
+    'チャンネルミキサー':{min:0,max:200,step:1,value:100,unit:'%'},
+    'ボイスチェンジャー':{min:-12,max:12,step:.1,value:0,unit:'半音'},
+    'フォルマント':{min:-12,max:12,step:.1,value:0,unit:''},
+    'ノーマライズ':{min:-12,max:0,step:.1,value:-1,unit:'dB'}
+  };
   const videoNames = [
-    'ぼかし','モザイク','セピア','グレースケール','色相','明るさ','コントラスト',
-    '彩度','反転','シャープ','ドロップシャドウ','縁取り','フェード','拡大縮小',
-    '揺れ','モーションブラー','グロー','色温度','RGBずれ','ノイズ','クロマキー'
+  "画面内に収まるように拡大縮小",
+  "背景画像",
+  "境界ぼかし",
+  "注目カメラ",
+  "カメラ位置",
+  "回り込みカメラ",
+  "中心位置",
+  "クロマキー",
+  "色収差",
+  "円形配置",
+  "複製して反転",
+  "砕け散る",
+  "斜めクリッピング",
+  "クリッピング",
+  "方向ブラー",
+  "ディスプレイスメントマップ",
+  "遅延エフェクトを描画",
+  "描画位置",
+  "露光調整",
+  "背景塗りつぶし",
+  "前景塗りつぶし",
+  "枠線",
+  "ガンマ補正",
+  "ぼかし",
+  "グラデーション",
+  "網点境界ぼかし",
+  "網点",
+  "網点縁取り",
+  "網点影",
+  "ハイライトとシャドー",
+  "網点影（内側）",
+  "影（内側）",
+  "境界ぼかしを解除しながら登場退場",
+  "砕け散りながら登場退場",
+  "フェードイン・アウト",
+  "ぼかしを解除しながら登場退場",
+  "起き上がりながら登場退場",
+  "跳ねながら登場退場",
+  "モザイクを解除しながら登場退場",
+  "移動しながら登場退場",
+  "画面外から登場退場",
+  "領域外から登場退場",
+  "回転しながら登場退場",
+  "傾斜変形しながら登場退場",
+  "場面切り替え（ルール画像）",
+  "拡大縮小しながら登場退場",
+  "色反転",
+  "跳ねる",
+  "線形色変換",
+  "余白追加",
+  "図形切り抜き",
+  "メッシュ変形",
+  "単色化",
+  "抽象化",
+  "モザイク",
+  "モーショントラッキング",
+  "ノイズ色ずれ",
+  "ノイズ歪み",
+  "ノイズ",
+  "不透明度",
+  "縁取り",
+  "描画位置（極座標）",
+  "極座標変換",
+  "減色",
+  "放射ブラー",
+  "放射光",
+  "ランダム配置",
+  "ランダム移動",
+  "ランダム透過",
+  "ランダム回転",
+  "ランダム傾斜変形",
+  "ランダム拡大縮小",
+  "反復移動",
+  "反復透過",
+  "反復回転",
+  "反復傾斜変形",
+  "反復拡大縮小",
+  "3D回転",
+  "角丸め",
+  "セピア",
+  "影",
+  "シャープ化",
+  "プレビュー時にのみ表示",
+  "傾斜変形",
+  "画像の貼り付け",
+  "敷き詰め",
+  "色味調整",
+  "極座標変換（描画位置）",
+  "拡大縮小",
+  "色相",
+  "グレースケール",
+  "明るさ",
+  "コントラスト",
+  "彩度",
+  "反転",
+  "ドロップシャドウ",
+  "フェード",
+  "揺れ",
+  "モーションブラー",
+  "グロー",
+  "色温度",
+  "RGBずれ",
+  "シャープ",
+  "クロマキー"
+];
+  const videoGroups = [
+    {label:'アニメーション',names:['跳ねる','波打ち','ランダム移動','ランダム透過','ランダム回転','ランダム傾斜変形','ランダム拡大縮小','反復移動','反復透過','反復回転','反復傾斜変形','反復拡大縮小','砕け散る','モーショントラッキング']},
+    {label:'カメラ',names:['注目カメラ','カメラ位置','回り込みカメラ','中心位置']},
+    {label:'加工',names:['ぼかし','境界ぼかし','方向ブラー','放射ブラー','モザイク','セピア','グレースケール','色相','明るさ','コントラスト','彩度','シャープ化','シャープ','露光調整','ガンマ補正','減色','ノイズ','ノイズ色ずれ','ノイズ歪み','色収差','色反転','単色化','色味調整','ハイライトとシャドー','網点','抽象化','ディスプレイスメントマップ','メッシュ変形','線形色変換']},
+    {label:'合成・切り抜き',names:['クロマキー','クリッピング','斜めクリッピング','図形切り抜き','場面切り替え（ルール画像）']},
+    {label:'装飾',names:['縁取り','影','影（内側）','網点影','網点影（内側）','網点縁取り','枠線','グラデーション','放射光','グロー','背景塗りつぶし','前景塗りつぶし']},
+    {label:'登場・退場',names:['フェードイン・アウト','ぼかしを解除しながら登場退場','境界ぼかしを解除しながら登場退場','モザイクを解除しながら登場退場','移動しながら登場退場','画面外から登場退場','領域外から登場退場','回転しながら登場退場','拡大縮小しながら登場退場','傾斜変形しながら登場退場','跳ねながら登場退場','起き上がりながら登場退場','砕け散りながら登場退場']},
+    {label:'配置',names:['円形配置','ランダム配置','複製して反転','敷き詰め','画像の貼り付け','余白追加']},
+    {label:'描画',names:['描画位置','描画位置（極座標）','極座標変換','極座標変換（描画位置）','拡大縮小','3D回転','不透明度','角丸め','傾斜変形','色反転','画面内に収まるように拡大縮小']},
+    {label:'その他',names:['背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ','ドロップシャドウ','フェード','揺れ']}
   ];
+  const audioNames=[
+    'エコー','ディレイ','フェードイン','フェードアウト','コンプレッサー','リミッター','ノイズ除去',
+    'ローパスフィルタ','ハイパスフィルタ','イコライザー','ローシェルフフィルタ','ハイシェルフフィルタ',
+    'バンドパスフィルタ','ノッチフィルタ','リバーブ','コーラス','フランジャー','フェイザー',
+    'ディストーション','オーバードライブ','サイドチェイン','ピッチシフト','タイムストレッチ',
+    'ステレオ幅','左右反転','音量','音量（dB）','パン','ラウドネス','ゲート','エキスパンダー',
+    'デノイズ','ディエッサー','エンハンサー','ビットクラッシャー','サンプルレート変換',
+    '逆位相','チャンネルミキサー','ボイスチェンジャー','フォルマント','ノーマライズ'
+  ];
+  if(Array.isArray(FX_AUDIO))FX_AUDIO.splice(0,FX_AUDIO.length,...audioNames);
   if (Array.isArray(FX_VIDEO)) FX_VIDEO.splice(0,FX_VIDEO.length,...videoNames);
 
   function pointEase(a,u) {
@@ -113,7 +278,7 @@
       const empty=document.createElement('div');empty.className='muted tiny';empty.textContent='適用中のエフェクトはありません';wrap.append(empty);return wrap;
     }
     effects.forEach((fx,index)=>{
-      const def=effectDefs[fx.name]||{min:0,max:200,step:1,value:50,unit:''};
+      const def=(kind==='audio'?audioEffectDefs:effectDefs)[fx.name]||{min:0,max:200,step:1,value:50,unit:''};
       if(fx.enabled===undefined)fx.enabled=true;
       const card=document.createElement('div');card.className='fx-card mm-effect-card';
       const head=document.createElement('div');head.className='fx-title';
@@ -272,16 +437,22 @@
       const names=kind==='video'?videoNames:FX_AUDIO;
       const content=document.createElement('div');
       const search=document.createElement('input');search.placeholder='エフェクトを検索';search.style.width='100%';
+      const category=document.createElement('select');category.style.cssText='width:100%;margin-top:7px;height:30px';
+      [['all','すべて'],...(kind==='video'?videoGroups.map((group,index)=>['g'+index,group.label]):[['audio','音声エフェクト']])].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;category.append(option)});
       const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px';
       const fill=()=>{
         list.innerHTML='';
-        names.filter(name=>name.toLowerCase().includes(search.value.trim().toLowerCase())).forEach(name=>{
+        const selectedGroup=category.value;
+        const visible=kind==='video'&&selectedGroup!=='all'
+          ? (videoGroups[Number(selectedGroup.slice(1))]?.names||[])
+          : names;
+        [...new Set(visible)].filter(name=>names.includes(name)&&name.toLowerCase().includes(search.value.trim().toLowerCase())).forEach(name=>{
           const button=document.createElement('button');button.type='button';button.textContent=name;
           button.onclick=()=>{addEffect(kind,name);closeDialog()};
           list.append(button);
         });
       };
-      search.addEventListener('input',fill);content.append(search,list);fill();
+      search.addEventListener('input',fill);category.addEventListener('change',fill);content.append(search,category,list);fill();
       showDialog(kind==='video'?'映像エフェクトを追加':'音声エフェクトを追加',content,[['閉じる',closeDialog]]);
       search.focus();
     };
