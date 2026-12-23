@@ -344,7 +344,7 @@
     const drawCurve=()=>{
       const c=graph.getContext('2d');if(!c)return;c.clearRect(0,0,graph.width,graph.height);
       c.strokeStyle='rgba(130,150,175,.35)';c.lineWidth=1;c.strokeRect(5,5,graph.width-10,graph.height-10);
-      c.strokeStyle='var(--mm-accent,#4b91d3)';c.lineWidth=2;c.beginPath();
+      c.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--mm-accent').trim()||'#4b91d3';c.lineWidth=2;c.beginPath();
       for(let i=0;i<=80;i++){const x=i/80,y=typeof easeValue==='function'?easeValue(ease.value,x):x;const px=5+x*(graph.width-10),py=graph.height-5-y*(graph.height-10);if(i)c.lineTo(px,py);else c.moveTo(px,py)}
       c.stroke();
     };
