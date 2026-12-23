@@ -133,6 +133,13 @@
     'フォルマント':{min:-12,max:12,step:.1,value:0,unit:''},
     'ノーマライズ':{min:-12,max:0,step:.1,value:-1,unit:'dB'}
   };
+  window.mmGetEffectDefinition = (name,kind='video') => {
+    const source=kind==='audio'?audioEffectDefs:effectDefs;
+    const def=source?.[name]||{min:0,max:200,step:1,value:50,unit:''};
+    return {...def};
+  };
+  window.mmVideoEffectDefinitions=effectDefs;
+  window.mmAudioEffectDefinitions=audioEffectDefs;
   const videoNames = [
   "画面内に収まるように拡大縮小",
   "背景画像",
