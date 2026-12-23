@@ -5,6 +5,13 @@
   const clampN = (value,min,max) => Math.max(min,Math.min(max,Number(value)||0));
   const localTime = (item,time=state.playhead) => clampN(time-Number(item.start||0),0,Math.max(0,Number(item.dur||0)));
   const effectDefs = {
+    '背景塗りつぶし': {min:0,max:100,step:1,value:100,unit:'%'},
+    '前景塗りつぶし': {min:0,max:100,step:1,value:100,unit:'%'},
+    'グラデーション': {min:0,max:100,step:1,value:100,unit:'%'},
+    '背景画像': {min:0,max:100,step:1,value:100,unit:'%'},
+    '画像の貼り付け': {min:0,max:100,step:1,value:100,unit:'%'},
+    '敷き詰め': {min:0,max:100,step:1,value:100,unit:'%'},
+    '複製して反転': {min:0,max:100,step:1,value:100,unit:'%'},
     'ぼかし': {min:0,max:30,step:.1,value:4,unit:'px'},
     'セピア': {min:0,max:100,step:1,value:100,unit:'%'},
     'グレースケール': {min:0,max:100,step:1,value:100,unit:'%'},
