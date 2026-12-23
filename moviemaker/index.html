@@ -70,7 +70,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261224-save1',{cache:'no-store'});
  if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
  const projectCode=await projectResponse.text();
- const backgroundResponse=await fetch('./background-controls.js?v=20261223-bg3',{cache:'no-store'});
+ const backgroundResponse=await fetch('./background-controls.js?v=20261224-bg4',{cache:'no-store'});
  if(!backgroundResponse.ok)throw new Error('背景色設定データの読込に失敗しました ('+backgroundResponse.status+')');
  const backgroundCode=await backgroundResponse.text();
  const previewPerformanceResponse=await fetch('./preview-performance.js?v=20261224-video2',{cache:'no-store'});
