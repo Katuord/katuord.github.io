@@ -42,6 +42,21 @@
   }
   function effectValue(item,fx,time=state.playhead) {
     const fallback = Number(fx?.value ?? effectDefs[fx?.name]?.value ?? 50);
+    const animation = fx?.animation;
+    if (animation?.enabled) {
+      const duration = Math.max(.001,Number(item?.dur)||.001);
+      const startTime = clampN(animation.startTime ?? 0,0,duration);
+      const endTime = clampN(animation.endTime ?? duration,startTime+.001,duration);
+      const from = Number(animation.startValue ?? 0);
+      const to = Number(animation.endValue ?? fallback);
+      const local = localTime(item,time);
+      if (local <= startTime) return from;
+      if (local >= endTime) return to;
+      const u = clampN((local-startTime)/Math.max(.001,endTime-startTime),0,1);
+      let eased=u;
+      try { eased = typeof easeValue==='function' ? easeValue(animation.ease||'linear',u,animation.c1,animation.c2) : u; } catch {}
+      return from+(to-from)*eased;
+    }
     const points = Array.isArray(fx?.points) ? fx.points.slice().sort((a,b)=>Number(a.t)-Number(b.t)) : [];
     if (points.length < 2) return fallback;
     const t = localTime(item,time);
@@ -125,7 +140,12 @@
         if(!owner)return;
         begin();
         const value=clampN(next,def.min,def.max);
-        setEffectAt(owner,fx,state.playhead,value);
+        if(fx.animation?.enabled){
+          fx.animation.endValue=value;
+          fx.value=value;
+        } else {
+          setEffectAt(owner,fx,state.playhead,value);
+        }
         slider.value=String(value);number.value=String(value);
         renderPreview();
       };
@@ -137,6 +157,68 @@
       number.addEventListener('input',()=>edit(Number(number.value)));
       number.addEventListener('change',commit);
       sliderRow.append(slider,number,unit);card.append(sliderRow);
+
+      // YMM4-style effect animation: interpolate one value to another over
+      // a defined interval with its own easing, from clip start to clip end.
+      const animationToggleRow=document.createElement('label');
+      animationToggleRow.className='mm-effect-animation-toggle';
+      const animationToggle=document.createElement('input');
+      animationToggle.type='checkbox';
+      animationToggle.checked=!!fx.animation?.enabled;
+      const animationTitle=document.createElement('span');
+      animationTitle.textContent='時間変化（開始値 → 終了値）';
+      animationToggleRow.append(animationToggle,animationTitle);
+      const animationPanel=document.createElement('div');
+      animationPanel.className='mm-effect-animation-panel';
+      animationPanel.hidden=!animationToggle.checked;
+      const getAnimation=()=>{
+        if(!fx.animation)fx.animation={
+          enabled:true,startTime:0,endTime:Number(owner?.dur)||5,
+          startValue:0,endValue:Number(fx.value??def.value),
+          ease:'easeInOut',c1:[.25,.1],c2:[.25,1]
+        };
+        return fx.animation;
+      };
+      const updateAnimation=(key,value)=>{
+        if(!owner)return;
+        snapshot();
+        const animation=getAnimation();
+        if(key==='startTime')animation.startTime=clampN(value,0,Math.max(0,Number(owner.dur)||0));
+        else if(key==='endTime')animation.endTime=clampN(value,animation.startTime+.001,Number(owner.dur)||9999);
+        else if(key==='startValue')animation.startValue=clampN(value,def.min,def.max);
+        else if(key==='endValue'){animation.endValue=clampN(value,def.min,def.max);fx.value=animation.endValue;number.value=String(animation.endValue);slider.value=String(animation.endValue)}
+        else animation[key]=value;
+        animationToggle.checked=!!animation.enabled;
+        animationPanel.hidden=!animationToggle.checked;
+        renderPreview();
+      };
+      animationToggle.addEventListener('change',()=>{
+        if(!owner)return;
+        snapshot();
+        if(animationToggle.checked)getAnimation().enabled=true;
+        else if(fx.animation)fx.animation.enabled=false;
+        animationPanel.hidden=!animationToggle.checked;
+        renderPreview();
+      });
+      const anim=fx.animation||{startTime:0,endTime:Number(owner?.dur)||5,startValue:0,endValue:Number(fx.value??def.value),ease:'easeInOut'};
+      animationPanel.append(
+        makeNumber('開始時間（秒）',Number(anim.startTime??0),.01,v=>updateAnimation('startTime',v),0,Number(owner?.dur)||9999),
+        makeNumber('終了時間（秒）',Number(anim.endTime??owner?.dur??5),.01,v=>updateAnimation('endTime',v),0,Number(owner?.dur)||9999),
+        makeNumber('開始値',Number(anim.startValue??0),def.step,v=>updateAnimation('startValue',v),def.min,def.max),
+        makeNumber('終了値',Number(anim.endValue??fx.value??def.value),def.step,v=>updateAnimation('endValue',v),def.min,def.max)
+      );
+      const easeWrap=document.createElement('label');easeWrap.className='mm-effect-animation-ease';
+      const easeLabel=document.createElement('span');easeLabel.textContent='イージング';
+      const easeSelect=document.createElement('select');
+      easeList.forEach(e=>{const option=document.createElement('option');option.value=e;option.textContent=easeText[e]||e;easeSelect.append(option)});
+      easeSelect.value=anim.ease||'easeInOut';
+      easeSelect.addEventListener('change',()=>updateAnimation('ease',easeSelect.value));
+      easeWrap.append(easeLabel,easeSelect);animationPanel.append(easeWrap);
+      animationPanel.append(Object.assign(document.createElement('div'),{
+        className:'mm-effect-animation-hint',
+        textContent:'開始時間より前は開始値、終了時間より後は終了値を維持します。間の値はイージングで自動補間します。'
+      }));
+      card.append(animationToggleRow,animationPanel);
 
       if (fx.name==='モーションブラー') {
         const advanced=document.createElement('div');advanced.className='mm-effect-advanced';
@@ -211,10 +293,7 @@
     const target=kind==='video'?item.effects:item.audioEffects;
     const def=effectDefs[name]||{value:50};
     const value=Number(def.value??50);
-    const fx={id:uid(),name,enabled:true,value,points:[
-      {t:0,v:value,ease:'linear',c1:[.25,.1],c2:[.25,1]},
-      {t:Math.max(.001,Number(item.dur)||5),v:value,ease:'linear',c1:[.25,.1],c2:[.25,1]}
-    ]};
+    const fx={id:uid(),name,enabled:true,value};
     if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=4;}
     target.push(fx);
     renderProperties();renderPreview();toast(name+'を追加しました。再生位置ごとに数値キーを設定できます');
@@ -424,6 +503,12 @@
     '.mm-effect-card{padding:8px!important;margin:8px 0!important;border:1px solid var(--mm-border,#555)!important;border-radius:7px!important;background:var(--mm-panel-2,#303135)!important}',
     '.mm-effect-card .fx-title{display:flex!important;align-items:center!important;gap:6px!important}',
     '.mm-effect-card .fx-title strong{flex:1;min-width:0;font-size:12px!important}',
+    '.mm-effect-animation-toggle{display:flex!important;align-items:center!important;gap:7px!important;margin-top:8px!important;font-size:11px!important;cursor:pointer!important}',
+    '.mm-effect-animation-panel{display:grid!important;grid-template-columns:1fr 1fr!important;gap:7px!important;margin-top:7px!important;padding:8px!important;border-left:2px solid var(--mm-accent,#2878c7)!important;background:var(--mm-panel-3,#292a2f)!important;border-radius:4px!important}',
+    '.mm-effect-animation-panel[hidden]{display:none!important}',
+    '.mm-effect-animation-ease{display:flex!important;grid-column:1/-1!important;align-items:center!important;gap:8px!important;font-size:11px!important}',
+    '.mm-effect-animation-ease select{flex:1!important;min-width:0!important;height:28px!important}',
+    '.mm-effect-animation-hint{grid-column:1/-1!important;font-size:10px!important;color:var(--mm-muted,#aaa)!important;line-height:1.5!important}',
     '.mm-effect-slider{display:grid!important;grid-template-columns:minmax(60px,1fr) 76px 22px!important;gap:6px!important;align-items:center!important;margin-top:8px!important}',
     '.mm-effect-slider input[type=range]{width:100%!important;min-width:0!important}',
     '.mm-effect-slider input[type=number],.mm-effect-key-row input{min-width:0!important;width:100%!important;box-sizing:border-box!important}',
