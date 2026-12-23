@@ -34,6 +34,9 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const effectsResponse=await fetch('./effects-animation-fix.js?v=20261223-perf1',{cache:'no-store'});
  if(!effectsResponse.ok)throw new Error('エフェクト修正データの読込に失敗しました ('+effectsResponse.status+')');
  const effectsCode=await effectsResponse.text();
+ const fadeTransformResponse=await fetch('./fade-transform-composition.js?v=20261223-fade1',{cache:'no-store'});
+ if(!fadeTransformResponse.ok)throw new Error('フェード・変形合成データの読込に失敗しました ('+fadeTransformResponse.status+')');
+ const fadeTransformCode=await fadeTransformResponse.text();
  const shapeLayerResponse=await fetch('./shape-layer-full-fix.js?v=20261223-shapes12',{cache:'no-store'});
  if(!shapeLayerResponse.ok)throw new Error('図形・レイヤー修正データの読込に失敗しました ('+shapeLayerResponse.status+')');
  const shapeLayerCode=await shapeLayerResponse.text();
@@ -57,7 +60,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const projectCode=await projectResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+audioEffectsCode+'\n'+communityCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+audioEffectsCode+'\n'+communityCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
