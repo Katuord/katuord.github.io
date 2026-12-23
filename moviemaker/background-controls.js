@@ -71,7 +71,7 @@
   }
 
   function field(labelText, control) {
-    const label = document.createElement('label');
+    const label = document.createElement('div');
     label.className = 'mm-background-effect-field';
     const name = document.createElement('span');
     name.textContent = labelText;
@@ -185,6 +185,37 @@
 
       if (title === '背景塗りつぶし') {
         addColor('color','塗りつぶし色','#202124');
+        addColor('color2','模様の背景色','#30343b');
+        addNumbersForEffect([
+          ['opacity','不透明度',100,0,100,1],
+          ['padding','余白（負の値で縮小）',0,-2000,2000,1],
+          ['patternSpacing','模様の間隔',24,4,256,1],
+          ['patternSize','模様の太さ・大きさ',3,1,128,1],
+          ['patternAngle','模様の角度',0,-180,180,1]
+        ]);
+        controls.append(selectControl(fx,'pattern','塗りパターン',[
+          ['solid','単色'],['linear','線形グラデーション'],['radial','円形グラデーション'],
+          ['stripes','縞模様'],['dots','水玉模様'],['grid','グリッド線'],['image','画像']
+        ],'solid'));
+        controls.append(selectControl(fx,'blendMode','合成モード',[
+          ['source-over','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],
+          ['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],
+          ['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差分'],['exclusion','除外'],
+          ['lighter','加算'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度']
+        ],'source-over'));
+        const bgOnly=document.createElement('label');
+        bgOnly.className='mm-background-only-toggle';
+        const bgOnlyInput=document.createElement('input');
+        bgOnlyInput.type='checkbox';bgOnlyInput.checked=!!fx.backgroundOnly;
+        bgOnlyInput.addEventListener('change',()=>{
+          try{snapshot()}catch{}
+          fx.backgroundOnly=bgOnlyInput.checked;
+          safeRender();saveAfterEdit();
+        });
+        const bgOnlyText=document.createElement('span');bgOnlyText.textContent='背景のみ表示（元の文字・画像を隠す）';
+        bgOnly.append(bgOnlyInput,bgOnlyText);controls.append(bgOnly);
+        controls.append(assetControl(fx,'模様に使う画像（画像パターン時）'));
+        addNumbersForEffect([['patternScale','画像パターン倍率',1,.05,20,.05]]);
       } else if (title === '前景塗りつぶし') {
         addColor('color','前景色','#ffffff');
       } else if (title === 'グラデーション') {
@@ -270,6 +301,7 @@
     '.mm-project-background-control button{height:25px!important;min-width:35px!important;padding:2px 6px!important;font-size:10px!important}',
     '.mm-background-effect-controls{display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:wrap!important;margin-top:8px!important;padding:7px!important;border-top:1px solid var(--mm-border-soft,#555)!important}',
     '.mm-background-effect-field{display:inline-flex!important;align-items:center!important;gap:6px!important;font-size:11px!important;color:var(--mm-text,#ddd)!important}',
+    '.mm-background-only-toggle{display:inline-flex!important;align-items:center!important;gap:6px!important;font-size:11px!important;color:var(--mm-text,#ddd)!important;cursor:pointer!important}',
     '.mm-background-effect-field input[type=number],.mm-background-effect-field select{height:27px!important;max-width:155px!important;min-width:75px!important;padding:3px 6px!important;box-sizing:border-box!important}',
     '@media(max-width:650px){.mm-project-background-control{margin-left:0!important}.mm-background-effect-controls{gap:6px!important}}'
   ].join('\n');
