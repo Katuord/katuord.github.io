@@ -924,14 +924,62 @@
   // Audio FX editing controls remain available, but audio routing is not
   // intercepted here so a filter graph can never silence normal playback.
 
-  // Motion blur is built from a small history of the clip's own rendered frames.
-  // Only clips with the effect are sampled; the foreground frame is rendered once.
+  // Motion blur must be driven by actual movement, not merely by the
+  // presence of an enabled effect. Still images with a static transform are
+  // excluded; video clips are checked by comparing adjacent rendered frames.
   const oldRenderPreview=renderPreview;
-  let mmTrailCanvas=null,mmTrailContext=null,mmCurrentCanvas=null,mmCurrentContext=null,mmMotionBusy=false;
-  let mmLastPlaybackPreviewAt=0;
-  renderPreview=function(...args) {
-    // Keep the editor responsive on low-power devices. Playback timing stays
-    // exact; only the live preview is capped at 30 fps. Paused edits remain instant.
+  let mmTrailCanvas=null,mmTrailContext=null,mmCurrentCanvas=null,mmCurrentContext=null;
+  let mmSampleCanvas=null,mmSampleContext=null,mmMotionBusy=false,mmLastPlaybackPreviewAt=0;
+  let mmPixelCompareWarned=false;
+
+  function motionSignature(item,time){
+    const transform=itemPreviewTransform(item,state.items,time)||{};
+    const width=Number(currentValue(item,'width',time)??item.width??0);
+    const height=Number(currentValue(item,'height',time)??item.height??0);
+    return {
+      x:Number(transform.x)||0,y:Number(transform.y)||0,
+      rotation:Number(transform.rotation)||0,scale:Number(transform.scale??1),
+      width:Number.isFinite(width)?width:0,height:Number.isFinite(height)?height:0
+    };
+  }
+  function transformMoves(item,time,trailDuration){
+    const beforeTime=Math.max(Number(item.start||0),time-trailDuration);
+    if(time-beforeTime<1/Math.max(1,Number(state.fps)||30)*.5)return false;
+    try{
+      const a=motionSignature(item,beforeTime),b=motionSignature(item,time);
+      return Math.abs(a.x-b.x)>.35 ||
+        Math.abs(a.y-b.y)>.35 ||
+        Math.abs(a.rotation-b.rotation)>.0015 ||
+        Math.abs(a.scale-b.scale)>.0015 ||
+        Math.abs(a.width-b.width)>.5 ||
+        Math.abs(a.height-b.height)>.5;
+    }catch(error){
+      console.warn('Motion blur transform check failed',error);return false;
+    }
+  }
+  function videoFrameMoves(previous,current){
+    if(!previous||!current)return false;
+    try{
+      const w=40,h=23;
+      const a=document.createElement('canvas'),b=document.createElement('canvas');
+      a.width=b.width=w;a.height=b.height=h;
+      const ac=a.getContext('2d',{willReadFrequently:true}),bc=b.getContext('2d',{willReadFrequently:true});
+      ac.drawImage(previous,0,0,w,h);bc.drawImage(current,0,0,w,h);
+      const pa=ac.getImageData(0,0,w,h).data,pb=bc.getImageData(0,0,w,h).data;
+      let total=0,changed=0;
+      for(let i=0;i<pa.length;i+=4){
+        const d=(Math.abs(pa[i]-pb[i])+Math.abs(pa[i+1]-pb[i+1])+Math.abs(pa[i+2]-pb[i+2]))/3;
+        total+=d;if(d>18)changed++;
+      }
+      const pixels=w*h,mean=total/pixels,ratio=changed/pixels;
+      return mean>2.1&&ratio>.008;
+    }catch(error){
+      if(!mmPixelCompareWarned){mmPixelCompareWarned=true;console.warn('Motion blur frame comparison unavailable; stationary video frames will not be blurred',error)}
+      return false;
+    }
+  }
+
+  renderPreview=function(...args){
     if(playing){
       const now=performance.now();
       if(now-mmLastPlaybackPreviewAt<1000/30)return;
@@ -939,59 +987,80 @@
     }
     if(mmMotionBusy)return oldRenderPreview.apply(this,args);
     const playhead=Number(state.playhead||0);
-    const blurItems=state.items.filter(item=>
-      !item.hidden && (item.scene||'メイン')===state.scene &&
-      playhead>=Number(item.start||0) && playhead<=Number(item.start||0)+Number(item.dur||0) &&
+    const candidates=state.items.filter(item=>
+      !item.hidden&&(item.scene||'メイン')===state.scene&&
+      playhead>=Number(item.start||0)&&playhead<=Number(item.start||0)+Number(item.dur||0)&&
       (item.effects||[]).some(fx=>fx.name==='モーションブラー'&&fx.enabled!==false&&effectValue(item,fx,playhead)>0)
     );
-    if(!blurItems.length || playhead<=0.001)return oldRenderPreview.apply(this,args);
+    if(!candidates.length||playhead<=0.001)return oldRenderPreview.apply(this,args);
+
+    const trailDuration=Math.max(.03,Math.min(.6,...candidates.map(item=>
+      Number((item.effects||[]).find(fx=>fx.name==='モーションブラー'&&fx.enabled!==false)?.trailDuration)||.18
+    )));
+    const moving=candidates.filter(item=>transformMoves(item,playhead,trailDuration));
+    const videoCandidates=candidates.filter(item=>item.type==='video');
+    if(!moving.length&&!videoCandidates.length)return oldRenderPreview.apply(this,args);
+
     mmMotionBusy=true;
     const original={playhead:state.playhead,projectColor:state.projectColor,selected:state.selected.slice()};
     const hidden=state.items.map(item=>[item,item.hidden]);
-    try {
+    try{
       if(!mmTrailCanvas)mmTrailCanvas=document.createElement('canvas');
       if(!mmCurrentCanvas)mmCurrentCanvas=document.createElement('canvas');
-      if(mmTrailCanvas.width!==canvas.width||mmTrailCanvas.height!==canvas.height){mmTrailCanvas.width=canvas.width;mmTrailCanvas.height=canvas.height;}
-      if(mmCurrentCanvas.width!==canvas.width||mmCurrentCanvas.height!==canvas.height){mmCurrentCanvas.width=canvas.width;mmCurrentCanvas.height=canvas.height;}
+      if(!mmSampleCanvas)mmSampleCanvas=document.createElement('canvas');
+      for(const target of [mmTrailCanvas,mmCurrentCanvas,mmSampleCanvas]){
+        if(target.width!==canvas.width||target.height!==canvas.height){target.width=canvas.width;target.height=canvas.height}
+      }
       mmTrailContext=mmTrailCanvas.getContext('2d');
       mmCurrentContext=mmCurrentCanvas.getContext('2d');
+      mmSampleContext=mmSampleCanvas.getContext('2d');
       mmTrailContext.clearRect(0,0,canvas.width,canvas.height);
-      const selectedIds=new Set(blurItems.map(item=>item.id));
+      const selectedIds=new Set(candidates.map(item=>item.id));
       state.selected=[];
-      state.items.forEach(item=>{if(!selectedIds.has(item.id))item.hidden=true;});
+      state.items.forEach(item=>{if(!selectedIds.has(item.id))item.hidden=true});
       state.projectColor='rgba(0,0,0,0)';
-      const requestedSamples=Math.max(2,Math.min(6,...blurItems.map(item=>Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.samples)||3))));
-      const samples=Math.min(playing?2:3,requestedSamples);
-      const trailDuration=Math.max(.03,Math.min(.6,...blurItems.map(item=>Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.trailDuration)||.18)));
+
+      const requested=Math.max(2,Math.min(6,...candidates.map(item=>
+        Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー'&&fx.enabled!==false)?.samples)||3)
+      )));
+      const samples=Math.min(playing?2:3,requested);
+      mmSampleContext.clearRect(0,0,canvas.width,canvas.height);
       for(let step=samples;step>=1;step--){
         state.playhead=Math.max(0,playhead-trailDuration*step/samples);
         oldRenderPreview();
-        const strength=blurItems.reduce((sum,item)=>{
+        if(step===1)mmSampleContext.drawImage(canvas,0,0);
+        const strength=candidates.reduce((sum,item)=>{
           const fx=(item.effects||[]).find(fx=>fx.name==='モーションブラー'&&fx.enabled!==false);
           return sum+Math.min(1,effectValue(item,fx,playhead)/100);
-        },0)/Math.max(1,blurItems.length);
+        },0)/Math.max(1,candidates.length);
         mmTrailContext.globalAlpha=strength*.28*(1-step/(samples+1));
         mmTrailContext.drawImage(canvas,0,0);
       }
       mmTrailContext.globalAlpha=1;
-      hidden.forEach(([item,value])=>{item.hidden=value;});
+
+      hidden.forEach(([item,value])=>{item.hidden=value});
       state.playhead=original.playhead;state.projectColor=original.projectColor;state.selected=original.selected;
       oldRenderPreview.apply(this,args);
       mmCurrentContext.clearRect(0,0,canvas.width,canvas.height);
       mmCurrentContext.drawImage(canvas,0,0);
+
+      // A video is a motion-blur candidate only when its actual image content
+      // changes between the previous sample and the current frame.
+      const movingVideo=videoCandidates.length>0&&videoFrameMoves(mmSampleCanvas,mmCurrentCanvas);
+      if(!moving.length&&!movingVideo)return;
+
       pctx.clearRect(0,0,canvas.width,canvas.height);
       pctx.drawImage(mmTrailCanvas,0,0);
       pctx.drawImage(mmCurrentCanvas,0,0);
-    } catch(error) {
+    }catch(error){
       console.warn('Motion blur render fallback',error);
-      hidden.forEach(([item,value])=>{item.hidden=value;});
+      hidden.forEach(([item,value])=>{item.hidden=value});
       state.playhead=original.playhead;state.projectColor=original.projectColor;state.selected=original.selected;
       oldRenderPreview.apply(this,args);
-    } finally {
+    }finally{
       mmMotionBusy=false;
     }
   };
-
   function transitionSettings(item) {
     const section=document.createElement('details');section.className='prop-section mm-transition-section';section.open=true;
     const summary=document.createElement('summary');summary.textContent='登場・退場';section.append(summary);
