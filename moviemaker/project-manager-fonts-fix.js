@@ -449,6 +449,7 @@
 
   // Correct text drawing and expose style controls in addition to the font menu.
   const requestedCanvasFonts=new Set();
+  const textLayoutCache=new WeakMap();
   drawTextObject=function(ctx,it,boxW,boxH){
     const txt=String(it.text??it.title??'');
     if(!txt.length)return;
@@ -465,22 +466,29 @@
       requestedCanvasFonts.add(fontSpec);
       ensureGoogleFont(family)
         .then(()=>document.fonts.load(fontSpec,txt))
-        .then(()=>requestAnimationFrame(()=>{try{renderPreview()}catch{}}))
+        .then(()=>{textLayoutCache.delete(it);return requestAnimationFrame(()=>{try{renderPreview()}catch{}})})
         .catch(()=>{});
     }
     ctx.lineJoin='round';
-    const maxWidth=Math.max(1,Number(boxW)||1),lineHeight=size*clamp(Number(it.lineHeight)||1.22,.8,2.5);
-    const lines=[];
-    for(const sourceLine of txt.split('\n')){
-      let line='';
-      for(const ch of sourceLine){
-        const test=line+ch;
-        if(line&&ctx.measureText(test).width>maxWidth){lines.push(line);line=ch}else line=test;
+    const maxWidth=Math.max(1,Number(boxW)||1),maxHeight=Math.max(1,Number(boxH)||1);
+    const lineHeight=size*clamp(Number(it.lineHeight)||1.22,.8,2.5);
+    const cacheKey=[txt,fontSpec,maxWidth,maxHeight,lineHeight].join('|');
+    let layout=textLayoutCache.get(it);
+    if(!layout||layout.key!==cacheKey){
+      const lines=[];
+      for(const sourceLine of txt.split('\n')){
+        let line='';
+        for(const ch of sourceLine){
+          const test=line+ch;
+          if(line&&ctx.measureText(test).width>maxWidth){lines.push(line);line=ch}else line=test;
+        }
+        lines.push(line);
       }
-      lines.push(line);
+      const visible=lines.slice(0,Math.max(1,Math.floor(maxHeight/lineHeight)));
+      layout={key:cacheKey,visible,startY:-(visible.length-1)*lineHeight/2};
+      textLayoutCache.set(it,layout);
     }
-    const visible=lines.slice(0,Math.max(1,Math.floor((Number(boxH)||1)/lineHeight)));
-    const startY=-(visible.length-1)*lineHeight/2;
+    const visible=layout.visible,startY=layout.startY;
     const x=ctx.textAlign==='left'?-maxWidth/2:ctx.textAlign==='right'?maxWidth/2:0;
     visible.forEach((line,i)=>{
       const y=startY+i*lineHeight;
