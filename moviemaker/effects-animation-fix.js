@@ -29,6 +29,41 @@
   };
   const easeList = Array.isArray(EASES) ? EASES : ['linear','easeIn','easeOut','easeInOut'];
   const easeText = typeof EASE_LABELS === 'object' ? EASE_LABELS : {};
+  const ymmEaseNames=['Linear'];
+  ['Sine','Quad','Cubic','Quart','Quint','Expo','Circ','Back','Elastic','Bounce'].forEach(curve=>{
+    ['In','Out','InOut','OutIn'].forEach(direction=>ymmEaseNames.push('ease'+direction+curve));
+  });
+  ymmEaseNames.forEach(name=>{
+    if(!easeList.includes(name))easeList.push(name);
+    if(EASES&&!EASES.includes(name))EASES.push(name);
+    if(!easeText[name])easeText[name]=name==='Linear'?'直線':name.replace(/^ease/,'').replace(/(InOut|OutIn|In|Out)/,'$1 · ');
+  });
+  const originalEaseValueForEffects=easeValue;
+  easeValue=function(name,t,c1,c2){
+    t=clampN(t,0,1);
+    if(name==='Linear')return t;
+    const match=String(name||'').match(/^ease(InOut|OutIn|In|Out)(Sine|Quad|Cubic|Quart|Quint|Expo|Circ|Back|Elastic|Bounce)$/);
+    if(!match)return originalEaseValueForEffects(name,t,c1,c2);
+    const direction=match[1],curve=match[2];
+    const easeIn=x=>{
+      if(curve==='Sine')return 1-Math.cos(x*Math.PI/2);
+      if(curve==='Quad')return x*x;
+      if(curve==='Cubic')return x*x*x;
+      if(curve==='Quart')return x*x*x*x;
+      if(curve==='Quint')return x*x*x*x*x;
+      if(curve==='Expo')return x===0?0:Math.pow(2,10*x-10);
+      if(curve==='Circ')return 1-Math.sqrt(1-x*x);
+      if(curve==='Back')return 2.70158*x*x*x-1.70158*x*x;
+      if(curve==='Elastic')return x===0?0:x===1?1:-Math.pow(2,10*x-10)*Math.sin((x*10-10.75)*(2*Math.PI/3));
+      if(curve==='Bounce'){const out=y=>{const n=7.5625,d=2.75;if(y<1/d)return n*y*y;if(y<2/d)return n*(y-=1.5/d)*y+.75;if(y<2.5/d)return n*(y-=2.25/d)*y+.9375;return n*(y-=2.625/d)*y+.984375};return 1-out(1-x);}
+      return x;
+    };
+    const easeOut=x=>1-easeIn(1-x);
+    if(direction==='In')return easeIn(t);
+    if(direction==='Out')return easeOut(t);
+    if(direction==='InOut')return t<.5?easeIn(t*2)/2:.5+easeOut((t-.5)*2)/2;
+    return t<.5?easeOut(t*2)/2:.5+easeIn((t-.5)*2)/2;
+  };
   const audioEffectDefs = {
     'エコー':{min:0,max:100,step:1,value:35,unit:'%'},
     'ディレイ':{min:0,max:1000,step:1,value:250,unit:'ms'},
@@ -309,8 +344,10 @@
         if(fx.animation?.enabled){
           fx.animation.endValue=value;
           fx.value=value;
-        } else {
+        } else if(Array.isArray(fx.points)&&fx.points.length>=2) {
           setEffectAt(owner,fx,state.playhead,value);
+        } else {
+          fx.value=value;
         }
         slider.value=String(value);number.value=String(value);
         renderPreview();
