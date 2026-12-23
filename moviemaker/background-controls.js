@@ -144,6 +144,25 @@
     return field(labelText, input);
   }
 
+  function selectControl(fx,key,labelText,choices,fallback) {
+    const select=document.createElement('select');
+    choices.forEach(([value,label])=>{
+      const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);
+    });
+    select.value=String(fx[key]??fallback??choices[0]?.[0]??'');
+    select.addEventListener('change',()=>{
+      try{snapshot()}catch{}
+      fx[key]=select.value;
+      safeRender();saveAfterEdit();
+    });
+    return field(labelText,select);
+  }
+  function addNumbers(controls,fx,definitions) {
+    definitions.forEach(([key,label,fallback,min,max,step])=>{
+      controls.append(numberControl(fx,key,label,fallback,min,max,step));
+    });
+  }
+
   function addInlineEffectControls(body, owner) {
     if (!body || !owner) return;
     const queues = new Map();
@@ -156,41 +175,72 @@
       if (card.querySelector('.mm-background-effect-controls')) return;
       const title = card.querySelector('.fx-title strong')?.textContent?.trim();
       if (!title) return;
-      const queue = queues.get(title);
-      const fx = queue?.shift();
+      const fx = queues.get(title)?.shift();
       if (!fx) return;
       const controls = document.createElement('div');
       controls.className = 'mm-background-effect-controls';
-      let added = false;
+      const addColor = (key,label,fallback) => controls.append(colorControl(fx,key,label,fallback,owner));
+      const addNumbersForEffect = definitions => addNumbers(controls,fx,definitions);
+      const directions=[['left','左'],['right','右'],['top','上'],['bottom','下']];
 
       if (title === '背景塗りつぶし') {
-        controls.append(colorControl(fx, 'color', '塗りつぶし色', '#202124', owner));
-        added = true;
+        addColor('color','塗りつぶし色','#202124');
       } else if (title === '前景塗りつぶし') {
-        controls.append(colorControl(fx, 'color', '前景色', '#ffffff', owner));
-        added = true;
+        addColor('color','前景色','#ffffff');
       } else if (title === 'グラデーション') {
-        controls.append(
-          colorControl(fx, 'colorA', '開始色', '#ff4b6e', owner),
-          colorControl(fx, 'colorB', '終了色', '#3b8cff', owner)
-        );
-        added = true;
+        addColor('colorA','開始色','#ff4b6e');
+        addColor('colorB','終了色','#3b8cff');
       } else if (['網点','漫画（スクリーントーン）','網点影','網点影（内側）','網点縁取り'].includes(title)) {
-        controls.append(colorControl(fx, 'color', 'ドット色', '#111111', owner));
-        added = true;
+        addColor('color','ドット色','#111111');
       } else if (['パーティクル','粒子化','粒子化しながら登場退場','放射光','ハロ','グロー'].includes(title)) {
-        controls.append(colorControl(fx, 'color', '色', '#ffffff', owner));
-        added = true;
-      } else if (['背景画像','画像の貼り付け','敷き詰め','複製して反転'].includes(title)) {
-        controls.append(assetControl(fx, '使用する素材'));
-        if (title === '背景画像') controls.append(colorControl(fx, 'color', '素材がない場合の背景色', '#202124', owner));
-        if (title === '画像の貼り付け' || title === '敷き詰め') {
-          controls.append(numberControl(fx, 'scale', 'サイズ倍率', 1, .05, 10, .05));
-        }
-        if (title === '敷き詰め') controls.append(numberControl(fx, 'spacing', '間隔', 0, 0, 200, 1));
-        added = true;
+        addColor('color','色','#ffffff');
       }
-      if (added) card.append(controls);
+
+      if (['背景画像','画像の貼り付け','敷き詰め','複製して反転'].includes(title)) {
+        controls.append(assetControl(fx,'使用する素材'));
+        if(title==='背景画像')addColor('color','素材がない場合の背景色','#202124');
+        if(title==='画像の貼り付け'||title==='敷き詰め'){
+          addNumbersForEffect([['scale','サイズ倍率',1,.05,10,.05]]);
+        }
+        if(title==='画像の貼り付け'||title==='複製して反転'){
+          addNumbersForEffect([['offsetX','X位置',0,-4000,4000,1],['offsetY','Y位置',0,-4000,4000,1]]);
+        }
+        if(title==='敷き詰め'){
+          addNumbersForEffect([['spacing','間隔',0,0,200,1]]);
+        }
+      } else if(title==='注目カメラ') {
+        addNumbersForEffect([['zoom','ズーム倍率',1.5,.1,8,.05],['targetX','注目位置X',0,-4000,4000,1],['targetY','注目位置Y',0,-4000,4000,1]]);
+      } else if(title==='中心位置') {
+        addNumbersForEffect([['targetX','中心位置X',0,-4000,4000,1],['targetY','中心位置Y',0,-4000,4000,1]]);
+      } else if(title==='円形配置') {
+        addNumbersForEffect([['radius','半径',180,0,3000,1],['angle','開始角度',0,-3600,3600,1],['speed','回転速度',0,-360,360,.1]]);
+      } else if(title==='描画位置') {
+        addNumbersForEffect([['offsetX','X位置',0,-4000,4000,1],['offsetY','Y位置',0,-4000,4000,1]]);
+      } else if(['描画位置（極座標）','極座標変換（描画位置）'].includes(title)) {
+        addNumbersForEffect([['angle','角度',0,-3600,3600,1],['radius','半径',180,0,3000,1]]);
+      } else if(title==='極座標変換') {
+        addNumbersForEffect([['angle','変換角度',0,-3600,3600,1],['strength','変換強度',50,0,100,1]]);
+      } else if(['クリッピング','斜めクリッピング','場面切り替え（ルール画像）'].includes(title)) {
+        addNumbersForEffect([
+          [title==='場面切り替え（ルール画像）'?'transitionProgress':'clipPercent','表示量（%）',100,0,100,1],
+          ['softness','境界の柔らかさ',0,0,100,1]
+        ]);
+        controls.append(selectControl(fx,'direction','方向',directions,'left'));
+        if(title==='斜めクリッピング')addNumbersForEffect([['clipAngle','斜め角度',35,-89,89,1]]);
+      } else if(title==='画面内に収まるように拡大縮小') {
+        addNumbersForEffect([['margin','余白',24,0,500,1]]);
+      } else if(title==='余白追加') {
+        addNumbersForEffect([['padding','余白',40,0,1000,1]]);
+      } else if(['メッシュ変形','ディスプレイスメントマップ'].includes(title)) {
+        addNumbersForEffect([['amplitude','変形の強さ',20,0,300,1],['frequency','細かさ',4,.1,24,.1],['phase','位相',0,-3600,3600,1]]);
+      } else if(title==='モーショントラッキング') {
+        addNumbersForEffect([['targetX','追従位置X',0,-4000,4000,1],['targetY','追従位置Y',0,-4000,4000,1]]);
+      } else if(title==='ランダム配置') {
+        addNumbersForEffect([['radius','移動範囲',120,0,2000,1],['seed','乱数シード',1,0,999999,1]]);
+      } else if(title==='シャープ化') {
+        addNumbersForEffect([['amount','シャープ強度',50,0,100,1]]);
+      }
+      if(controls.childElementCount)card.append(controls);
     });
   }
 
