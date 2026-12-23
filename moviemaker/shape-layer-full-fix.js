@@ -188,7 +188,7 @@
         const c=icon.getContext('2d');c.translate(30,21);c.fillStyle='#4b91d3';c.strokeStyle='#d9e9ff';c.lineWidth=1.6;
         drawShapePath(c,{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:30,innerRadius:.45},-18,-14,36,28,8);c.fill();c.stroke();
         button.addEventListener('click',()=>{
-          addItem('shape',{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:28,innerRadius:.45,fill:'#3e9a85',stroke:'#ffffff',strokeWidth:5,title:label,width:700,height:420});
+          addItem('shape',{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:28,innerRadius:.45,fill:'#3e9a85',stroke:'#ffffff',strokeWidth:5,title:label,width:500,height:500});
           closeDialog();
         });
         grid.append(button);
