@@ -733,7 +733,7 @@
     if(!el||el.closest?.('#mmProjectOverlay'))return;
     if(el.closest?.('#propertyBody')&&el.matches?.('input,select')&&el!==$('#mmFontFileInput')){
       if(el.classList.contains('mm-font-select'))return;
-      if(el.type==='color'||el.type==='range'||el.type==='number'||el.type==='text'){
+      if(el.type==='range'||el.type==='number'||el.type==='text'){
         el.dispatchEvent(new Event('change',{bubbles:true}));
         requestAnimationFrame(()=>{try{renderPreview()}catch{}});
       }
