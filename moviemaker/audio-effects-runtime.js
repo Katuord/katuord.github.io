@@ -124,7 +124,7 @@
       }else if(name==='チャンネルミキサー'){
         const g=ctx.createGain();g.gain.value=clamp(v,0,200)/100;connect(g);
       }else if(name==='ノイズ'){
-        makeNoise(ctx,v,nodes,ctx.destination);
+        const mix=ctx.createGain();input.connect(mix);makeNoise(ctx,v,nodes,mix);input=mix;nodes.push(mix);
       }else if(name==='フェードイン'||name==='フェードアウト'){
         // Applied continuously by the playback loop below.
       }else if(name==='ボイスチェンジャー'||name==='フォルマント'){
