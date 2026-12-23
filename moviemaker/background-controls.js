@@ -11,7 +11,7 @@
   };
 
   function syncProjectBackground() {
-    if (!window.state) return;
+    if (typeof state === 'undefined') return;
     const color = hex(state.projectColor, '#1f1f1f');
     const stage = $('.stage-wrap');
     const canvas = $('#previewCanvas');
@@ -42,12 +42,12 @@
     input.addEventListener('focus', begin);
     input.addEventListener('input', () => {
       begin();
-      if (window.state) state.projectColor = input.value;
+      state.projectColor = input.value;
       syncProjectBackground();
       safeRender();
     });
     input.addEventListener('change', () => {
-      if (window.state) state.projectColor = input.value;
+      state.projectColor = input.value;
       started = false;
       syncProjectBackground();
       safeRender();
@@ -59,7 +59,7 @@
     reset.title = '標準の背景色に戻す';
     reset.addEventListener('click', () => {
       try { snapshot(); } catch {}
-      if (window.state) state.projectColor = '#1f1f1f';
+      state.projectColor = '#1f1f1f';
       input.value = '#1f1f1f';
       syncProjectBackground();
       safeRender();
