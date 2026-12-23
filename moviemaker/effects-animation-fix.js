@@ -783,19 +783,19 @@
       else if(fx.name==='シャープ')filters.push('contrast('+(1+clampN(v,0,100)/120)+') saturate(1.04)');
       else if(fx.name==='ドロップシャドウ')filters.push('drop-shadow(0 4px '+clampN(v,0,50)+'px rgba(0,0,0,.75))');
       else if(fx.name==='縁取り')filters.push('drop-shadow(0 0 '+clampN(v,0,40)+'px '+(item.outlineColor||'#ffffff')+')');
-      else if(fx.name==='グロー')filters.push('drop-shadow(0 0 '+clampN(v,0,50)+'px rgba(150,205,255,.95))');
+      else if(fx.name==='グロー'&&!hasNativeRenderer(fx.name))filters.push('drop-shadow(0 0 '+clampN(v,0,50)+'px rgba(150,205,255,.95))');
       else if(fx.name==='色温度')filters.push('sepia('+clampN(v,0,100)/100+') saturate(1.12)');
       else if(fx.name==='RGBずれ'){
         const shift=clampN(v,0,20);
         if(shift>0)filters.push('drop-shadow('+shift+'px 0 rgba(255,30,60,.65)) drop-shadow(-'+shift+'px 0 rgba(0,220,255,.65))');
       }
       else if(fx.name==='モザイク')filters.push('blur('+Math.max(0,v/7)+'px) contrast(1.35)');
-      else if(fx.name==='ノイズ'||fx.name==='ノイズ歪み'||fx.name==='抽象化')filters.push('contrast('+(1+clampN(v,0,100)/260)+')');
+      else if((fx.name==='ノイズ'||fx.name==='ノイズ歪み'||fx.name==='抽象化')&&!hasNativeRenderer(fx.name))filters.push('contrast('+(1+clampN(v,0,100)/260)+')');
       else if(fx.name==='クロマキー')filters.push('saturate('+(1+clampN(v,0,100)/100)+')');
       else if(fx.name==='色収差'||fx.name==='ノイズ色ずれ')filters.push('drop-shadow('+clampN(v,0,20)+'px 0 rgba(255,35,90,.55)) drop-shadow(-'+clampN(v,0,20)+'px 0 rgba(0,210,255,.55))');
       else if(fx.name==='露光調整')filters.push('brightness('+Math.pow(2,(v-50)/25)+')');
       else if(fx.name==='ガンマ補正')filters.push('brightness('+Math.max(.05,v/50)+') contrast('+Math.max(.1,1.3-v/250)+')');
-      else if(fx.name==='減色'||fx.name==='網点'||fx.name==='網点縁取り'||fx.name==='網点影'||fx.name==='網点影（内側）')filters.push('grayscale(.8) contrast('+(1+clampN(v,0,100)/60)+')');
+      else if((fx.name==='減色'||fx.name==='網点'||fx.name==='網点縁取り'||fx.name==='網点影'||fx.name==='網点影（内側）')&&!hasNativeRenderer(fx.name))filters.push('grayscale(.8) contrast('+(1+clampN(v,0,100)/60)+')');
       else if(fx.name==='方向ブラー'||fx.name==='放射ブラー'||fx.name==='境界ぼかし'||fx.name==='境界ぼかしを解除しながら登場退場')filters.push('blur('+clampN(v,0,30)+'px)');
       else if(fx.name==='ハイライトとシャドー')filters.push('brightness('+(.75+clampN(v,0,100)/200)+') contrast(1.12)');
       else if(fx.name==='単色化'||fx.name==='色味調整'||fx.name==='線形色変換')filters.push('sepia('+clampN(v,0,100)/100+') hue-rotate('+(v*1.8)+'deg)');
