@@ -48,13 +48,6 @@
   const durationOf=item=>Math.max(.001,Number(item?.dur)||.001);
   const localTime=(item,time)=>clamp(Number(time??state.playhead)-Number(item?.start||0),0,durationOf(item));
 
-  window.mmGetEffectDefinition = (name,kind='video') => {
-    try {
-      const source=kind==='audio'?audioEffectDefs:effectDefs;
-      const def=source?.[name];
-      return def?{...def}:{min:0,max:200,step:1,value:50,unit:''};
-    } catch { return {min:0,max:200,step:1,value:50,unit:''}; }
-  };
   window.mmEffectEaseChoices = easeNames.slice();
   window.mmGetEffectParameter = (item,fx,key,time=state.playhead) => {
     const base=fx?.[key];
