@@ -176,8 +176,8 @@
       const a=ensureAnimation();a.enabled=toggle.checked;
       panel.hidden=!toggle.checked;root.open=toggle.checked;changed();
     });
-    root.append(panel);
-    host.append(root);
+    // The native effect card already contains the primary value easing UI.
+    // Keep only independent parameter easing controls here to avoid duplicates.
 
     // Existing numeric and color parameters get the same independent easing.
     const excluded=new Set(['id','name','enabled','value','animation','parameterAnimations','points','duration','samples','trailDuration','start','dur']);
@@ -272,12 +272,11 @@
 
   const proxyCache=new WeakMap();
   function proxyItem(item){
-    if(!item||!Array.isArray(item.effects)||typeof Proxy!=='function')return item;
+    if(!item||(!Array.isArray(item.effects)&&!Array.isArray(item.audioEffects))||typeof Proxy!=='function')return item;
+    const source=[...(item.effects||[]),...(item.audioEffects||[])];
     const cached=proxyCache.get(item);
-    const source=item.effects;
     if(cached&&cached.source.length===source.length&&cached.source.every((fx,index)=>fx===source[index]))return cached.proxy;
-    const originals=source.slice();
-    const list=originals.map(fx=>new Proxy(fx,{
+    const makeList=originals=>originals.map(fx=>new Proxy(fx,{
       get(target,key,receiver){
         const raw=Reflect.get(target,key,receiver);
         if(typeof key!=='string'||key==='animation'||key==='parameterAnimations'||key==='points')return raw;
@@ -286,8 +285,13 @@
         return raw;
       }
     }));
-    const proxy=new Proxy(item,{get(target,key,receiver){return key==='effects'?list:Reflect.get(target,key,receiver)}});
-    proxyCache.set(item,{source:originals,proxy});
+    const visual=makeList(item.effects||[]),audio=makeList(item.audioEffects||[]);
+    const proxy=new Proxy(item,{get(target,key,receiver){
+      if(key==='effects')return visual;
+      if(key==='audioEffects')return audio;
+      return Reflect.get(target,key,receiver);
+    }});
+    proxyCache.set(item,{source,proxy});
     return proxy;
   }
   const oldApply=applyCanvasEffects;
