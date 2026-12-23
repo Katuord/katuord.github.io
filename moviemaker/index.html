@@ -16,7 +16,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  let html=await new Response(stream).text();
- const patchResponse=await fetch('./timeline-fix.js?v=20261222-3',{cache:'no-store'});
+ const patchResponse=await fetch('./timeline-fix.js?v=20261223-audio1',{cache:'no-store'});
  if(!patchResponse.ok)throw new Error('タイムライン修正データの読込に失敗しました ('+patchResponse.status+')');
  const patchCode=await patchResponse.text();
  const uiResponse=await fetch('./ymm4-ui-account-friends.js?v=20261222-3',{cache:'no-store'});
