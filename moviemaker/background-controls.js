@@ -184,9 +184,6 @@
       } else if (['背景画像','画像の貼り付け','敷き詰め','複製して反転'].includes(title)) {
         controls.append(assetControl(fx, '使用する素材'));
         if (title === '背景画像') controls.append(colorControl(fx, 'color', '素材がない場合の背景色', '#202124', owner));
-        if (title === '背景画像' || title === '画像の貼り付け' || title === '敷き詰め') {
-          controls.append(numberControl(fx, 'opacity', '不透明度（%）', 100, 0, 100, 1));
-        }
         if (title === '画像の貼り付け' || title === '敷き詰め') {
           controls.append(numberControl(fx, 'scale', 'サイズ倍率', 1, .05, 10, .05));
         }
