@@ -154,6 +154,13 @@
         const shape=shapeForContext.get(this);
         if(!shape){if(native)return native(x,y,w,h,r);return this.rect(x,y,w,h)}
         shapeForContext.delete(this);drawShapePath(this,shape,x,y,w,h,r);
+        // The compact export renderer historically omitted shape strokes.
+        // Draw them here for non-preview contexts so preview and export match.
+        if(this!==pctx&&Number(shape.strokeWidth||0)>0){
+          this.strokeStyle=shape.stroke||'#ffffff';
+          this.lineWidth=Number(shape.strokeWidth)||1;
+          this.stroke();
+        }
       };
       try{Object.defineProperty(ctx,'roundRect',{value:intercepted,writable:true,configurable:true})}
       catch{try{ctx.roundRect=intercepted}catch{}}
