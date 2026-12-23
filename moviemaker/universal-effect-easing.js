@@ -274,8 +274,10 @@
   function proxyItem(item){
     if(!item||!Array.isArray(item.effects)||typeof Proxy!=='function')return item;
     const cached=proxyCache.get(item);
-    if(cached&&cached.list===item.effects)return cached.proxy;
-    const list=item.effects.map(fx=>new Proxy(fx,{
+    const source=item.effects;
+    if(cached&&cached.source.length===source.length&&cached.source.every((fx,index)=>fx===source[index]))return cached.proxy;
+    const originals=source.slice();
+    const list=originals.map(fx=>new Proxy(fx,{
       get(target,key,receiver){
         const raw=Reflect.get(target,key,receiver);
         if(typeof key!=='string'||key==='animation'||key==='parameterAnimations'||key==='points')return raw;
@@ -285,7 +287,7 @@
       }
     }));
     const proxy=new Proxy(item,{get(target,key,receiver){return key==='effects'?list:Reflect.get(target,key,receiver)}});
-    proxyCache.set(item,{list:item.effects,proxy});
+    proxyCache.set(item,{source:originals,proxy});
     return proxy;
   }
   const oldApply=applyCanvasEffects;
