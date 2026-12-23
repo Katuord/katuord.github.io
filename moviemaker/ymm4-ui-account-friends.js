@@ -191,8 +191,12 @@
     const toolbar=document.createElement('div');toolbar.className='mm-ymm-middle-toolbar';
     const selector=document.createElement('select');
     const shapeOnlyProps=new Set(['vertexCount','roundness','strokeWidth']);
-    const availableProps=propKeys.filter(key=>!shapeOnlyProps.has(key)||item.type==='shape');
-    availableProps.forEach(key=>{const option=document.createElement('option');option.value=key;option.textContent=propLabels[key];selector.append(option)});
+    const excludedNumericProps=new Set(['start','dur','layer','sceneIndex','trackIndex','inPoint','outPoint','assetDuration','revision']);
+    const dynamicNumericProps=Object.keys(item).filter(key=>
+      !propKeys.includes(key)&&!excludedNumericProps.has(key)&&typeof item[key]==='number'&&Number.isFinite(item[key])
+    );
+    const availableProps=[...propKeys.filter(key=>!shapeOnlyProps.has(key)||item.type==='shape'),...dynamicNumericProps];
+    availableProps.forEach(key=>{const option=document.createElement('option');option.value=key;option.textContent=propLabels[key]||key;selector.append(option)});
     if(!availableProps.includes(state.selectedProp))state.selectedProp='x';
     selector.value=state.selectedProp||'x';
     selector.onchange=()=>{state.selectedProp=selector.value;renderProperties();renderTimeline()};
