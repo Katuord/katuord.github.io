@@ -17,7 +17,7 @@
       const v=clamp(effectValue(item,fx),0,100)/100;
       if(v<=0)continue;
       if(fx.name==='背景塗りつぶし'){
-        ctx.save();ctx.globalCompositeOperation='destination-over';
+        ctx.save();ctx.globalCompositeOperation='destination-over';ctx.globalAlpha*=v;
         ctx.fillStyle=fx.color||item.backgroundFill||'#202124';
         ctx.fillRect(-w/2,-h/2,w,h);ctx.restore();
       }else if(fx.name==='前景塗りつぶし'){
