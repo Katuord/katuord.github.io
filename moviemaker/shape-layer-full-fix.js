@@ -131,15 +131,32 @@
     }
     return pts;
   }
+  // Rounded polygon geometry shared by every polygonal super-shape.
+  // Roundness is a real corner radius (0 = sharp, 100 = heavily rounded),
+  // measured against the shorter adjacent edge so it scales with the object.
   function tracePoints(ctx,pts,roundness=0){
-    if(!pts.length)return;
-    const cut=Math.min(.44,clampN(roundness,0,100)/100*.42);
-    if(cut<=.001){ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();return}
-    const prev=pts[pts.length-1],first=pts[0];
-    ctx.moveTo(first.x+(prev.x-first.x)*cut,first.y+(prev.y-first.y)*cut);
+    if(!pts||pts.length<3)return;
+    const amount=Math.pow(clampN(roundness,0,100)/100,.9)*.48;
+    if(amount<=.001){
+      ctx.moveTo(pts[0].x,pts[0].y);
+      for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);
+      ctx.closePath();return;
+    }
+    const corners=pts.map((p,i)=>{
+      const prev=pts[(i+pts.length-1)%pts.length],next=pts[(i+1)%pts.length];
+      const lp=Math.hypot(prev.x-p.x,prev.y-p.y),ln=Math.hypot(next.x-p.x,next.y-p.y);
+      const d=Math.min(lp,ln)*amount;
+      const ap=lp>0?d/lp:0,an=ln>0?d/ln:0;
+      return {
+        before:{x:p.x+(prev.x-p.x)*ap,y:p.y+(prev.y-p.y)*ap},
+        after:{x:p.x+(next.x-p.x)*an,y:p.y+(next.y-p.y)*an}
+      };
+    });
+    ctx.moveTo(corners[0].before.x,corners[0].before.y);
     for(let i=0;i<pts.length;i++){
-      const p=pts[i],before=pts[(i+pts.length-1)%pts.length],next=pts[(i+1)%pts.length];
-      ctx.quadraticCurveTo(p.x,p.y,p.x+(next.x-p.x)*cut,p.y+(next.y-p.y)*cut);
+      const p=pts[i],c=corners[i];
+      ctx.lineTo(c.before.x,c.before.y);
+      ctx.quadraticCurveTo(p.x,p.y,c.after.x,c.after.y);
     }
     ctx.closePath();
   }
@@ -154,16 +171,25 @@
     if(kind==='superPolygon'){
       if(n===0){const radius=Math.min(hw,hh);ctx.ellipse(x+w/2,y+h/2,radius,radius,0,0,Math.PI*2);return}
       if(n===1){
-        ctx.moveTo(x+w/2,y-hh*.98);ctx.bezierCurveTo(x+hw*1.13,y-hh*.18,x+hw*.62,y+hh*.66,x+w/2,y+hh);
-        ctx.bezierCurveTo(x+hw*.38,y+hh*.66,x-hw*.13,y-hh*.18,x+w/2,y-hh*.98);ctx.closePath();return;
+        const cx=x+w/2,cy=y+h/2;
+        const pts=[
+          {x:cx,y:y+hh*.98},{x:cx+hw*.72,y:cy+hh*.02},
+          {x:cx+hw*.58,y:y+hh*.72},{x:cx,y:y+hh},
+          {x:cx-hw*.58,y:y+hh*.72},{x:cx-hw*.72,y:cy+hh*.02}
+        ];
+        tracePoints(ctx,pts,round);return;
       }
       if(n===2){
-        const bulge=.12+round/100*.42;ctx.moveTo(x,y+h/2);
-        ctx.bezierCurveTo(x+hw*.22,y-hh*bulge,x+hw*.78,y-hh*bulge,x+w,y+h/2);
-        ctx.bezierCurveTo(x+hw*.78,y+hh*(1+bulge),x+hw*.22,y+hh*(1+bulge),x,y+h/2);ctx.closePath();return;
+        const cx=x+w/2,cy=y+h/2;
+        const pts=[
+          {x:x,y:cy},{x:cx-hw*.48,y:y+hh*.12},
+          {x:cx+hw*.48,y:y+hh*.12},{x:x+w,y:cy},
+          {x:cx+hw*.48,y:y+hh*.88},{x:cx-hw*.48,y:y+hh*.88}
+        ];
+        tracePoints(ctx,pts,round);return;
       }
       if(n===3){tracePoints(ctx,pointList(3,hw,hh),round);return}
-      const inner=n===4?.20+round/100*.14:clampN(it.innerRadius??.48,.12,.9);
+      const inner=n===4?.22:clampN(it.innerRadius??.45,.12,.9);
       tracePoints(ctx,pointList(n,hw,hh,-Math.PI/2,inner),round);return;
     }
     let pts=[];
@@ -264,6 +290,32 @@
       input.addEventListener('change',()=>{snapshot();item[key]=clampN(input.value,min,max);if(key==='vertexCount')item[key]=Math.round(item[key]);renderPreview()});
       row.append(title,input);return row;
     };
+    const makeRangeField=(label,key,min,max,step,def)=>{
+      const row=document.createElement('label');row.className='prop-row mm-shape-number';
+      const title=document.createElement('span');title.textContent=label;
+      const controls=document.createElement('div');controls.className='mm-shape-range-controls';
+      const range=document.createElement('input');range.type='range';
+      range.min=String(min);range.max=String(max);range.step=String(step);range.value=String(item[key]??def);
+      const number=document.createElement('input');number.type='number';
+      number.min=String(min);number.max=String(max);number.step=String(step);number.value=String(item[key]??def);
+      let captured=false;
+      const begin=()=>{if(!captured){snapshot();captured=true}};
+      const apply=value=>{
+        const v=clampN(value,min,max);
+        item[key]=step===1?Math.round(v):Number(v.toFixed(3));
+        range.value=String(item[key]);number.value=String(item[key]);
+        renderPreview();
+      };
+      range.addEventListener('pointerdown',begin);
+      range.addEventListener('keydown',begin);
+      number.addEventListener('focus',()=>{captured=false});
+      number.addEventListener('keydown',begin);
+      range.addEventListener('input',()=>{begin();apply(range.value)});
+      number.addEventListener('input',()=>{begin();if(number.value!=='')apply(number.value)});
+      const finish=()=>{captured=false};
+      range.addEventListener('change',finish);number.addEventListener('change',finish);
+      controls.append(range,number);row.append(title,controls);return row;
+    };
     const sizeMode=document.createElement('select');
     [['widthHeight','幅・高さで指定'],['sizeAspect','サイズ・縦横比で指定']].forEach(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;sizeMode.append(o)});
     sizeMode.value=item.shapeSizeMode||'widthHeight';
@@ -274,18 +326,16 @@
     sizeInput.hidden=sizeMode.value!=='sizeAspect';aspectInput.hidden=sizeMode.value!=='sizeAspect';
     sizeMode.addEventListener('change',()=>{snapshot();item.shapeSizeMode=sizeMode.value;sizeInput.hidden=aspectInput.hidden=sizeMode.value!=='sizeAspect';if(sizeMode.value==='sizeAspect'){item.shapeSize=Number(item.shapeSize||500);item.shapeAspect=Number(item.shapeAspect||1);item.width=item.shapeSize;item.height=item.shapeSize/item.shapeAspect;renderPreview()}});
     const vertices=makeField('頂点数','vertexCount',0,32,1,6);
-    const roundness=makeField('丸み','roundness',0,100,1,28);
-    const inner=makeField('内側半径','innerRadius',.12,.9,.01,.45);
+    const roundness=makeRangeField('丸み','roundness',0,100,1,28);
     sizeInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeSize=clampN(sizeInput.querySelector('input')?.value??item.shapeSize,1,4000);item.width=item.shapeSize;item.height=item.shapeSize/Math.max(.1,Number(item.shapeAspect||1));renderPreview()}});
     aspectInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeAspect=Math.max(.1,Number(item.shapeAspect||1));item.height=Number(item.shapeSize||500)/item.shapeAspect;renderPreview()}});
     const updateFields=()=>{
       const k=shapeSelect.value,superMode=k==='superPolygon',starMode=k==='star'||k==='burst';
       vertices.hidden=!(superMode||starMode);
       roundness.hidden=!(superMode||starMode||k==='roundedRect'||k==='speechBubble');
-      inner.hidden=!(superMode||starMode||k==='burst');
     };
     shapeSelect.addEventListener('change',()=>{snapshot();item.shapeKind=shapeSelect.value;updateFields();renderPreview();renderTimeline()});
-    body.append(sizeInput,aspectInput,vertices,roundness,inner);
+    body.append(sizeInput,aspectInput,vertices,roundness);
     const makeColor=(label,key,fallback)=>{
       const row=document.createElement('label');row.className='prop-row';
       const title=document.createElement('span');title.textContent=label;
@@ -318,7 +368,10 @@
     '.mm-shape-choice canvas{width:60px;height:42px;display:block}',
     '.mm-shape-choice span{font-size:11px}',
     '.mm-shape-settings .prop-row[hidden]{display:none!important}',
-    '.mm-shape-settings .prop-row input,.mm-shape-settings .prop-row select{min-width:0;width:100%;max-width:150px;box-sizing:border-box}'
+    '.mm-shape-settings .prop-row input,.mm-shape-settings .prop-row select{min-width:0;width:100%;max-width:150px;box-sizing:border-box}',
+    '.mm-shape-range-controls{display:flex;align-items:center;gap:8px;width:100%;min-width:0}',
+    '.mm-shape-range-controls input[type=range]{flex:1;min-width:60px;max-width:none!important;accent-color:var(--mm-accent,#4b91d3)}',
+    '.mm-shape-range-controls input[type=number]{flex:0 0 72px;width:72px!important;max-width:72px!important}'
   ].join('\n');
   document.head.append(style);
 })();
