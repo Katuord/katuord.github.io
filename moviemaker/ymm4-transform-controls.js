@@ -12,6 +12,7 @@
   const frame=()=>1/Math.max(1,Number(state.fps)||30);
   const localTime=item=>clamp(Number(state.playhead||0)-Number(item.start||0),0,Math.max(frame(),Number(item.dur)||frame()));
   const read=(item,key,def)=>{
+    if(item[key]===undefined||item[key]===null)return def;
     try{const v=typeof currentValue==='function'?currentValue(item,key,state.playhead):item[key];return Number.isFinite(Number(v))?Number(v):def}
     catch{return Number(item[key]??def)}
   };
@@ -78,7 +79,7 @@
     const c=canvas.getBoundingClientRect(),s=stage.getBoundingClientRect();
     if(c.width<2||c.height<2){overlay.hidden=true;return}
     const tr=transformNow(item),sx=c.width/canvas.width,sy=c.height/canvas.height,sc=Math.max(.001,Number(tr.scale??1));
-    const w=Math.max(1,Number(item.width||500)*sc),h=Math.max(1,Number(item.height||500)*sc);
+    const w=Math.max(1,read(item,'width',500)*sc),h=Math.max(1,read(item,'height',500)*sc);
     const cx=c.left-s.left+c.width/2+Number(tr.x||0)*sx,cy=c.top-s.top+c.height/2+Number(tr.y||0)*sy;
     box.style.left=cx+'px';box.style.top=cy+'px';box.style.width=w*sx+'px';box.style.height=h*sy+'px';
     box.style.transform='translate(-50%,-50%) rotate('+(Number(tr.rotation)||0)+'rad)';overlay.hidden=false;
@@ -89,7 +90,7 @@
     const c=canvas.getBoundingClientRect(),s=stage.getBoundingClientRect(),tr=transformNow(item),sx=c.width/canvas.width,sy=c.height/canvas.height;
     const cx=c.left-s.left+c.width/2+Number(tr.x||0)*sx,cy=c.top-s.top+c.height/2+Number(tr.y||0)*sy;
     drag={pointerId:event.pointerId,mode,handle,item,startX:event.clientX,startY:event.clientY,cx,cy,
-      startRotation:Number(item.rotation||0),startWidth:Number(item.width||500),startHeight:Number(item.height||500),
+      startRotation:read(item,'rotation',Number(item.rotation||0)),startWidth:read(item,'width',500),startHeight:read(item,'height',500),
       scale:Math.max(.001,Number(tr.scale??1)),angle:Math.atan2(event.clientY-cy,event.clientX-cx),sx,sy,rotation:Number(tr.rotation)||0};
     event.currentTarget.setPointerCapture?.(event.pointerId);
     window.addEventListener('pointermove',moveDrag,{passive:false});window.addEventListener('pointerup',endDrag,{once:true});window.addEventListener('pointercancel',endDrag,{once:true});
