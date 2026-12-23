@@ -26,6 +26,8 @@
     };
   }
 
+  if($('#mmShareBtn'))$('#mmShareBtn').onclick=mmSharePrompt;
+
   // A successful cloud save must be visible in the database with the requested
   // visibility. The old update path could return an id even when zero rows changed.
   if(typeof mmSaveCloud==='function'){
