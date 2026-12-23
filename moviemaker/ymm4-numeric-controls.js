@@ -48,7 +48,7 @@
       const thumbX=rect.left+((current-min)/span)*rect.width;
       const onThumb=Math.abs(event.clientX-thumbX)<=13;
       const startValue=onThumb?current:min+ratio*span;
-      drag={id:event.pointerId,x:event.clientX,value:startValue,width:rect.width,gain};
+      drag={id:event.pointerId,x:event.clientX,value:startValue,width:rect.width,gain:event.shiftKey?10:event.ctrlKey?1:gain};
       try{range.setPointerCapture(event.pointerId)}catch{}
       if(!onThumb)apply(startValue);
       window.addEventListener('pointermove',move,{passive:false});
