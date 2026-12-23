@@ -1,0 +1,258 @@
+/* MovieMaker Web: draggable layer ordering + vector shape paths. */
+(() => {
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+  const clampN = (v,lo,hi) => Math.max(lo,Math.min(hi,Number(v)||0));
+
+  // Reorder complete lanes so clip positions and no-overlap constraints survive.
+  function reorderLayer(from,to){
+    from=Math.round(Number(from));to=Math.round(Number(to));
+    const count=Math.max(0,Number(state.layerCount)||0);
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=count||to>=count||from===to)return;
+    snapshot();
+    for(const item of state.items){
+      const layer=Math.round(Number(item.layer)||0);
+      if(from<to){if(layer===from)item.layer=to;else if(layer>from&&layer<=to)item.layer=layer-1;}
+      else{if(layer===from)item.layer=to;else if(layer>=to&&layer<from)item.layer=layer+1;}
+    }
+    renderAll();
+    toast('レイヤー '+String(from).padStart(2,'0')+' を '+String(to).padStart(2,'0')+' に移動しました');
+  }
+  function attachLayerDrag(){
+    const heads=$('#trackHeads');if(!heads||heads.dataset.mmLayerDnDReady==='1')return;
+    heads.dataset.mmLayerDnDReady='1';
+    const layerAt=head=>Array.from(heads.children).indexOf(head)-1;
+    heads.addEventListener('dragstart',e=>{
+      const head=e.target.closest('.track-head');
+      if(!head||e.target.closest('button')){e.preventDefault();return;}
+      const from=layerAt(head);if(from<0){e.preventDefault();return;}
+      e.dataTransfer?.setData('text/x-mm-layer',String(from));
+      if(e.dataTransfer)e.dataTransfer.effectAllowed='move';
+      head.classList.add('mm-layer-dragging');e.stopPropagation();
+    });
+    heads.addEventListener('dragover',e=>{
+      const head=e.target.closest('.track-head');if(!head)return;
+      e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+      $$('.track-head.mm-layer-drop-target',heads).forEach(n=>n.classList.remove('mm-layer-drop-target'));
+      head.classList.add('mm-layer-drop-target');
+    });
+    heads.addEventListener('drop',e=>{
+      const head=e.target.closest('.track-head');if(!head)return;
+      e.preventDefault();e.stopPropagation();
+      const from=Number(e.dataTransfer?.getData('text/x-mm-layer')),to=layerAt(head);
+      $$('.track-head.mm-layer-drop-target,.track-head.mm-layer-dragging',heads).forEach(n=>n.classList.remove('mm-layer-drop-target','mm-layer-dragging'));
+      if(Number.isFinite(from))reorderLayer(from,to);
+    });
+    heads.addEventListener('dragend',()=>{
+      $$('.track-head.mm-layer-drop-target,.track-head.mm-layer-dragging',heads).forEach(n=>n.classList.remove('mm-layer-drop-target','mm-layer-dragging'));
+    });
+    heads.addEventListener('keydown',e=>{
+      const head=e.target.closest('.track-head');
+      if(!head||!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+      e.preventDefault();reorderLayer(layerAt(head),layerAt(head)+(e.key==='ArrowUp'?-1:1));
+    });
+    const prepare=()=>$$('.track-head',heads).forEach(head=>{
+      head.draggable=true;head.tabIndex=0;head.classList.add('mm-layer-draggable');
+      head.title='ドラッグしてレイヤー順を変更 / Alt + ↑↓ でも移動できます';
+    });
+    prepare();new MutationObserver(prepare).observe(heads,{childList:true});
+  }
+  if(typeof renderTimeline==='function'){
+    const base=renderTimeline;
+    renderTimeline=function(...args){const result=base.apply(this,args);attachLayerDrag();return result};
+  }
+  attachLayerDrag();
+
+  // Shape catalog and shared Canvas path renderer.
+  const shapeOptions=[
+    ['roundedRect','角丸四角形'],['rect','四角形'],['ellipse','楕円'],['circle','円'],
+    ['triangle','三角形'],['diamond','ひし形'],['pentagon','五角形'],['hexagon','六角形'],
+    ['star','星形'],['superPolygon','スーパー多角形'],['speechBubble','吹き出し'],
+    ['arrow','矢印'],['heart','ハート'],['cross','十字'],['burst','集中線・爆発'],
+    ['lightning','稲妻'],['chevron','山形'],['parallelogram','平行四辺形'],
+    ['trapezoid','台形'],['line','直線']
+  ];
+  const shapeForContext=new WeakMap(),patchedContexts=new WeakSet();
+
+  function pointList(count,rx,ry,start=-Math.PI/2,inner=null){
+    const pts=[];
+    for(let i=0;i<(inner==null?count:count*2);i++){
+      const angle=start+i*Math.PI*2/(inner==null?count:count*2);
+      const radius=inner==null||i%2===0?1:inner;
+      pts.push({x:Math.cos(angle)*rx*radius,y:Math.sin(angle)*ry*radius});
+    }
+    return pts;
+  }
+  function tracePoints(ctx,pts,roundness=0){
+    if(!pts.length)return;
+    const cut=Math.min(.44,clampN(roundness,0,100)/100*.42);
+    if(cut<=.001){ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();return}
+    const prev=pts[pts.length-1],first=pts[0];
+    ctx.moveTo(first.x+(prev.x-first.x)*cut,first.y+(prev.y-first.y)*cut);
+    for(let i=0;i<pts.length;i++){
+      const p=pts[i],before=pts[(i+pts.length-1)%pts.length],next=pts[(i+1)%pts.length];
+      ctx.quadraticCurveTo(p.x,p.y,p.x+(next.x-p.x)*cut,p.y+(next.y-p.y)*cut);
+    }
+    ctx.closePath();
+  }
+  function drawShapePath(ctx,it,x,y,w,h,fallbackRadius){
+    const kind=it.shapeKind||'roundedRect',hw=Math.abs(w)/2,hh=Math.abs(h)/2;
+    const round=clampN(it.roundness??28,0,100),n=Math.round(clampN(it.vertexCount??6,0,32));
+    ctx.beginPath();
+    if(kind==='roundedRect'){if(ctx.__mmOriginalRoundRect)ctx.__mmOriginalRoundRect(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
+    if(kind==='rect'){ctx.rect(x,y,w,h);return}
+    if(kind==='ellipse'||kind==='circle'){ctx.ellipse(x+w/2,y+h/2,hw,kind==='circle'?Math.min(hw,hh):hh,0,0,Math.PI*2);return}
+    if(kind==='line'){ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);return}
+    if(kind==='superPolygon'){
+      if(n===0){ctx.ellipse(x+w/2,y+h/2,hw,hh,0,0,Math.PI*2);return}
+      if(n===1){
+        ctx.moveTo(x+w/2,y-hh*.98);ctx.bezierCurveTo(x+hw*1.13,y-hh*.18,x+hw*.62,y+hh*.66,x+w/2,y+hh);
+        ctx.bezierCurveTo(x+hw*.38,y+hh*.66,x-hw*.13,y-hh*.18,x+w/2,y-hh*.98);ctx.closePath();return;
+      }
+      if(n===2){
+        const bulge=.12+round/100*.42;ctx.moveTo(x,y+h/2);
+        ctx.bezierCurveTo(x+hw*.22,y-hh*bulge,x+hw*.78,y-hh*bulge,x+w,y+h/2);
+        ctx.bezierCurveTo(x+hw*.78,y+hh*(1+bulge),x+hw*.22,y+hh*(1+bulge),x,y+h/2);ctx.closePath();return;
+      }
+      if(n===3){tracePoints(ctx,pointList(3,hw,hh),round);return}
+      const inner=n===4?.20+round/100*.14:clampN(it.innerRadius??.48,.12,.9);
+      tracePoints(ctx,pointList(n,hw,hh,-Math.PI/2,inner),round);return;
+    }
+    let pts=[];
+    if(kind==='triangle')pts=pointList(3,hw,hh);
+    else if(kind==='diamond')pts=[{x:0,y:-hh},{x:hw,y:0},{x:0,y:hh},{x:-hw,y:0}];
+    else if(kind==='pentagon')pts=pointList(5,hw,hh);
+    else if(kind==='hexagon')pts=pointList(6,hw,hh);
+    else if(kind==='star')pts=pointList(Math.round(clampN(it.vertexCount??5,3,24)),hw,hh,-Math.PI/2,.43);
+    else if(kind==='arrow')pts=[{x:-hw,y:-hh*.28},{x:hw*.12,y:-hh*.28},{x:hw*.12,y:-hh},{x:hw,y:0},{x:hw*.12,y:hh},{x:hw*.12,y:hh*.28},{x:-hw,y:hh*.28}];
+    else if(kind==='speechBubble'){
+      ctx.moveTo(-hw+12,-hh);ctx.lineTo(hw-12,-hh);ctx.quadraticCurveTo(hw,-hh,hw,-hh+12);
+      ctx.lineTo(hw,hh*.45);ctx.quadraticCurveTo(hw,hh*.58,hw-12,hh*.58);
+      ctx.lineTo(-hw*.15,hh*.58);ctx.lineTo(-hw*.48,hh);ctx.lineTo(-hw*.42,hh*.58);
+      ctx.lineTo(-hw+12,hh*.58);ctx.quadraticCurveTo(-hw,hh*.58,-hw,hh*.45);
+      ctx.lineTo(-hw,-hh+12);ctx.quadraticCurveTo(-hw,-hh,-hw+12,-hh);ctx.closePath();return;
+    } else if(kind==='heart'){
+      ctx.moveTo(0,hh*.82);ctx.bezierCurveTo(-hw*1.35,hh*.05,-hw*1.08,-hh*.78,-hw*.45,-hh*.72);
+      ctx.bezierCurveTo(-hw*.12,-hh*.72,0,-hh*.48,0,-hh*.34);
+      ctx.bezierCurveTo(0,-hh*.48,hw*.12,-hh*.72,hw*.45,-hh*.72);
+      ctx.bezierCurveTo(hw*1.08,-hh*.78,hw*1.35,hh*.05,0,hh*.82);ctx.closePath();return;
+    } else if(kind==='cross')pts=[{x:-hw*.3,y:-hh},{x:hw*.3,y:-hh},{x:hw*.3,y:-hh*.3},{x:hw,y:-hh*.3},{x:hw,y:hh*.3},{x:hw*.3,y:hh*.3},{x:hw*.3,y:hh},{x:-hw*.3,y:hh},{x:-hw*.3,y:hh*.3},{x:-hw,y:hh*.3},{x:-hw,y:-hh*.3},{x:-hw*.3,y:-hh*.3}];
+    else if(kind==='burst')pts=pointList(Math.round(clampN(it.vertexCount??16,6,48)),hw,hh,-Math.PI/2,.18);
+    else if(kind==='lightning')pts=[{x:-hw*.12,y:-hh},{x:hw*.55,y:-hh*.08},{x:hw*.12,y:-hh*.02},{x:hw*.28,y:hh},{x:-hw*.55,y:hh*.08},{x:-hw*.12,y:hh*.02}];
+    else if(kind==='chevron')pts=[{x:-hw,y:-hh},{x:hw*.35,y:-hh},{x:hw,y:0},{x:hw*.35,y:hh},{x:-hw,y:hh},{x:-hw*.35,y:0}];
+    else if(kind==='parallelogram')pts=[{x:-hw*.72,y:-hh},{x:hw,y:-hh},{x:hw*.72,y:hh},{x:-hw,y:hh}];
+    else if(kind==='trapezoid')pts=[{x:-hw*.68,y:-hh},{x:hw*.68,y:-hh},{x:hw,y:hh},{x:-hw,y:hh}];
+    else pts=pointList(6,hw,hh);
+    tracePoints(ctx,pts,round);
+  }
+  function patchShapeContext(ctx,it){
+    if(!ctx||!it||it.type!=='shape')return;
+    if(!patchedContexts.has(ctx)){
+      const native=typeof ctx.roundRect==='function'?ctx.roundRect.bind(ctx):null;
+      ctx.__mmOriginalRoundRect=native;
+      const intercepted=function(x,y,w,h,r){
+        const shape=shapeForContext.get(this);
+        if(!shape){if(native)return native(x,y,w,h,r);return this.rect(x,y,w,h)}
+        shapeForContext.delete(this);drawShapePath(this,shape,x,y,w,h,r);
+      };
+      try{Object.defineProperty(ctx,'roundRect',{value:intercepted,writable:true,configurable:true})}
+      catch{try{ctx.roundRect=intercepted}catch{}}
+      patchedContexts.add(ctx);
+    }
+    shapeForContext.set(ctx,it);
+  }
+  const baseApplyCanvasEffects=applyCanvasEffects;
+  applyCanvasEffects=function(ctx,item,...args){
+    const result=baseApplyCanvasEffects.call(this,ctx,item,...args);
+    if(item?.type==='shape')patchShapeContext(ctx,item);else shapeForContext.delete(ctx);
+    return result;
+  };
+
+  function openShapePicker(){
+    const content=document.createElement('div'),search=document.createElement('input'),grid=document.createElement('div');
+    search.placeholder='図形を検索';search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:9px';
+    grid.className='mm-shape-picker-grid';
+    const fill=()=>{
+      grid.replaceChildren();const query=search.value.trim().toLowerCase();
+      shapeOptions.filter(([key,label])=>(key+' '+label).toLowerCase().includes(query)).forEach(([key,label])=>{
+        const button=document.createElement('button');button.type='button';button.className='mm-shape-choice';
+        const icon=document.createElement('canvas');icon.width=60;icon.height=42;
+        const text=document.createElement('span');text.textContent=label;button.append(icon,text);
+        const c=icon.getContext('2d');c.translate(30,21);c.fillStyle='#4b91d3';c.strokeStyle='#d9e9ff';c.lineWidth=1.6;
+        drawShapePath(c,{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:30,innerRadius:.45},-18,-14,36,28,8);c.fill();c.stroke();
+        button.addEventListener('click',()=>{
+          addItem('shape',{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:28,innerRadius:.45,fill:'#3e9a85',stroke:'#ffffff',strokeWidth:5,title:label,width:700,height:420});
+          closeDialog();
+        });
+        grid.append(button);
+      });
+    };
+    search.addEventListener('input',fill);fill();content.append(search,grid);
+    showDialog('図形を追加',content,[['閉じる',closeDialog]]);search.focus();
+  }
+  const shapeButton=$('[data-add="shape"]');
+  if(shapeButton)shapeButton.onclick=e=>{e.preventDefault();openShapePicker()};
+
+  function shapeSettings(item){
+    const section=document.createElement('details');section.className='prop-section mm-shape-settings';section.open=true;
+    const summary=document.createElement('summary');summary.textContent='図形の種類・形状';section.append(summary);
+    const body=document.createElement('div');body.className='prop-content';
+    const shapeSelect=document.createElement('select');
+    shapeOptions.forEach(([key,label])=>{const o=document.createElement('option');o.value=key;o.textContent=label;shapeSelect.append(o)});
+    shapeSelect.value=item.shapeKind||'roundedRect';
+    const selectRow=document.createElement('label');selectRow.className='prop-row';
+    const st=document.createElement('span');st.textContent='図形の種類';selectRow.append(st,shapeSelect);body.append(selectRow);
+    const makeField=(label,key,min,max,step,def)=>{
+      const row=document.createElement('label');row.className='prop-row mm-shape-number';
+      const title=document.createElement('span');title.textContent=label;
+      const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(item[key]??def);
+      input.addEventListener('change',()=>{snapshot();item[key]=clampN(input.value,min,max);if(key==='vertexCount')item[key]=Math.round(item[key]);renderPreview()});
+      row.append(title,input);return row;
+    };
+    const vertices=makeField('頂点数','vertexCount',0,32,1,6);
+    const roundness=makeField('丸み','roundness',0,100,1,28);
+    const inner=makeField('内側半径','innerRadius',.12,.9,.01,.45);
+    const updateFields=()=>{
+      const k=shapeSelect.value,superMode=k==='superPolygon',starMode=k==='star'||k==='burst';
+      vertices.hidden=!(superMode||starMode);
+      roundness.hidden=!(superMode||starMode||k==='roundedRect'||k==='speechBubble');
+      inner.hidden=!(superMode||starMode||k==='burst');
+    };
+    shapeSelect.addEventListener('change',()=>{snapshot();item.shapeKind=shapeSelect.value;updateFields();renderPreview();renderTimeline()});
+    body.append(vertices,roundness,inner);
+    const makeColor=(label,key,fallback)=>{
+      const row=document.createElement('label');row.className='prop-row';
+      const title=document.createElement('span');title.textContent=label;
+      const input=document.createElement('input');input.type='color';input.value=item[key]||fallback;
+      let captured=false;input.addEventListener('focus',()=>{if(!captured){snapshot();captured=true}});
+      input.addEventListener('input',()=>{item[key]=input.value;renderPreview()});
+      row.append(title,input);return row;
+    };
+    body.append(makeColor('塗り色','fill','#3e9a85'),makeColor('線の色','stroke','#ffffff'));
+    body.append(makeField('線の太さ','strokeWidth',0,100,1,5));
+    section.append(body);updateFields();return section;
+  }
+  const baseRenderProperties=renderProperties;
+  renderProperties=function(...args){
+    const result=baseRenderProperties.apply(this,args);
+    const item=selectedItem(),body=$('#propertyBody');
+    if(item?.type==='shape'&&body&&state.activeTab==='item'&&!body.querySelector('.mm-shape-settings'))body.append(shapeSettings(item));
+    return result;
+  };
+
+  const style=document.createElement('style');style.id='mm-shape-layer-full-style';
+  style.textContent=[
+    '.track-head.mm-layer-draggable{cursor:grab!important;position:relative!important}',
+    '.track-head.mm-layer-draggable:active{cursor:grabbing!important}',
+    '.track-head.mm-layer-dragging{opacity:.42!important}',
+    '.track-head.mm-layer-drop-target{outline:2px solid var(--mm-accent,#4b91d3)!important;outline-offset:-2px!important;background:color-mix(in srgb,var(--mm-accent,#4b91d3) 18%,transparent)!important}',
+    '.mm-shape-picker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:55vh;overflow:auto}',
+    '.mm-shape-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:82px;padding:7px 4px;border:1px solid var(--mm-border,#555);border-radius:7px;background:var(--mm-panel-2,#303135);color:var(--mm-text,#eee);cursor:pointer}',
+    '.mm-shape-choice:hover{border-color:var(--mm-accent,#4b91d3);background:var(--mm-panel-3,#3b414b)}',
+    '.mm-shape-choice canvas{width:60px;height:42px;display:block}',
+    '.mm-shape-choice span{font-size:11px}',
+    '.mm-shape-settings .prop-row[hidden]{display:none!important}',
+    '.mm-shape-settings .prop-row input,.mm-shape-settings .prop-row select{min-width:0;width:100%;max-width:150px;box-sizing:border-box}'
+  ].join('\n');
+  document.head.append(style);
+})();
