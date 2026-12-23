@@ -37,12 +37,15 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const shapeLayerResponse=await fetch('./shape-layer-full-fix.js?v=20261223-shapes1',{cache:'no-store'});
  if(!shapeLayerResponse.ok)throw new Error('図形・レイヤー修正データの読込に失敗しました ('+shapeLayerResponse.status+')');
  const shapeLayerCode=await shapeLayerResponse.text();
+ const advancedEffectsResponse=await fetch('./advanced-browser-effects.js?v=20261223-effects1',{cache:'no-store'});
+ if(!advancedEffectsResponse.ok)throw new Error('追加エフェクトデータの読込に失敗しました ('+advancedEffectsResponse.status+')');
+ const advancedEffectsCode=await advancedEffectsResponse.text();
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261222-1',{cache:'no-store'});
  if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
  const projectCode=await projectResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+shapeLayerCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+shapeLayerCode+'\n'+advancedEffectsCode+'\nrenderInit();mmInitAuth();\n'+projectCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
