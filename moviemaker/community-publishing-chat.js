@@ -237,7 +237,8 @@
   const firstTab=$('[data-mm-tab]');
   if(firstTab&&!$('[data-mm-tab="global"]')){
     const tab=document.createElement('button');
-    tab.type='button';tab.dataset.mmTab='global';tab.className=firstTab.className;
+    tab.type='button';tab.dataset.mmTab='global';
+    tab.className=firstTab.className.split(/\s+/).filter(name=>name&&name!=='active').join(' ');
     tab.textContent='グローバルチャット';
     tab.onclick=()=>mmSwitchCommunityTab('global');
     firstTab.parentElement.append(tab);
