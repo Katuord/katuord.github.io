@@ -79,7 +79,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const backgroundFillResponse=await fetch('./ymm4-background-fill-rebuild.js?v=20261224-fill2',{cache:'no-store'});
  if(!backgroundFillResponse.ok)throw new Error('YMM4背景塗りつぶし再現データの読込に失敗しました ('+backgroundFillResponse.status+')');
  const backgroundFillCode=await backgroundFillResponse.text();
- const characterTextResponse=await fetch('./ymm4-character-text-scroll.js?v=20261224-chars2',{cache:'no-store'});
+ const characterTextResponse=await fetch('./ymm4-character-text-scroll.js?v=20261224-chars3',{cache:'no-store'});
  if(!characterTextResponse.ok)throw new Error('文字単位エフェクト・スクロール保持データの読込に失敗しました ('+characterTextResponse.status+')');
  const characterTextCode=await characterTextResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
