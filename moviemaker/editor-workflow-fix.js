@@ -818,7 +818,6 @@
   const css = document.createElement('style');
   css.id = 'mm-hard-collision-resize-style';
   css.textContent = [
-    '.mm-timeline-unified .clip{position:relative}',
     '.mm-clip-resize-edge{position:absolute!important;top:0!important;bottom:0!important;width:10px!important;z-index:80!important;display:block!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;opacity:1!important;cursor:ew-resize!important;touch-action:none!important;pointer-events:auto!important}',
     '.mm-clip-resize-edge[data-edge="left"]{left:0!important}',
     '.mm-clip-resize-edge[data-edge="right"]{right:0!important}',
@@ -831,7 +830,8 @@
   document.head.append(css);
 
   function attachResizeEdges() {
-    $$('.mm-timeline-unified .clip[data-id],#trackScroll .clip[data-id]').forEach(clip => {
+    $('.mm-timeline-unified .clip[data-id],#trackScroll .clip[data-id]').forEach(clip => {
+      if (getComputedStyle(clip).position === 'static') clip.style.position = 'relative';
       if (!clip.querySelector('.mm-clip-resize-edge[data-edge="left"]')) {
         const edge = document.createElement('div');
         edge.className = 'mm-clip-resize-edge';
