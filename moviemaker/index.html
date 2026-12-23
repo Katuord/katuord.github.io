@@ -52,7 +52,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const expansionResponse=await fetch('./browser-effects-expansion.js?v=20261223-visual3',{cache:'no-store'});
  if(!expansionResponse.ok)throw new Error('追加映像エフェクトの読込に失敗しました ('+expansionResponse.status+')');
  const expansionCode=await expansionResponse.text();
- const audioEffectsResponse=await fetch('./audio-effects-runtime.js?v=20261224-audiofx5',{cache:'no-store'});
+ const audioEffectsResponse=await fetch('./audio-effects-runtime.js?v=20261224-audiofx6',{cache:'no-store'});
  if(!audioEffectsResponse.ok)throw new Error('音声エフェクトデータの読込に失敗しました ('+audioEffectsResponse.status+')');
  const audioEffectsCode=await audioEffectsResponse.text();
  const communityResponse=await fetch('./community-publishing-chat.js?v=20261223-community3',{cache:'no-store'});
