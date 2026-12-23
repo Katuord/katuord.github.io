@@ -715,6 +715,13 @@
     const def=(kind==='audio'?audioEffectDefs:effectDefs)[name]||{value:50};
     const value=Number(def.value??50);
     const fx={id:uid(),name,enabled:true,value};
+    // Initialize color-bearing parameters so their color controls and
+    // independent parameter easing are present from the first render.
+    if(name==='背景塗りつぶし'){fx.color='#202124';}
+    else if(name==='前景塗りつぶし'){fx.color='#ffffff';}
+    else if(name==='グラデーション'){fx.colorA='#ff4b6e';fx.colorB='#3b8cff';}
+    else if(['網点','漫画（スクリーントーン）','網点影','網点影（内側）','網点縁取り'].includes(name)){fx.color='#111111';}
+    else if(['パーティクル','粒子化','粒子化しながら登場退場','放射光','ハロ','グロー'].includes(name)){fx.color='#ffffff';}
     if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=3;}
     target.push(fx);
     renderProperties();renderPreview();toast(name+'を追加しました。開始値・終了値とイージングを設定できます');
