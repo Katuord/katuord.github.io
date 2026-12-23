@@ -908,7 +908,7 @@
       } else {
         // Keep unimplemented names visible in the audit, but do not pretend
         // a generic contrast change is the requested effect.
-        if(!(window.mmCanvasEffectImplementations||[]).includes(fx.name))filters.push('contrast(1.04)');
+        if(!(window.mmCanvasEffectImplementations||[]).includes(fx.name)&&!(window.mmCanvasEffectUnsupported||[]).includes(fx.name))filters.push('contrast(1.04)');
       }
     }
     if(transitionBlur>0)filters.push('blur('+transitionBlur+'px)');
