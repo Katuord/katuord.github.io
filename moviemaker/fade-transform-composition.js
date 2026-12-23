@@ -46,14 +46,9 @@
       if(prop==='opacity')return value*transitionFade(item,time);
       return value;
     }
-    const value=previousCurrentValue.call(this,item,prop,time);
-    // Recompute this envelope once for static opacity too, so Fade is still
-    // applied exactly once if the legacy currentValue chain is replaced.
-    if(prop==='opacity'&&item&&(item.enterAnim==='フェード'||item.exitAnim==='フェード')){
-      const raw=Number(item.opacity??100);
-      return (Number.isFinite(Number(value))?Number(value):raw)*transitionFade(item,time);
-    }
-    return value;
+    // The preceding effects renderer already applies the built-in fade
+    // envelope for non-keyframed opacity. Do not multiply it a second time.
+    return previousCurrentValue.call(this,item,prop,time);
   };
 
   const previousTransform=itemPreviewTransform;
