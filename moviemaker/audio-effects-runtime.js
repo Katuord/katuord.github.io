@@ -219,7 +219,21 @@
   const baseSync=syncAudioPlayback;
   syncAudioPlayback=function(...args){
     const result=baseSync.apply(this,args);
-    for(const source of playSources)attach(source);
+    // The legacy player creates one Audio element per eligible timeline item.
+    // Recreate the same ordered list so each Web Audio graph receives its
+    // owning clip and can evaluate that clip's effect keyframes during playback.
+    const audioItems=(state.items||[])
+      .filter(item=>['audio','voice','video'].includes(item.type))
+      .filter(item=>item.assetId&&!item.muted&&Number(item.start||0)+Number(item.dur||0)>Number(state.playhead||0));
+    let sourceIndex=0;
+    for(const item of audioItems){
+      const asset=typeof findAsset==='function'?findAsset(item.assetId):null;
+      if(!asset||!asset.data)continue;
+      const source=playSources[sourceIndex++];
+      if(!source)continue;
+      source.item=item;
+      attach(source);
+    }
     return result;
   };
   const baseStopAudio=stopAudioPlayback;
