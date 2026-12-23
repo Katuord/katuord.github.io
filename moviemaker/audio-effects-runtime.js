@@ -52,6 +52,41 @@
     nodes.push(dry,delay,wetGain,mix,fb);
     return mix;
   }
+  function addConvolutionReverb(ctx,input,amount,nodes){
+    const wet=clamp(amount,0,100)/100;
+    const convolver=ctx.createConvolver();
+    const duration=1.4+wet*2.4,length=Math.max(1,Math.floor(ctx.sampleRate*duration));
+    const impulse=ctx.createBuffer(2,length,ctx.sampleRate);
+    const decay=2.2+wet*3.8;
+    for(let channel=0;channel<2;channel++){
+      const data=impulse.getChannelData(channel);
+      for(let i=0;i<length;i++){
+        const t=i/length;
+        data[i]=(Math.random()*2-1)*Math.pow(1-t,decay);
+      }
+    }
+    convolver.buffer=impulse;
+    const dry=ctx.createGain(),wetGain=ctx.createGain(),mix=ctx.createGain();
+    dry.gain.value=1-wet*.42;wetGain.gain.value=wet*.78;
+    input.connect(dry);input.connect(convolver);
+    convolver.connect(wetGain);dry.connect(mix);wetGain.connect(mix);
+    nodes.push(convolver,dry,wetGain,mix);
+    return mix;
+  }
+  function addStereoWidth(ctx,input,width,nodes){
+    const amount=clamp(width,0,200)/100;
+    const splitter=ctx.createChannelSplitter(2),merger=ctx.createChannelMerger(2);
+    const leftDirect=ctx.createGain(),leftCross=ctx.createGain(),rightDirect=ctx.createGain(),rightCross=ctx.createGain();
+    leftDirect.gain.value=(1+amount)/2;leftCross.gain.value=(1-amount)/2;
+    rightDirect.gain.value=(1+amount)/2;rightCross.gain.value=(1-amount)/2;
+    input.connect(splitter);
+    splitter.connect(leftDirect,0);splitter.connect(leftCross,1);
+    splitter.connect(rightDirect,1);splitter.connect(rightCross,0);
+    leftDirect.connect(merger,0,0);leftCross.connect(merger,0,0);
+    rightDirect.connect(merger,0,1);rightCross.connect(merger,0,1);
+    nodes.push(splitter,merger,leftDirect,leftCross,rightDirect,rightCross);
+    return merger;
+  }
   function buildGraph(source,item){
     const fx=enabledFx(item);if(!fx.length)return null;
     const ctx=getContext(),nodes=[],oscillators=[];
@@ -79,6 +114,12 @@
         else if(name==='ハイシェルフフィルタ'){f.frequency.value=5000;f.gain.value=clamp(v,-24,24)}
         else{f.frequency.value=clamp(v,20,20000);if(name==='ピークフィルタ')f.Q.value=1.4}
         connect(f);
+      }else if(name==='フィルター'){
+        const f=ctx.createBiquadFilter();
+        const types=['lowpass','highpass','bandpass','notch','peaking','lowshelf','highshelf'];
+        f.type=types.includes(effect.filterType)?effect.filterType:'lowpass';
+        f.frequency.value=clamp(v,20,20000);f.Q.value=clamp(effect.q??.707,.1,20);
+        f.gain.value=clamp(effect.gain??0,-24,24);connect(f);
       }else if(name==='コンプレッサー'||name==='リミッター'||name==='サイドチェイン'||name==='ゲート'||name==='エキスパンダー'||name==='デノイズ'||name==='ノイズ除去'||name==='ディエッサー'){
         const c=ctx.createDynamicsCompressor();
         c.threshold.value=name==='リミッター'?-6:name==='ゲート'?-48:name==='ディエッサー'?-28:-24;
@@ -94,7 +135,7 @@
         const seconds=name==='ディレイ'?clamp(v,1,1000)/1000:name==='瞬間ループ'?.12:.24;
         input=addDelayMix(ctx,input,seconds,.32,name==='エコー'?42:28,nodes);
       }else if(name==='リバーブ'){
-        input=addDelayMix(ctx,input,.075,.58,clamp(v,0,100),nodes);
+        input=addConvolutionReverb(ctx,input,v,nodes);
       }else if(name==='コーラス'||name==='フランジャー'||name==='フェイザー'){
         const delay=name==='フランジャー'?.004:name==='フェイザー'?.012:.018;
         input=addDelayMix(ctx,input,delay,.2,clamp(v,0,100),nodes,{frequency:name==='コーラス'?.8: name==='フェイザー'?.35:.2,depth:name==='フランジャー'?.003: .006});
@@ -109,12 +150,17 @@
           depth.gain.value=name==='トレモロ'?.28:name==='ロボット化'?.5:.2;
           osc.connect(depth);depth.connect(g.gain);osc.start();oscillators.push(osc,depth);
         }
+      }else if(name==='エンハンサー'){
+        const low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=140;low.gain.value=-clamp(v,0,100)/9;connect(low);
+        const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=2800;presence.Q.value=.85;presence.gain.value=clamp(v,0,100)/7;connect(presence);
+        const high=ctx.createBiquadFilter();high.type='highshelf';high.frequency.value=9000;high.gain.value=clamp(v,0,100)/8;connect(high);
+        const comp=ctx.createDynamicsCompressor();comp.threshold.value=-22;comp.ratio.value=1.8;comp.attack.value=.012;comp.release.value=.16;connect(comp);
       }else if(name==='ピッチシフト'){
         pitch*=Math.pow(2,clamp(v,-12,12)/12);
       }else if(name==='タイムストレッチ'){
         pitch*=clamp(v,.25,4);
       }else if(name==='ステレオ幅'){
-        const p=ctx.createStereoPanner();p.pan.value=clamp((v-100)/100,-1,1);connect(p);
+        input=addStereoWidth(ctx,input,v,nodes);
       }else if(name==='左右反転'){
         const splitter=ctx.createChannelSplitter(2),merger=ctx.createChannelMerger(2);
         input.connect(splitter);splitter.connect(merger,0,1);splitter.connect(merger,1,0);
