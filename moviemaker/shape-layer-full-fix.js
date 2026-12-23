@@ -233,14 +233,11 @@
         const shape=shapeForContext.get(this);
         if(!shape){if(native)return native(x,y,w,h,r);return this.rect(x,y,w,h)}
         shapeForContext.delete(this);drawShapePath(this,shape,x,y,w,h,r);
-        // The compact export renderer historically omitted shape strokes.
-        // Draw them here for non-preview contexts so preview and export match.
         const liveStrokeWidth=shapeNumericValue(shape,'strokeWidth',10);
-        if(this!==pctx&&liveStrokeWidth>0){
-          this.strokeStyle=shape.stroke||'#ffffff';
-          this.lineWidth=liveStrokeWidth||1;
-          this.stroke();
-        }
+        // Keep the animated outline width and color consistent in preview and export.
+        this.strokeStyle=shape.stroke||'#ffffff';
+        this.lineWidth=Math.max(0,liveStrokeWidth);
+        if(this!==pctx&&liveStrokeWidth>0)this.stroke();
       };
       try{Object.defineProperty(ctx,'roundRect',{value:intercepted,writable:true,configurable:true})}
       catch{try{ctx.roundRect=intercepted}catch{}}
