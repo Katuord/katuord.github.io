@@ -189,6 +189,7 @@
     {label:'描画',names:['描画位置','描画位置（極座標）','極座標変換','極座標変換（描画位置）','拡大縮小','3D回転','不透明度','角丸め','傾斜変形','色反転','画面内に収まるように拡大縮小']},
     {label:'その他',names:['背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ','ドロップシャドウ','フェード','揺れ']}
   ];
+  videoGroups.forEach(group=>group.names.forEach(name=>{if(!videoNames.includes(name))videoNames.push(name)}));
   const audioNames=[
     'エコー','ディレイ','フェードイン','フェードアウト','コンプレッサー','リミッター','ノイズ除去',
     'ローパスフィルタ','ハイパスフィルタ','イコライザー','ローシェルフフィルタ','ハイシェルフフィルタ',
@@ -462,7 +463,7 @@
     const item=selectedItem();if(!item)return;
     snapshot();
     const target=kind==='video'?item.effects:item.audioEffects;
-    const def=effectDefs[name]||{value:50};
+    const def=(kind==='audio'?audioEffectDefs:effectDefs)[name]||{value:50};
     const value=Number(def.value??50);
     const fx={id:uid(),name,enabled:true,value};
     if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=4;}
@@ -476,6 +477,7 @@
     const filters=[];
     let transitionBlur=0;
     const local=localTime(item);
+    const stableNoise=(seed)=>{const n=Math.sin(seed*127.1+31.7)*43758.5453;return n-Math.floor(n)};
     const inDur=clampN(item.enterDuration??.5,.01,Math.max(.01,Number(item.dur)||.01));
     const outDur=clampN(item.exitDuration??.5,.01,Math.max(.01,Number(item.dur)||.01));
     if(item.enterAnim==='ブラー') {
@@ -507,15 +509,67 @@
         if(shift>0)filters.push('drop-shadow('+shift+'px 0 rgba(255,30,60,.65)) drop-shadow(-'+shift+'px 0 rgba(0,220,255,.65))');
       }
       else if(fx.name==='モザイク')filters.push('blur('+Math.max(0,v/7)+'px) contrast(1.35)');
-      else if(fx.name==='ノイズ')filters.push('contrast('+(1+clampN(v,0,100)/260)+')');
+      else if(fx.name==='ノイズ'||fx.name==='ノイズ歪み'||fx.name==='抽象化')filters.push('contrast('+(1+clampN(v,0,100)/260)+')');
       else if(fx.name==='クロマキー')filters.push('saturate('+(1+clampN(v,0,100)/100)+')');
-      else if(fx.name==='揺れ'){
+      else if(fx.name==='色収差'||fx.name==='ノイズ色ずれ')filters.push('drop-shadow('+clampN(v,0,20)+'px 0 rgba(255,35,90,.55)) drop-shadow(-'+clampN(v,0,20)+'px 0 rgba(0,210,255,.55))');
+      else if(fx.name==='露光調整')filters.push('brightness('+Math.pow(2,(v-50)/25)+')');
+      else if(fx.name==='ガンマ補正')filters.push('brightness('+Math.max(.05,v/50)+') contrast('+Math.max(.1,1.3-v/250)+')');
+      else if(fx.name==='減色'||fx.name==='網点'||fx.name==='網点縁取り'||fx.name==='網点影'||fx.name==='網点影（内側）')filters.push('grayscale(.8) contrast('+(1+clampN(v,0,100)/60)+')');
+      else if(fx.name==='方向ブラー'||fx.name==='放射ブラー'||fx.name==='境界ぼかし'||fx.name==='境界ぼかしを解除しながら登場退場')filters.push('blur('+clampN(v,0,30)+'px)');
+      else if(fx.name==='ハイライトとシャドー')filters.push('brightness('+(.75+clampN(v,0,100)/200)+') contrast(1.12)');
+      else if(fx.name==='単色化'||fx.name==='色味調整'||fx.name==='線形色変換')filters.push('sepia('+clampN(v,0,100)/100+') hue-rotate('+(v*1.8)+'deg)');
+      else if(fx.name==='放射光'||fx.name==='グラデーション')filters.push('drop-shadow(0 0 '+clampN(v,0,50)+'px rgba(255,225,160,.8))');
+      else if(fx.name==='影'||fx.name==='影（内側）'||fx.name==='ドロップシャドウ')filters.push('drop-shadow(0 4px '+clampN(v,0,50)+'px rgba(0,0,0,.75))');
+      else if(fx.name==='縁取り'||fx.name==='枠線')filters.push('drop-shadow(0 0 '+clampN(v,0,40)+'px '+(item.outlineColor||'#ffffff')+')');
+      else if(fx.name==='揺れ'||fx.name==='ランダム移動'||fx.name==='反復移動'){
         const amount=clampN(v,0,100);
-        ctx.translate(Math.sin(local*28)*amount/8,Math.cos(local*23)*amount/8);
-      } else if(fx.name==='拡大縮小'){
+        const rate=fx.name==='反復移動'?2:fx.name==='ランダム移動'?8:4;
+        const phase=fx.name==='ランダム移動'?Math.floor(local*rate):local*rate;
+        const dx=(stableNoise(phase+17)-.5)*amount;
+        const dy=(stableNoise(phase+43)-.5)*amount;
+        ctx.translate(dx,dy);
+      } else if(fx.name==='拡大縮小'||fx.name==='ランダム拡大縮小'||fx.name==='反復拡大縮小'){
         const amount=clampN(v,0,100);
-        const pulse=1+Math.sin(local*2*Math.PI)*amount/1000;
-        ctx.scale(pulse,pulse);
+        const wave=fx.name==='ランダム拡大縮小'?stableNoise(Math.floor(local*8)+99)*2-1:Math.sin(local*2*Math.PI*(fx.name==='反復拡大縮小'?2:1));
+        const pulse=1+wave*amount/100;
+        ctx.scale(Math.max(.05,pulse),Math.max(.05,pulse));
+      } else if(fx.name==='跳ねる'||fx.name==='跳ねながら登場退場'){
+        const amount=clampN(v||35,0,100);
+        ctx.translate(0,-Math.abs(Math.sin(local* Math.PI*2))*amount);
+      } else if(fx.name==='波打ち'||fx.name==='ランダム回転'||fx.name==='反復回転'){
+        const amount=clampN(v,0,100);
+        const wave=fx.name==='ランダム回転'?stableNoise(Math.floor(local*8)+5)*2-1:Math.sin(local*2*Math.PI*(fx.name==='反復回転'?2:1));
+        ctx.rotate(wave*amount*Math.PI/180);
+      } else if(fx.name==='3D回転'){
+        const amount=clampN(v,0,100);
+        ctx.scale(Math.max(.05,Math.cos(local*amount*Math.PI/180)),1);
+      } else if(fx.name==='傾斜変形'||fx.name==='ランダム傾斜変形'||fx.name==='反復傾斜変形'){
+        const amount=clampN(v,0,100)/100;
+        const wave=fx.name==='ランダム傾斜変形'?stableNoise(Math.floor(local*8)+77)*2-1:Math.sin(local*2*Math.PI);
+        ctx.transform(1,wave*amount,0,1,0,0);
+      } else if(fx.name==='フェード'||fx.name==='不透明度'||fx.name==='ランダム透過'||fx.name==='反復透過'){
+        let alpha=clampN(v,0,100)/100;
+        if(fx.name==='ランダム透過')alpha*=stableNoise(Math.floor(local*8)+3);
+        if(fx.name==='反復透過')alpha*=.5+.5*Math.sin(local*2*Math.PI);
+        ctx.globalAlpha*=alpha;
+      } else if(fx.name==='反転'||fx.name==='色反転')filters.push('invert('+clampN(v||100,0,100)/100+')');
+      else if(fx.name==='フェードイン・アウト'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const inP=clampN(local/span,0,1);
+        const outP=clampN((Number(item.dur||0)-local)/span,0,1);
+        ctx.globalAlpha*=Math.min(inP,outP);
+      } else if(fx.name==='拡大縮小しながら登場退場'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        const scale=.15+.85*p;ctx.scale(scale,scale);
+      } else if(fx.name==='ぼかしを解除しながら登場退場'||fx.name==='モザイクを解除しながら登場退場'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        filters.push('blur('+(1-p)*clampN(v||12,0,30)+'px)');
+      } else if(fx.name==='回転しながら登場退場'){
+        const span=Math.max(.01,Number(fx.duration||.5));
+        const p=Math.min(clampN(local/span,0,1),clampN((Number(item.dur||0)-local)/span,0,1));
+        ctx.rotate((1-p)*Math.PI);
       } else if(fx.name==='フェード'){
         ctx.globalAlpha*=clampN(v,0,100)/100;
       }
@@ -544,6 +598,27 @@
   const oldItemPreviewTransform=itemPreviewTransform;
   itemPreviewTransform=function(item,items,time=state.playhead) {
     const result=oldItemPreviewTransform(item,items,time);
+    const local=localTime(item,time);
+    for(const fx of item.effects||[]){
+      if(fx.enabled===false)continue;
+      const value=effectValue(item,fx,time);
+      if(fx.name==='跳ねる')result.y-=Math.abs(Math.sin(local*2*Math.PI))*clampN(value,0,100);
+      else if(fx.name==='波打ち')result.rotation+=Math.sin(local*4)*clampN(value,0,100)*Math.PI/180;
+      else if(fx.name==='ランダム移動'||fx.name==='反復移動'){
+        const seed=fx.name==='ランダム移動'?Math.floor(local*8):local*2;
+        result.x+=(Math.sin(seed*12.9898)*.5)*value;
+        result.y+=(Math.cos(seed*78.233)*.5)*value;
+      } else if(fx.name==='ランダム回転'||fx.name==='反復回転'){
+        const wave=fx.name==='ランダム回転'?Math.sin(Math.floor(local*8)*5.17):Math.sin(local*2*Math.PI);
+        result.rotation+=wave*clampN(value,0,100)*Math.PI/180;
+      } else if(fx.name==='ランダム拡大縮小'||fx.name==='反復拡大縮小'){
+        const wave=fx.name==='ランダム拡大縮小'?Math.sin(Math.floor(local*8)*7.13):Math.sin(local*2*Math.PI);
+        result.scale*=Math.max(.05,1+wave*clampN(value,0,100)/100);
+      } else if(fx.name==='不透明度'||fx.name==='ランダム透過'||fx.name==='反復透過'){
+        const wave=fx.name==='ランダム透過'?Math.abs(Math.sin(Math.floor(local*8)*9.1)):fx.name==='反復透過'?.5+.5*Math.sin(local*2*Math.PI):1;
+        result.opacity=wave*clampN(value,0,100);
+      }
+    }
     const distance=Math.max(0,Number(item.transitionDistance??420));
     const inP=transitionProgress(item,time,'enter'),outP=transitionProgress(item,time,'exit');
     const applySlide=(name,p,enter)=>{
