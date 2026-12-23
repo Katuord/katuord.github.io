@@ -620,7 +620,7 @@
       if (fx.name==='モーションブラー') {
         const advanced=document.createElement('div');advanced.className='mm-effect-advanced';
         const duration=makeNumber('残像時間（秒）',Number(fx.trailDuration??.18),.01,v=>{snapshot();fx.trailDuration=clampN(v,.03,.6);renderPreview()},.03,.6);
-        const samples=makeNumber('サンプル数',Number(fx.samples??4),1,v=>{snapshot();fx.samples=Math.round(clampN(v,2,8));renderPreview()},2,8);
+        const samples=makeNumber('サンプル数',Number(fx.samples??3),1,v=>{snapshot();fx.samples=Math.round(clampN(v,2,6));renderPreview()},2,6);
         advanced.append(duration,samples);card.append(advanced);
       }
 
@@ -675,7 +675,7 @@
     const def=(kind==='audio'?audioEffectDefs:effectDefs)[name]||{value:50};
     const value=Number(def.value??50);
     const fx={id:uid(),name,enabled:true,value};
-    if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=4;}
+    if(name==='モーションブラー'){fx.trailDuration=.18;fx.samples=3;}
     target.push(fx);
     renderProperties();renderPreview();toast(name+'を追加しました。開始値・終了値とイージングを設定できます');
   };
@@ -1126,7 +1126,7 @@
       state.selected=[];
       state.items.forEach(item=>{if(!selectedIds.has(item.id))item.hidden=true;});
       state.projectColor='rgba(0,0,0,0)';
-      const samples=Math.max(2,Math.min(8,...blurItems.map(item=>Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.samples)||4))));
+      const samples=Math.max(2,Math.min(6,...blurItems.map(item=>Math.round(Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.samples)||3))));
       const trailDuration=Math.max(.03,Math.min(.6,...blurItems.map(item=>Number((item.effects||[]).find(fx=>fx.name==='モーションブラー')?.trailDuration)||.18)));
       for(let step=samples;step>=1;step--){
         state.playhead=Math.max(0,playhead-trailDuration*step/samples);
