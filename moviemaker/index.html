@@ -43,7 +43,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const audioEffectsResponse=await fetch('./audio-effects-runtime.js?v=20261223-audiofx3',{cache:'no-store'});
  if(!audioEffectsResponse.ok)throw new Error('音声エフェクトデータの読込に失敗しました ('+audioEffectsResponse.status+')');
  const audioEffectsCode=await audioEffectsResponse.text();
- const communityResponse=await fetch('./community-publishing-chat.js?v=20261223-community2',{cache:'no-store'});
+ const communityResponse=await fetch('./community-publishing-chat.js?v=20261223-community3',{cache:'no-store'});
  if(!communityResponse.ok)throw new Error('コミュニティ機能の読込に失敗しました ('+communityResponse.status+')');
  const communityCode=await communityResponse.text();
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261222-1',{cache:'no-store'});
