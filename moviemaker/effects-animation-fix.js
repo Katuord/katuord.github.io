@@ -715,6 +715,30 @@
     const def=(kind==='audio'?audioEffectDefs:effectDefs)[name]||{value:50};
     const value=Number(def.value??50);
     const fx={id:uid(),name,enabled:true,value};
+    const effectParameterDefaults={
+      '背景画像':{color:'#202124'},
+      '画像の貼り付け':{scale:1,offsetX:0,offsetY:0},
+      '敷き詰め':{scale:1,spacing:0},
+      '複製して反転':{offsetX:0,offsetY:0},
+      '注目カメラ':{zoom:1.5,targetX:0,targetY:0},
+      '中心位置':{targetX:0,targetY:0},
+      '円形配置':{radius:180,angle:0,speed:0},
+      '描画位置':{offsetX:0,offsetY:0},
+      '描画位置（極座標）':{angle:0,radius:180},
+      '極座標変換（描画位置）':{angle:0,radius:180},
+      '極座標変換':{angle:0,strength:50},
+      'クリッピング':{clipPercent:100,softness:0,direction:'left'},
+      '斜めクリッピング':{clipPercent:100,softness:0,direction:'left',clipAngle:35},
+      '場面切り替え（ルール画像）':{transitionProgress:100,softness:0,direction:'left'},
+      '画面内に収まるように拡大縮小':{margin:24},
+      '余白追加':{padding:40},
+      'メッシュ変形':{amplitude:20,frequency:4,phase:0},
+      'ディスプレイスメントマップ':{amplitude:18,frequency:3,phase:0},
+      'モーショントラッキング':{targetX:0,targetY:0},
+      'ランダム配置':{radius:120,seed:1},
+      'シャープ化':{amount:50}
+    };
+    Object.assign(fx,effectParameterDefaults[name]||{});
     // Initialize color-bearing parameters so their color controls and
     // independent parameter easing are present from the first render.
     if(name==='背景塗りつぶし'){fx.color='#202124';}
