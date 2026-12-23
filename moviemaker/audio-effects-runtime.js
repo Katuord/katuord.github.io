@@ -9,6 +9,8 @@
   const enabledFx=item=>(item.audioEffects||[]).filter(fx=>fx&&fx.enabled!==false);
   const fxValue=(item,fx)=>typeof window.mmGetEffectValue==='function'
     ? window.mmGetEffectValue(item,fx,state.playhead) : Number(fx.value||0);
+  const fxParam=(item,fx,key,fallback)=>typeof window.mmGetEffectParameter==='function'
+    ? window.mmGetEffectParameter(item,fx,key,state.playhead) : (fx?.[key]??fallback);
   const byName=(item,name)=>enabledFx(item).filter(fx=>fx.name===name);
   const first=(item,name)=>byName(item,name)[0];
   const val=(item,name,fallback)=>{const fx=first(item,name);return fx?fxValue(item,fx):fallback};
@@ -94,17 +96,28 @@
     source.mmMediaSource=mediaSource;
     nodes.push(mediaSource);
     let input=mediaSource,pitch=1,envelope=ctx.createGain(),panNode=null;
+    const liveEffects=[];
+    const watch=(effect,apply)=>liveEffects.push({effect,apply});
     const connect=node=>{input.connect(node);input=node;nodes.push(node);return node};
     // Shared envelope gain keeps timeline fades and audio FX in one graph.
     connect(envelope);envelope.gain.value=1;
     for(const effect of fx){
       const name=effect.name,v=fxValue(item,effect);
-      if(name==='音量'){const g=ctx.createGain();g.gain.value=clamp(v,0,200)/100;connect(g)}
-      else if(name==='音量（dB）'){const g=ctx.createGain();g.gain.value=Math.pow(10,clamp(v,-60,12)/20);connect(g)}
-      else if(name==='ラウドネス'){const g=ctx.createGain();g.gain.value=Math.pow(10,clamp(v,-24,0)/20);connect(g)}
-      else if(name==='ノーマライズ'){const g=ctx.createGain();g.gain.value=Math.pow(10,clamp(v,-12,0)/20);connect(g)}
-      else if(name==='パン'){
+      if(name==='音量'){
+        const g=ctx.createGain();g.gain.value=clamp(v,0,200)/100;connect(g);
+        watch(effect,(value,now)=>g.gain.setTargetAtTime(clamp(value,0,200)/100,now,.015));
+      }else if(name==='音量（dB）'){
+        const g=ctx.createGain();g.gain.value=Math.pow(10,clamp(v,-60,12)/20);connect(g);
+        watch(effect,(value,now)=>g.gain.setTargetAtTime(Math.pow(10,clamp(value,-60,12)/20),now,.015));
+      }else if(name==='ラウドネス'){
+        const g=ctx.createGain();g.gain.value=Math.pow(10,clamp(v,-24,0)/20);connect(g);
+        watch(effect,(value,now)=>g.gain.setTargetAtTime(Math.pow(10,clamp(value,-24,0)/20),now,.015));
+      }else if(name==='ノーマライズ'){
+        const g=ctx.createGain();g.gain.value=Math.pow(10,clamp(v,-12,0)/20);connect(g);
+        watch(effect,(value,now)=>g.gain.setTargetAtTime(Math.pow(10,clamp(value,-12,0)/20),now,.015));
+      }else if(name==='パン'){
         panNode=ctx.createStereoPanner();panNode.pan.value=clamp(v,-100,100)/100;connect(panNode);
+        watch(effect,(value,now)=>panNode.pan.setTargetAtTime(clamp(value,-100,100)/100,now,.015));
       }else if(['ローパスフィルタ','ハイパスフィルタ','バンドパスフィルタ','ノッチフィルタ','ピークフィルタ','ローシェルフフィルタ','ハイシェルフフィルタ','イコライザー'].includes(name)){
         const f=ctx.createBiquadFilter();
         const frequencies={'ローパスフィルタ':'lowpass','ハイパスフィルタ':'highpass','バンドパスフィルタ':'bandpass','ノッチフィルタ':'notch','ピークフィルタ':'peaking','ローシェルフフィルタ':'lowshelf','ハイシェルフフィルタ':'highshelf','イコライザー':'peaking'};
@@ -114,12 +127,21 @@
         else if(name==='ハイシェルフフィルタ'){f.frequency.value=5000;f.gain.value=clamp(v,-24,24)}
         else{f.frequency.value=clamp(v,20,20000);if(name==='ピークフィルタ')f.Q.value=1.4}
         connect(f);
+        watch(effect,(value,now)=>{
+          if(name==='イコライザー'||name==='ローシェルフフィルタ'||name==='ハイシェルフフィルタ')f.gain.setTargetAtTime(clamp(value,-24,24),now,.02);
+          else f.frequency.setTargetAtTime(clamp(value,20,20000),now,.02);
+        });
       }else if(name==='フィルター'){
         const f=ctx.createBiquadFilter();
         const types=['lowpass','highpass','bandpass','notch','peaking','lowshelf','highshelf'];
         f.type=types.includes(effect.filterType)?effect.filterType:'lowpass';
-        f.frequency.value=clamp(v,20,20000);f.Q.value=clamp(effect.q??.707,.1,20);
-        f.gain.value=clamp(effect.gain??0,-24,24);connect(f);
+        f.frequency.value=clamp(v,20,20000);f.Q.value=clamp(fxParam(item,effect,'q',.707),.1,20);
+        f.gain.value=clamp(fxParam(item,effect,'gain',0),-24,24);connect(f);
+        watch(effect,(value,now)=>{
+          f.frequency.setTargetAtTime(clamp(value,20,20000),now,.02);
+          f.Q.setTargetAtTime(clamp(fxParam(item,effect,'q',.707),.1,20),now,.02);
+          f.gain.setTargetAtTime(clamp(fxParam(item,effect,'gain',0),-24,24),now,.02);
+        });
       }else if(name==='コンプレッサー'||name==='リミッター'||name==='サイドチェイン'||name==='ゲート'||name==='エキスパンダー'||name==='デノイズ'||name==='ノイズ除去'||name==='ディエッサー'){
         const c=ctx.createDynamicsCompressor();
         c.threshold.value=name==='リミッター'?-6:name==='ゲート'?-48:name==='ディエッサー'?-28:-24;
@@ -179,7 +201,7 @@
       }
     }
     const output=ctx.createGain();input.connect(output);output.connect(ctx.destination);nodes.push(output);
-    const graph={ctx,nodes,oscillators,envelope,output,pitch,noise:fx.some(f=>f.name==='ノイズ'),disconnected:false};
+    const graph={ctx,nodes,oscillators,envelope,output,pitch,liveEffects,noise:fx.some(f=>f.name==='ノイズ'),disconnected:false};
     source.el.playbackRate=clamp(Number(source.el.playbackRate||1)*pitch,.0625,16);
     return graph;
   }
@@ -228,8 +250,16 @@
           if(fx.name==='フェードアウト')envelope*=clamp((Number(item.dur||0)-local)/Math.max(.01,v||.5),0,1);
         }
         graph.envelope.gain.setTargetAtTime(envelope,graph.ctx.currentTime,.015);
+        for(const entry of graph.liveEffects||[]){
+          try{entry.apply(fxValue(item,entry.effect),graph.ctx.currentTime)}catch(error){console.warn('Audio effect automation skipped',entry.effect?.name,error)}
+        }
+        let livePitch=1;
+        for(const fx of enabledFx(item)){
+          if(fx.name==='ピッチシフト')livePitch*=Math.pow(2,clamp(fxValue(item,fx),-12,12)/12);
+          else if(fx.name==='タイムストレッチ')livePitch*=clamp(fxValue(item,fx),.25,4);
+        }
         const globalRate=clamp(Number(document.querySelector('#playSpeed')?.value||1),.1,4);
-        const base=clamp(Number(currentValue(item,'speed',state.playhead)||1)*globalRate*Number(source.mmPitchMultiplier||1),.0625,16);
+        const base=clamp(Number(currentValue(item,'speed',state.playhead)||1)*globalRate*livePitch,.0625,16);
         if(Math.abs(source.el.playbackRate-base)>.001)source.el.playbackRate=base;
       }catch{}
     }
