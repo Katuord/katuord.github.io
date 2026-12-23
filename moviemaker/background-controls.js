@@ -225,7 +225,7 @@
           [title==='場面切り替え（ルール画像）'?'transitionProgress':'clipPercent','表示量（%）',100,0,100,1],
           ['softness','境界の柔らかさ',0,0,100,1]
         ]);
-        controls.append(selectControl(fx,'direction','方向',directions,'left'));
+        controls.append(selectControl(fx,'direction','方向',title==='斜めクリッピング'?[['left','左'],['right','右']]:directions,'left'));
         if(title==='斜めクリッピング')addNumbersForEffect([['clipAngle','斜め角度',35,-89,89,1]]);
       } else if(title==='画面内に収まるように拡大縮小') {
         addNumbersForEffect([['margin','余白',24,0,500,1]]);
