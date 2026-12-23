@@ -111,7 +111,7 @@
         const amount=clamp(v,-100,100)/100;ctx.transform(1,0,amount,1,0,0);
       }else if(fx.name==='回転'){
         ctx.rotate(v*Math.PI/180);
-      }else if(fx.name==='角丸め'||fx.name==='図形切り抜き'){
+      }else if((fx.name==='角丸め'||fx.name==='図形切り抜き')&&item.type!=='shape'){
         const w=Math.max(1,Number(currentValue(item,'width',state.playhead)||item.width||400));
         const h=Math.max(1,Number(currentValue(item,'height',state.playhead)||item.height||240));
         ctx.beginPath();
