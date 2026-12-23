@@ -65,6 +65,13 @@
     return t<.5?easeOut(t*2)/2:.5+easeIn((t-.5)*2)/2;
   };
   const audioEffectDefs = {
+    'ノイズ':{min:0,max:100,step:1,value:15,unit:'%'},
+    'チューブディストーション':{min:0,max:100,step:1,value:20,unit:'%'},
+    'ビブラート':{min:0,max:100,step:1,value:25,unit:'%'},
+    'トレモロ':{min:0,max:100,step:1,value:25,unit:'%'},
+    'ロボット化':{min:0,max:100,step:1,value:50,unit:'%'},
+    '音波':{min:0,max:100,step:1,value:50,unit:'%'},
+    'ピークフィルタ':{min:20,max:20000,step:10,value:1000,unit:'Hz'},
     'エコー':{min:0,max:100,step:1,value:35,unit:'%'},
     'ディレイ':{min:0,max:1000,step:1,value:250,unit:'ms'},
     'フェードイン':{min:0,max:10,step:.01,value:0.5,unit:'秒'},
@@ -225,15 +232,20 @@
     {label:'その他',names:['背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ','ドロップシャドウ','フェード','揺れ']}
   ];
   videoGroups.forEach(group=>group.names.forEach(name=>{if(!videoNames.includes(name))videoNames.push(name)}));
-  const audioNames=[
-    'エコー','ディレイ','フェードイン','フェードアウト','コンプレッサー','リミッター','ノイズ除去',
-    'ローパスフィルタ','ハイパスフィルタ','イコライザー','ローシェルフフィルタ','ハイシェルフフィルタ',
-    'バンドパスフィルタ','ノッチフィルタ','リバーブ','コーラス','フランジャー','フェイザー',
-    'ディストーション','オーバードライブ','サイドチェイン','ピッチシフト','タイムストレッチ',
-    'ステレオ幅','左右反転','音量','音量（dB）','パン','ラウドネス','ゲート','エキスパンダー',
-    'デノイズ','ディエッサー','エンハンサー','ビットクラッシャー','サンプルレート変換',
-    '逆位相','チャンネルミキサー','ボイスチェンジャー','フォルマント','ノーマライズ'
+  const audioGroups=[
+    {label:'エフェクト',names:[
+      'エコー','ディレイ','フェードイン','フェードアウト','ノイズ','ディストーション','チューブディストーション',
+      'ビブラート','フランジャー','トレモロ','フェイザー','ロボット化','音波','コンプレッサー','リミッター',
+      'ノイズ除去','リバーブ','コーラス','オーバードライブ','サイドチェイン','ピッチシフト','タイムストレッチ',
+      'ゲート','エキスパンダー','デノイズ','ディエッサー','エンハンサー','ビットクラッシャー','瞬間ループ','ラウドネス'
+    ]},
+    {label:'フィルター',names:[
+      'イコライザー','ノッチフィルタ','ハイシェルフフィルタ','ハイパスフィルタ',
+      'バンドパスフィルタ','ピークフィルタ','ローシェルフフィルタ','ローパスフィルタ'
+    ]},
+    {label:'基本',names:['パン','音量','音量（dB）']}
   ];
+  const audioNames=audioGroups.flatMap(group=>group.names);
   if(Array.isArray(FX_AUDIO))FX_AUDIO.splice(0,FX_AUDIO.length,...audioNames);
   if (Array.isArray(FX_VIDEO)) FX_VIDEO.splice(0,FX_VIDEO.length,...videoNames);
 
@@ -476,14 +488,15 @@
       const content=document.createElement('div');
       const search=document.createElement('input');search.placeholder='エフェクトを検索';search.style.width='100%';
       const category=document.createElement('select');category.style.cssText='width:100%;margin-top:7px;height:30px';
-      [['all','すべて'],...(kind==='video'?videoGroups.map((group,index)=>['g'+index,group.label]):[['audio','音声エフェクト']])].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;category.append(option)});
+      const groups=kind==='video'?videoGroups:audioGroups;
+      [['all','すべて'],...groups.map((group,index)=>['g'+index,group.label])].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;category.append(option)});
       const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px';
       const fill=()=>{
         list.innerHTML='';
         const selectedGroup=category.value;
-        const visible=kind==='video'&&selectedGroup!=='all'
-          ? (videoGroups[Number(selectedGroup.slice(1))]?.names||[])
-          : names;
+        const visible=selectedGroup==='all'
+          ? names
+          : (groups[Number(selectedGroup.slice(1))]?.names||[]);
         [...new Set(visible)].filter(name=>names.includes(name)&&name.toLowerCase().includes(search.value.trim().toLowerCase())).forEach(name=>{
           const button=document.createElement('button');button.type='button';button.textContent=name;
           button.onclick=()=>{addEffect(kind,name);closeDialog()};
