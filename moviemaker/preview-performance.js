@@ -22,8 +22,8 @@
           if (Math.abs(next - current) <= tolerance) return;
           // The renderer assigns the same target repeatedly while a seek is
           // pending. Do not restart that decode request on every frame.
-          if (typeof playing !== 'undefined' && playing &&
-              Number.isFinite(lastRequest) && Math.abs(next - lastRequest) < 0.09) return;
+          const duplicateTolerance = typeof playing !== 'undefined' && playing ? 0.09 : 0.002;
+          if (Number.isFinite(lastRequest) && Math.abs(next - lastRequest) < duplicateTolerance) return;
           currentTimeDescriptor.set.call(this, next);
           this.__mmLastRequestedTime = next;
         }
