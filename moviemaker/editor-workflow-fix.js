@@ -797,3 +797,340 @@
   // Use the current shared timeline scroll origin when dropping local assets.
   // The capture handler above replaces the older split-scroll calculation.
 })();
+
+/* Hard timeline collision + universal clip edge resize.
+   This runs after the workflow helpers and captures clip pointer events before
+   the legacy handler, so every media type uses the same interaction. */
+(() => {
+  const $ = (selector, root=document) => root.querySelector(selector);
+  const $$ = (selector, root=document) => Array.from(root.querySelectorAll(selector));
+  const frame = () => 1 / Math.max(1, Number(state.fps) || 30);
+  const fps = () => Math.max(1, Number(state.fps) || 30);
+  const pps = () => Math.max(1, Number(state.zoom) || 72);
+  const rowHeight = () => Math.max(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rowh')) || 40);
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const endOf = item => Number(item.start || 0) + Number(item.dur || 0);
+  const sameScene = (a,b) => (a.scene || 'メイン') === (b.scene || 'メイン');
+  const overlaps = (start,dur,other) =>
+    start < Number(other.start || 0) + Number(other.dur || 0) - 0.0001 &&
+    start + dur > Number(other.start || 0) + 0.0001;
+
+  const css = document.createElement('style');
+  css.id = 'mm-hard-collision-resize-style';
+  css.textContent = [
+    '.mm-timeline-unified .clip{position:relative}',
+    '.mm-clip-resize-edge{position:absolute!important;top:0!important;bottom:0!important;width:10px!important;z-index:80!important;display:block!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;opacity:1!important;cursor:ew-resize!important;touch-action:none!important;pointer-events:auto!important}',
+    '.mm-clip-resize-edge[data-edge="left"]{left:0!important}',
+    '.mm-clip-resize-edge[data-edge="right"]{right:0!important}',
+    '.mm-clip-resize-edge::after{content:"";position:absolute;top:35%;bottom:35%;left:3px;width:3px;border-radius:3px;background:#fff;opacity:.62;box-shadow:0 0 2px #000}',
+    '.mm-clip-resize-edge[data-edge="right"]::after{left:auto;right:3px}',
+    '.mm-clip-resize-edge:hover::after{opacity:1;background:#fff}',
+    '.mm-timeline-unified .clip{touch-action:none!important}',
+    'body.mm-clip-interacting,body.mm-clip-interacting *{user-select:none!important;-webkit-user-select:none!important}'
+  ].join('\n');
+  document.head.append(css);
+
+  function attachResizeEdges() {
+    $$('.mm-timeline-unified .clip[data-id],#trackScroll .clip[data-id]').forEach(clip => {
+      if (!clip.querySelector('.mm-clip-resize-edge[data-edge="left"]')) {
+        const edge = document.createElement('div');
+        edge.className = 'mm-clip-resize-edge';
+        edge.dataset.edge = 'left';
+        edge.title = '左端をドラッグして開始位置・長さを変更';
+        edge.setAttribute('aria-label','左端をドラッグして長さを変更');
+        clip.append(edge);
+      }
+      if (!clip.querySelector('.mm-clip-resize-edge[data-edge="right"]')) {
+        const edge = document.createElement('div');
+        edge.className = 'mm-clip-resize-edge';
+        edge.dataset.edge = 'right';
+        edge.title = '右端をドラッグして長さを変更';
+        edge.setAttribute('aria-label','右端をドラッグして長さを変更');
+        clip.append(edge);
+      }
+    });
+  }
+
+  if (typeof renderTimeline === 'function') {
+    const previousRenderTimeline = renderTimeline;
+    renderTimeline = function(...args) {
+      const result = previousRenderTimeline.apply(this,args);
+      attachResizeEdges();
+      return result;
+    };
+  }
+
+  function beginClipInteraction(event, clip, item) {
+    if (event.button !== 0 || item.locked) {
+      if (item.locked) toast('このアイテムはロックされています');
+      return;
+    }
+    const id = String(item.id);
+    const selected = Array.isArray(state.selected) ? state.selected.slice() : [];
+    const wasSelected = selected.includes(id);
+    const ctrl = !!event.ctrlKey;
+    const edge = event.target.closest('.mm-clip-resize-edge')?.dataset.edge || '';
+    let selectionChanged = false;
+
+    if (ctrl) {
+      if (wasSelected) {
+        state.selected = selected.filter(value => value !== id);
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        renderTimeline();
+        renderProperties();
+        return;
+      }
+      state.selected = [...new Set([...selected,id])];
+      selectionChanged = true;
+    } else if (!wasSelected) {
+      state.selected = [id];
+      selectionChanged = true;
+    }
+
+    // Ctrl is reserved for additive selection; edge trimming is a normal drag.
+    const mode = ctrl ? 'move' : (edge === 'left' || edge === 'right' ? edge : 'move');
+    const scene = item.scene || 'メイン';
+    const moving = mode === 'move'
+      ? state.items.filter(entry => state.selected.includes(entry.id) && (entry.scene || 'メイン') === scene)
+      : [item];
+    const records = moving.map(entry => ({
+      item: entry,
+      id: entry.id,
+      start: Number(entry.start || 0),
+      dur: Math.max(frame(),Number(entry.dur || frame())),
+      inPoint: Number(entry.inPoint || 0),
+      layer: clamp(Math.round(Number(entry.layer) || 0),0,49),
+      node: document.querySelector('.clip[data-id="' + CSS.escape(String(entry.id)) + '"]')
+    }));
+    if (!records.length) return;
+
+    const movingIds = new Set(records.map(record => record.id));
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const pointerId = event.pointerId;
+    let latestX = startX;
+    let latestY = startY;
+    let didDrag = false;
+    let raf = 0;
+    let changedByWall = false;
+    let lastResolved = {deltaFrames:0,layerDelta:0,start:null,dur:null};
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    try { clip.setPointerCapture(pointerId); } catch {}
+    document.body.classList.add('mm-clip-interacting');
+
+    function resolveMove(rawDeltaFrames, rawLayerDelta) {
+      let deltaFrames = rawDeltaFrames;
+      let layerDelta = rawLayerDelta;
+      const delta = deltaFrames / fps();
+
+      // A vertical lane change is rejected as one unit if any selected clip
+      // would land on top of another clip in the destination lane.
+      if (layerDelta !== 0) {
+        const blocked = records.some(record => {
+          const targetLayer = clamp(record.layer + layerDelta,0,49);
+          return state.items.some(other =>
+            !movingIds.has(other.id) &&
+            sameScene(other,record.item) &&
+            Number(other.layer) === targetLayer &&
+            overlaps(record.start + delta,record.dur,other)
+          );
+        });
+        if (blocked) {
+          layerDelta = 0;
+          changedByWall = true;
+        }
+      }
+
+      // Same-lane movement stops at the nearest clip edge instead of jumping
+      // through it or being silently reassigned to a different layer/time.
+      if (layerDelta === 0 && deltaFrames !== 0) {
+        if (deltaFrames > 0) {
+          let maxFrames = deltaFrames;
+          for (const record of records) {
+            const next = state.items.filter(other =>
+              !movingIds.has(other.id) &&
+              sameScene(other,record.item) &&
+              Number(other.layer) === record.layer &&
+              Number(other.start || 0) >= record.start + record.dur - 0.0001
+            );
+            for (const other of next) {
+              const gapFrames = Math.floor((Number(other.start) - (record.start + record.dur)) * fps() + 0.00001);
+              maxFrames = Math.min(maxFrames,Math.max(0,gapFrames));
+            }
+          }
+          if (maxFrames < deltaFrames) changedByWall = true;
+          deltaFrames = maxFrames;
+        } else {
+          let minFrames = deltaFrames;
+          for (const record of records) {
+            const previous = state.items.filter(other =>
+              !movingIds.has(other.id) &&
+              sameScene(other,record.item) &&
+              Number(other.layer) === record.layer &&
+              endOf(other) <= record.start + 0.0001
+            );
+            for (const other of previous) {
+              const gapFrames = Math.ceil((endOf(other) - record.start) * fps() - 0.00001);
+              minFrames = Math.max(minFrames,Math.min(0,gapFrames));
+            }
+          }
+          if (minFrames > deltaFrames) changedByWall = true;
+          deltaFrames = minFrames;
+        }
+      }
+      return {deltaFrames,layerDelta};
+    }
+
+    function resizeValues(rawDeltaFrames) {
+      const record = records[0];
+      const lane = state.items.filter(other =>
+        other !== record.item &&
+        sameScene(other,record.item) &&
+        Number(other.layer) === record.layer
+      );
+      if (mode === 'right') {
+        const nextStart = lane
+          .filter(other => Number(other.start || 0) >= record.start + 0.0001)
+          .reduce((min,other) => Math.min(min,Number(other.start || 0)),Infinity);
+        const maxDur = Number.isFinite(nextStart)
+          ? Math.max(frame(),nextStart-record.start)
+          : Infinity;
+        const dur = clamp(record.dur + rawDeltaFrames / fps(),frame(),maxDur);
+        return {start:record.start,dur};
+      }
+      const previousEnd = lane
+        .map(endOf)
+        .filter(end => end <= record.start + 0.0001)
+        .reduce((max,end) => Math.max(max,end),0);
+      const originalEnd = record.start + record.dur;
+      const minStart = Math.min(previousEnd,originalEnd-frame());
+      const start = clamp(record.start + rawDeltaFrames / fps(),minStart,originalEnd-frame());
+      return {start,dur:originalEnd-start};
+    }
+
+    function resolve() {
+      const rawDeltaFrames = Math.round(((latestX-startX) / pps()) * fps());
+      const rawLayerDelta = mode === 'move'
+        ? Math.round((latestY-startY) / rowHeight())
+        : 0;
+      if (mode === 'move') {
+        const result = resolveMove(rawDeltaFrames,rawLayerDelta);
+        lastResolved = {deltaFrames:result.deltaFrames,layerDelta:result.layerDelta,start:null,dur:null};
+      } else {
+        const result = resizeValues(rawDeltaFrames);
+        lastResolved = {deltaFrames:rawDeltaFrames,layerDelta:0,start:result.start,dur:result.dur};
+      }
+      return lastResolved;
+    }
+
+    function paint() {
+      raf = 0;
+      const result = resolve();
+      if (mode === 'move') {
+        const dx = result.deltaFrames / fps() * pps();
+        const dy = result.layerDelta * rowHeight();
+        records.forEach(record => {
+          if (record.node) record.node.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        });
+      } else {
+        const record = records[0];
+        if (!record.node) return;
+        const start = result.start;
+        const dur = result.dur;
+        record.node.style.left = start * pps() + 'px';
+        record.node.style.width = Math.max(18,dur * pps()) + 'px';
+      }
+    }
+
+    function cleanupVisuals() {
+      records.forEach(record => {
+        if (!record.node) return;
+        record.node.style.transform = '';
+        record.node.style.left = '';
+        record.node.style.width = '';
+      });
+    }
+
+    const finish = cancelled => {
+      window.removeEventListener('pointermove',onMove);
+      window.removeEventListener('pointerup',onUp);
+      window.removeEventListener('pointercancel',onCancel);
+      if (raf) cancelAnimationFrame(raf);
+      document.body.classList.remove('mm-clip-interacting');
+      if (!didDrag || cancelled) {
+        cleanupVisuals();
+        const collapse = !ctrl && wasSelected && selected.length > 1 && !didDrag;
+        if (!cancelled && (selectionChanged || collapse)) {
+          if (collapse) state.selected = [id];
+          renderTimeline();
+          renderProperties();
+        }
+        return;
+      }
+
+      const result = resolve();
+      cleanupVisuals();
+      if (mode === 'move') {
+        const delta = result.deltaFrames / fps();
+        for (const record of records) {
+          record.item.start = Math.max(0,Math.round((record.start + delta) * fps()) / fps());
+          record.item.layer = clamp(record.layer + result.layerDelta,0,49);
+        }
+        state.layerCount = clamp(Math.max(Number(state.layerCount) || 8,...state.items.map(entry => Number(entry.layer) + 1)),1,50);
+      } else {
+        const record = records[0];
+        record.item.start = Math.max(0,Math.round(result.start * fps()) / fps());
+        record.item.dur = Math.max(frame(),Math.round(result.dur * fps()) / fps());
+        if (mode === 'left' && ['audio','video','voice'].includes(record.item.type)) {
+          record.item.inPoint = record.inPoint + (record.item.start-record.start);
+        }
+      }
+
+      state.duration = Math.max(10,...state.items.map(entry => Number(entry.start || 0) + Number(entry.dur || 0) + 2));
+      renderTimeline();
+      renderProperties();
+      renderPreview();
+      updateTransport();
+      if (typeof updateLayerButton === 'function') updateLayerButton();
+      if (changedByWall) toast('隣のクリップに当たったため、そこで止まりました');
+    };
+    const onMove = ev => {
+      if (ev.pointerId !== pointerId || (ev.pointerType === 'mouse' && ev.buttons === 0)) return;
+      ev.preventDefault();
+      latestX = ev.clientX;
+      latestY = ev.clientY;
+      if (Math.hypot(latestX-startX,latestY-startY) >= 3) didDrag = true;
+      if (!raf) raf = requestAnimationFrame(paint);
+    };
+    const onUp = ev => {
+      if (ev.pointerId !== pointerId) return;
+      finish(false);
+    };
+    const onCancel = ev => {
+      if (ev.pointerId !== pointerId) return;
+      finish(true);
+    };
+    window.addEventListener('pointermove',onMove,{passive:false});
+    window.addEventListener('pointerup',onUp,{once:true});
+    window.addEventListener('pointercancel',onCancel,{once:true});
+  }
+
+  // Capture first so the old drag routine cannot override wall constraints.
+  document.addEventListener('pointerdown',event => {
+    const clip = event.target.closest?.('.clip[data-id]');
+    if (!clip) return;
+    const item = state.items.find(entry => String(entry.id) === String(clip.dataset.id));
+    if (!item) return;
+    beginClipInteraction(event,clip,item);
+  },true);
+
+  // Keep a callable handler for integrations that invoke the legacy hook directly.
+  try { clipPointerDown = function(event,item,clip){ if(event&&clip&&item) beginClipInteraction(event,clip,item); }; } catch {}
+  attachResizeEdges();
+  requestAnimationFrame(attachResizeEdges);
+})();
