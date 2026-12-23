@@ -715,9 +715,9 @@
   }
   function createAudioFxNode(ctx,fx) {
     const name=fx.name;
-    if(['ローパスフィルタ','ハイパスフィルタ','バンドパスフィルタ','ノッチフィルタ','ローシェルフフィルタ','ハイシェルフフィルタ','イコライザー'].includes(name)){
+    if(['ローパスフィルタ','ハイパスフィルタ','バンドパスフィルタ','ノッチフィルタ','ローシェルフフィルタ','ハイシェルフフィルタ','イコライザー','ピークフィルタ'].includes(name)){
       const node=ctx.createBiquadFilter();
-      node.type=({ローパスフィルタ:'lowpass',ハイパスフィルタ:'highpass',バンドパスフィルタ:'bandpass',ノッチフィルタ:'notch',ローシェルフフィルタ:'lowshelf',ハイシェルフフィルタ:'highshelf',イコライザー:'peaking'})[name];
+      node.type=({ローパスフィルタ:'lowpass',ハイパスフィルタ:'highpass',バンドパスフィルタ:'bandpass',ノッチフィルタ:'notch',ローシェルフフィルタ:'lowshelf',ハイシェルフフィルタ:'highshelf',イコライザー:'peaking',ピークフィルタ:'peaking'})[name];
       return {fx,type:'filter',node};
     }
     if(['音量','音量（dB）','チャンネルミキサー','ノーマライズ','ステレオ幅'].includes(name)){
@@ -736,15 +736,20 @@
       const node=ctx.createConvolver();node.buffer=impulseBuffer(ctx);
       return {fx,type:'reverb',node};
     }
-    if(['ディストーション','オーバードライブ','ビットクラッシャー'].includes(name)){
+    if(['ディストーション','チューブディストーション','オーバードライブ','ビットクラッシャー','ノイズ','ロボット化'].includes(name)){
       const node=ctx.createWaveShaper();node.oversample='4x';
       return {fx,type:'distortion',node};
     }
-    if(['コーラス','フランジャー','フェイザー'].includes(name)){
+    if(['コーラス','フランジャー','フェイザー','ビブラート'].includes(name)){
       const node=ctx.createDelay(.08),osc=ctx.createOscillator(),mod=ctx.createGain(),base=ctx.createGain();
       osc.type='sine';osc.frequency.value=name==='フランジャー'?.35:.8;mod.gain.value=name==='フランジャー'?.004:.012;
       osc.connect(mod);mod.connect(node.delayTime);osc.start();
       return {fx,type:'modDelay',node,osc,mod,base};
+    }
+    if(name==='トレモロ'){
+      const node=ctx.createGain(),osc=ctx.createOscillator(),mod=ctx.createGain();
+      osc.type='sine';osc.frequency.value=5;mod.gain.value=.25;osc.connect(mod);mod.connect(node.gain);osc.start();
+      return {fx,type:'tremolo',node,osc,mod};
     }
     if(['フェードイン','フェードアウト','サイドチェイン','ラウドネス'].includes(name)){
       return {fx,type:'gain',node:ctx.createGain()};
@@ -828,11 +833,14 @@
         // Wet convolution is blended with the dry signal at a conservative level.
         node.normalize=true;
       } else if(entry.type==='distortion'){
-        node.curve=distortionCurve(name==='ビットクラッシャー'?Math.max(1,16-n):clampN(n,0,100)/5);
+        node.curve=distortionCurve(name==='ビットクラッシャー'?Math.max(1,16-n):name==='チューブディストーション'?clampN(n,0,100)/3:clampN(n,0,100)/5);
       } else if(entry.type==='modDelay'){
         const depth=clampN(n,0,100)/100;
-        entry.mod.gain.setTargetAtTime((name==='フランジャー'?.002:.01)*depth,now,.03);
-        node.delayTime.setTargetAtTime(name==='フランジャー'?.006:.025,now,.03);
+        entry.mod.gain.setTargetAtTime((name==='フランジャー'?.002:name==='ビブラート'?.001:.01)*depth,now,.03);
+        node.delayTime.setTargetAtTime(name==='フランジャー'?.006:name==='ビブラート'?.012:.025,now,.03);
+      } else if(entry.type==='tremolo'){
+        entry.mod.gain.setTargetAtTime(clampN(n,0,100)/100*.45,now,.025);
+        entry.osc.frequency.setTargetAtTime(1+clampN(n,0,100)/12,now,.025);
       } else if(entry.type==='media'){
         if(name==='ピッチシフト'||name==='ボイスチェンジャー'||name==='フォルマント')playbackRate*=Math.pow(2,clampN(n,-12,12)/12);
         else if(name==='タイムストレッチ')playbackRate*=clampN(n,.25,4);
