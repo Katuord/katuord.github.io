@@ -99,12 +99,12 @@
     const kind=it.shapeKind||'roundedRect',hw=Math.abs(w)/2,hh=Math.abs(h)/2;
     const round=clampN(it.roundness??28,0,100),n=Math.round(clampN(it.vertexCount??6,0,32));
     ctx.beginPath();
-    if(kind==='roundedRect'){if(ctx.__mmOriginalRoundRect)ctx.__mmOriginalRoundRect(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
+    if(kind==='roundedRect'){const native=ctx.__mmOriginalRoundRect||(typeof ctx.roundRect==='function'?ctx.roundRect.bind(ctx):null);if(native)native(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
     if(kind==='rect'){ctx.rect(x,y,w,h);return}
     if(kind==='ellipse'||kind==='circle'){const radius=Math.min(hw,hh);ctx.ellipse(x+w/2,y+h/2,kind==='circle'?radius:hw,kind==='circle'?radius:hh,0,0,Math.PI*2);return}
     if(kind==='line'){ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);return}
     if(kind==='superPolygon'){
-      if(n===0){ctx.ellipse(x+w/2,y+h/2,hw,hh,0,0,Math.PI*2);return}
+      if(n===0){const radius=Math.min(hw,hh);ctx.ellipse(x+w/2,y+h/2,radius,radius,0,0,Math.PI*2);return}
       if(n===1){
         ctx.moveTo(x+w/2,y-hh*.98);ctx.bezierCurveTo(x+hw*1.13,y-hh*.18,x+hw*.62,y+hh*.66,x+w/2,y+hh);
         ctx.bezierCurveTo(x+hw*.38,y+hh*.66,x-hw*.13,y-hh*.18,x+w/2,y-hh*.98);ctx.closePath();return;
