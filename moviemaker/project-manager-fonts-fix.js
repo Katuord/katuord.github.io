@@ -147,6 +147,7 @@
     '.mm-font-select:focus,.mm-font-search:focus{border-color:#428ce5;outline:2px solid #428ce555}',
     '.mm-font-picker{display:grid;gap:7px;margin:0 0 12px;padding:10px;border:1px solid var(--mm-border,#8490a0);border-radius:8px;background:var(--mm-panel-2,#f2f4f7);box-sizing:border-box;min-width:0}',
     '.mm-font-picker-title{font-size:12px;font-weight:700;color:var(--mm-text,#222)}',
+    '.mm-font-picker-body{display:grid;gap:6px;min-width:0}',
     '.mm-font-search{display:block;width:100%;height:34px;box-sizing:border-box;border:1px solid #8793a3;border-radius:6px;padding:5px 8px;background:var(--mm-control,#fff);color:var(--mm-control-text,#222);font:inherit}',
     '.mm-font-picker-note{font-size:10px;line-height:1.4;color:var(--mm-muted,#777)}',
     '.mm-font-picker .mm-font-action{margin:0;width:100%;min-height:32px;border:1px solid var(--mm-border,#8793a3);border-radius:6px;background:var(--mm-control,#fff);color:var(--mm-control-text,#222);cursor:pointer}',
