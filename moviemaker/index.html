@@ -46,7 +46,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const numericResponse=await fetch('./ymm4-numeric-controls.js?v=20261223-numeric2',{cache:'no-store'});
  if(!numericResponse.ok)throw new Error('数値スライダー調整データの読込に失敗しました ('+numericResponse.status+')');
  const numericCode=await numericResponse.text();
- const advancedEffectsResponse=await fetch('./advanced-browser-effects.js?v=20261223-effects2',{cache:'no-store'});
+ const advancedEffectsResponse=await fetch('./advanced-browser-effects.js?v=20261223-effects3',{cache:'no-store'});
  if(!advancedEffectsResponse.ok)throw new Error('追加エフェクトデータの読込に失敗しました ('+advancedEffectsResponse.status+')');
  const advancedEffectsCode=await advancedEffectsResponse.text();
  const expansionResponse=await fetch('./browser-effects-expansion.js?v=20261223-visual2',{cache:'no-store'});
@@ -61,7 +61,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261222-1',{cache:'no-store'});
  if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
  const projectCode=await projectResponse.text();
- const backgroundResponse=await fetch('./background-controls.js?v=20261223-bg1',{cache:'no-store'});
+ const backgroundResponse=await fetch('./background-controls.js?v=20261223-bg2',{cache:'no-store'});
  if(!backgroundResponse.ok)throw new Error('背景色設定データの読込に失敗しました ('+backgroundResponse.status+')');
  const backgroundCode=await backgroundResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
