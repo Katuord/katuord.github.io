@@ -5,7 +5,8 @@
 
   itemPreviewTransform = function(item,items,time=state.playhead) {
     const cache=window.__mmPreviewGroupCache;
-    const group=cache?.get(Number(item.layer))||{x:0,y:0,scale:1,rotation:0,opacity:1};
+    if(!cache)return baseTransform.call(this,item,items,time);
+    const group=cache.get(Number(item.layer))||{x:0,y:0,scale:1,rotation:0,opacity:1};
     const width=Number(currentValue(item,'width',time)??item.width??0);
     const height=Number(currentValue(item,'height',time)??item.height??0);
     const scale=Number(currentValue(item,'scale',time)||0)/100*group.scale;
