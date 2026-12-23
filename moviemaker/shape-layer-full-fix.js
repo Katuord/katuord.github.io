@@ -4,62 +4,110 @@
   const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
   const clampN = (v,lo,hi) => Math.max(lo,Math.min(hi,Number(v)||0));
 
-  // Reorder complete lanes so clip positions and no-overlap constraints survive.
+  // Reorder complete lanes atomically. The source row is also held in a
+  // closure (not only DataTransfer), since some browsers strip custom MIME types.
   function reorderLayer(from,to){
     from=Math.round(Number(from));to=Math.round(Number(to));
     const count=Math.max(0,Number(state.layerCount)||0);
-    if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=count||to>=count||from===to)return;
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=count||to>=count||from===to)return false;
     snapshot();
-    for(const item of state.items){
-      const layer=Math.round(Number(item.layer)||0);
-      if(from<to){if(layer===from)item.layer=to;else if(layer>from&&layer<=to)item.layer=layer-1;}
-      else{if(layer===from)item.layer=to;else if(layer>=to&&layer<from)item.layer=layer+1;}
+    const layerMap=new Map();
+    for(let old=0;old<count;old++){
+      let next=old;
+      if(from<to){if(old===from)next=to;else if(old>from&&old<=to)next=old-1;}
+      else{if(old===from)next=to;else if(old>=to&&old<from)next=old+1;}
+      layerMap.set(old,next);
     }
-    renderAll();
+    // Touch every item, including hidden scenes and non-visual media.
+    for(const item of state.items){
+      const old=Math.round(Number(item.layer)||0);
+      if(layerMap.has(old))item.layer=layerMap.get(old);
+    }
+    // Avoid renderAll(): its legacy collision normalizer may move clips in time.
+    renderTimeline();
+    renderPreview();
+    renderProperties();
+    if(typeof updateTransport==='function')updateTransport();
+    if(typeof updateLayerButton==='function')updateLayerButton();
     toast('レイヤー '+String(from).padStart(2,'0')+' を '+String(to).padStart(2,'0')+' に移動しました');
+    return true;
   }
+
+  let mmDragSourceLayer=null;
   function attachLayerDrag(){
-    const heads=$('#trackHeads');if(!heads||heads.dataset.mmLayerDnDReady==='1')return;
-    heads.dataset.mmLayerDnDReady='1';
-    const layerAt=head=>Array.from(heads.children).indexOf(head)-1;
-    heads.addEventListener('dragstart',e=>{
-      const head=e.target.closest('.track-head');
-      if(!head||e.target.closest('button')){e.preventDefault();return;}
-      const from=layerAt(head);if(from<0){e.preventDefault();return;}
-      e.dataTransfer?.setData('text/x-mm-layer',String(from));
-      if(e.dataTransfer)e.dataTransfer.effectAllowed='move';
-      head.classList.add('mm-layer-dragging');e.stopPropagation();
+    const heads=$('#trackHeads');
+    if(!heads||heads.dataset.mmLayerDnDReady==='2')return;
+    heads.dataset.mmLayerDnDReady='2';
+    const layerAt=head=>{
+      if(!head)return -1;
+      const value=Number(head.dataset.mmLayerIndex);
+      return Number.isInteger(value)?value:Array.from(heads.querySelectorAll(':scope > .track-head')).indexOf(head);
+    };
+    const clearMarks=()=>$$('.track-head.mm-layer-drop-target,.track-head.mm-layer-dragging',heads)
+      .forEach(node=>node.classList.remove('mm-layer-drop-target','mm-layer-dragging'));
+    const prepare=()=>{
+      $$('.track-head',heads).forEach((head,index)=>{
+        head.draggable=true;
+        head.tabIndex=0;
+        head.dataset.mmLayerIndex=String(index);
+        head.classList.add('mm-layer-draggable');
+        head.title='ドラッグしてレイヤー順を変更 / Alt + ↑↓ でも移動できます';
+      });
+    };
+    prepare();
+    heads.addEventListener('dragstart',event=>{
+      const head=event.target.closest('.track-head');
+      if(!head||event.target.closest('button')){event.preventDefault();return}
+      const from=layerAt(head);
+      if(from<0){event.preventDefault();return}
+      mmDragSourceLayer=from;
+      try{
+        event.dataTransfer?.setData('text/plain',String(from));
+        event.dataTransfer?.setData('application/x-mm-layer-index',String(from));
+        if(event.dataTransfer)event.dataTransfer.effectAllowed='move';
+      }catch(error){console.warn('Layer drag payload fallback',error)}
+      head.classList.add('mm-layer-dragging');
+      event.stopPropagation();
     });
-    heads.addEventListener('dragover',e=>{
-      const head=e.target.closest('.track-head');if(!head)return;
-      e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';
-      $$('.track-head.mm-layer-drop-target',heads).forEach(n=>n.classList.remove('mm-layer-drop-target'));
-      head.classList.add('mm-layer-drop-target');
+    heads.addEventListener('dragover',event=>{
+      const head=event.target.closest('.track-head');
+      if(!head||mmDragSourceLayer===null)return;
+      event.preventDefault();
+      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+      clearMarks();head.classList.add('mm-layer-drop-target');
     });
-    heads.addEventListener('drop',e=>{
-      const head=e.target.closest('.track-head');if(!head)return;
-      e.preventDefault();e.stopPropagation();
-      const from=Number(e.dataTransfer?.getData('text/x-mm-layer')),to=layerAt(head);
-      $$('.track-head.mm-layer-drop-target,.track-head.mm-layer-dragging',heads).forEach(n=>n.classList.remove('mm-layer-drop-target','mm-layer-dragging'));
-      if(Number.isFinite(from))reorderLayer(from,to);
+    heads.addEventListener('drop',event=>{
+      const head=event.target.closest('.track-head');
+      if(!head)return;
+      event.preventDefault();event.stopPropagation();
+      let from=mmDragSourceLayer;
+      if(!Number.isInteger(from)){
+        const raw=event.dataTransfer?.getData('application/x-mm-layer-index')||
+                  event.dataTransfer?.getData('text/plain')||'';
+        from=/^\d+$/.test(raw)?Number(raw):null;
+      }
+      const to=layerAt(head);
+      mmDragSourceLayer=null;clearMarks();
+      if(Number.isInteger(from)&&from>=0)reorderLayer(from,to);
     });
     heads.addEventListener('dragend',()=>{
-      $$('.track-head.mm-layer-drop-target,.track-head.mm-layer-dragging',heads).forEach(n=>n.classList.remove('mm-layer-drop-target','mm-layer-dragging'));
+      mmDragSourceLayer=null;clearMarks();
     });
-    heads.addEventListener('keydown',e=>{
-      const head=e.target.closest('.track-head');
-      if(!head||!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
-      e.preventDefault();reorderLayer(layerAt(head),layerAt(head)+(e.key==='ArrowUp'?-1:1));
+    heads.addEventListener('keydown',event=>{
+      const head=event.target.closest('.track-head');
+      if(!head||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();
+      reorderLayer(layerAt(head),layerAt(head)+(event.key==='ArrowUp'?-1:1));
     });
-    const prepare=()=>$$('.track-head',heads).forEach(head=>{
-      head.draggable=true;head.tabIndex=0;head.classList.add('mm-layer-draggable');
-      head.title='ドラッグしてレイヤー順を変更 / Alt + ↑↓ でも移動できます';
-    });
-    prepare();new MutationObserver(prepare).observe(heads,{childList:true});
+    new MutationObserver(prepare).observe(heads,{childList:true});
   }
   if(typeof renderTimeline==='function'){
-    const base=renderTimeline;
-    renderTimeline=function(...args){const result=base.apply(this,args);attachLayerDrag();return result};
+    const baseRenderTimeline=renderTimeline;
+    renderTimeline=function(...args){
+      const result=baseRenderTimeline.apply(this,args);
+      attachLayerDrag();
+      return result;
+    };
   }
   attachLayerDrag();
 
