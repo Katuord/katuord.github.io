@@ -40,7 +40,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const advancedEffectsResponse=await fetch('./advanced-browser-effects.js?v=20261223-effects2',{cache:'no-store'});
  if(!advancedEffectsResponse.ok)throw new Error('追加エフェクトデータの読込に失敗しました ('+advancedEffectsResponse.status+')');
  const advancedEffectsCode=await advancedEffectsResponse.text();
- const audioEffectsResponse=await fetch('./audio-effects-runtime.js?v=20261223-audiofx2',{cache:'no-store'});
+ const audioEffectsResponse=await fetch('./audio-effects-runtime.js?v=20261223-audiofx3',{cache:'no-store'});
  if(!audioEffectsResponse.ok)throw new Error('音声エフェクトデータの読込に失敗しました ('+audioEffectsResponse.status+')');
  const audioEffectsCode=await audioEffectsResponse.text();
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261222-1',{cache:'no-store'});
