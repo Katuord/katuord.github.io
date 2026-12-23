@@ -10,7 +10,7 @@
   const sourceSecondsAt = (item, timelineSeconds) => {
     const duration = clamp(Number(timelineSeconds || 0), 0, Number(item.dur || 0));
     if (duration <= 0) return 0;
-    const count = Math.max(1, Math.min(12000, Math.ceil(duration * 60)));
+    const count = Math.max(1, Math.min(12000, Math.ceil(duration * 30)));
     const step = duration / count;
     let total = 0;
     for (let i = 0; i < count; i++) {
@@ -185,7 +185,7 @@
       const sourceStart = Math.max(0, Number(item.inPoint || 0) + sourceSecondsAt(item, sourceOffsetAtStart));
       const firstRate = clamp(Number(currentValue(item, 'speed', Math.max(now, itemStart)) || 1) * globalRate, 0.0625, 16);
       const startVolume = audioVolumeAt(item, Math.max(now, itemStart));
-      const source = { el: audio, timer: 0, endTimer: 0, itemId: item.id, started: isActive };
+      const source = { el: audio, timer: 0, endTimer: 0, itemId: item.id, item, started: isActive, lastRate: firstRate, lastVolume: startVolume };
       audio.playbackRate = firstRate;
       audio.volume = isActive ? startVolume : 0;
       audio.muted = !isActive;
@@ -253,16 +253,30 @@
   // Keep animated audio speed / volume controls live during playback without
   // recreating Audio elements every animation frame.
   const basePlayLoop = playLoop;
+  let lastAudioControlUpdate = 0;
   playLoop = function (now) {
     basePlayLoop(now);
     if (!playing) return;
+    const stamp = Number.isFinite(Number(now)) ? Number(now) : performance.now();
+    // Audio envelopes and animated speed need not be recalculated at 60+ Hz.
+    // 30 Hz keeps automation smooth while reducing work on larger projects.
+    if (stamp - lastAudioControlUpdate < 1000 / 30) return;
+    lastAudioControlUpdate = stamp;
     const globalRate = globalPlaybackRate();
     for (const source of playSources) {
-      const item = state.items.find((entry) => entry.id === source.itemId);
+      const item = source.item || state.items.find((entry) => entry.id === source.itemId);
       if (!item || !source.started) continue;
       try {
-        source.el.playbackRate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalRate, 0.0625, 16);
-        source.el.volume = item.muted ? 0 : audioVolumeAt(item, state.playhead);
+        const rate = clamp(Number(currentValue(item, 'speed', state.playhead) || 1) * globalRate, 0.0625, 16);
+        const volume = item.muted ? 0 : audioVolumeAt(item, state.playhead);
+        if (Math.abs(rate - Number(source.lastRate ?? -1)) > 0.001) {
+          source.el.playbackRate = rate;
+          source.lastRate = rate;
+        }
+        if (Math.abs(volume - Number(source.lastVolume ?? -1)) > 0.002) {
+          source.el.volume = volume;
+          source.lastVolume = volume;
+        }
       } catch {}
     }
   };
