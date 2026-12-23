@@ -421,7 +421,29 @@
   function clipPointerDownFast(event, item, clip) {
     if (event.button !== 0) return;
     if (item.locked) { toast('このアイテムはロックされています'); return; }
-    if (!state.selected.includes(item.id)) state.selected = [item.id];
+
+    const ctrlHeld = event.ctrlKey;
+    const clickedWasSelected = state.selected.includes(item.id);
+    const selectionCountBefore = state.selected.length;
+    let selectionChanged = false;
+    if (ctrlHeld) {
+      if (clickedWasSelected) {
+        // Ctrl+click toggles an item off; do not start moving a deselected clip.
+        state.selected = state.selected.filter(id => id !== item.id);
+        event.preventDefault();
+        event.stopPropagation();
+        renderTimeline();
+        renderProperties();
+        return;
+      }
+      state.selected = [...new Set([...state.selected, item.id])];
+      selectionChanged = true;
+    } else if (!clickedWasSelected) {
+      // Plain click always selects only the clicked item.
+      state.selected = [item.id];
+      selectionChanged = true;
+    }
+
     const grip = event.target?.closest?.('.grip,.clip-grip,.resize-handle');
     const grips = Array.from(clip.querySelectorAll('.grip,.clip-grip,.resize-handle'));
     const isLeftGrip = !!grip && (grip.classList.contains('left') || grip.dataset.edge === 'left' || grip.dataset.side === 'left' || grip === grips[0]);
@@ -442,6 +464,7 @@
     const rowHeight = Math.max(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rowh')) || 40);
     const fps = Math.max(1, Number(state.fps) || 30);
     let deltaFrames = 0, layerDelta = 0, dirty = false, scheduled = false;
+    let didPointerMove = false;
     event.preventDefault();
     event.stopPropagation();
     clip.setPointerCapture?.(event.pointerId);
@@ -472,6 +495,7 @@
     };
     const onMove = ev => {
       if (ev.pointerType === 'mouse' && ev.buttons === 0) return;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) >= 3) didPointerMove = true;
       deltaFrames = Math.round(((ev.clientX - startX) / pps) * fps);
       layerDelta = mode === 'move' ? Math.round((ev.clientY - startY) / rowHeight) : 0;
       dirty = true;
@@ -494,7 +518,19 @@
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
       document.body.classList.remove('mm-timeline-dragging');
-      if (!deltaFrames && !layerDelta) { cleanVisuals(); return; }
+      if (!deltaFrames && !layerDelta) {
+        cleanVisuals();
+        if (!cancelled && (selectionChanged || (!ctrlHeld && clickedWasSelected && selectionCountBefore > 1 && !didPointerMove))) {
+          if (!ctrlHeld && clickedWasSelected && selectionCountBefore > 1 && !didPointerMove) {
+            // Clicking an already-selected clip without Ctrl collapses the group
+            // to that one clip; dragging it still moves the whole selected group.
+            state.selected = [item.id];
+          }
+          renderTimeline();
+          renderProperties();
+        }
+        return;
+      }
       if (cancelled) { cleanVisuals(); return; }
       snapshot();
       const movingIds = new Set(records.map(record => record.id));
