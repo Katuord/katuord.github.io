@@ -830,7 +830,7 @@
   document.head.append(css);
 
   function attachResizeEdges() {
-    $('.mm-timeline-unified .clip[data-id],#trackScroll .clip[data-id]').forEach(clip => {
+    $$('.mm-timeline-unified .clip[data-id],#trackScroll .clip[data-id]').forEach(clip => {
       if (getComputedStyle(clip).position === 'static') clip.style.position = 'relative';
       if (!clip.querySelector('.mm-clip-resize-edge[data-edge="left"]')) {
         const edge = document.createElement('div');
@@ -926,6 +926,8 @@
     function resolveMove(rawDeltaFrames, rawLayerDelta) {
       let deltaFrames = rawDeltaFrames;
       let layerDelta = rawLayerDelta;
+      const earliestStart = Math.min(...records.map(record => record.start));
+      deltaFrames = Math.max(deltaFrames,Math.ceil(-earliestStart * fps() - 0.00001));
       const delta = deltaFrames / fps();
 
       // A vertical lane change is rejected as one unit if any selected clip
