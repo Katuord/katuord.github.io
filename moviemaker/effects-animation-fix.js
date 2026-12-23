@@ -734,6 +734,7 @@
     let transitionBlur=0;
     const local=localTime(item);
     const stableNoise=(seed)=>{const n=Math.sin(seed*127.1+31.7)*43758.5453;return n-Math.floor(n)};
+    const hasNativeRenderer=name=>(window.mmCanvasEffectImplementations||[]).includes(name)||(window.mmBrowserEffectImplementations||[]).includes(name);
     const inDur=clampN(item.enterDuration??.5,.01,Math.max(.01,Number(item.dur)||.01));
     const outDur=clampN(item.exitDuration??.5,.01,Math.max(.01,Number(item.dur)||.01));
     if(item.enterAnim==='ブラー') {
@@ -774,8 +775,8 @@
       else if(fx.name==='方向ブラー'||fx.name==='放射ブラー'||fx.name==='境界ぼかし'||fx.name==='境界ぼかしを解除しながら登場退場')filters.push('blur('+clampN(v,0,30)+'px)');
       else if(fx.name==='ハイライトとシャドー')filters.push('brightness('+(.75+clampN(v,0,100)/200)+') contrast(1.12)');
       else if(fx.name==='単色化'||fx.name==='色味調整'||fx.name==='線形色変換')filters.push('sepia('+clampN(v,0,100)/100+') hue-rotate('+(v*1.8)+'deg)');
-      else if(fx.name==='放射光'||fx.name==='グラデーション')filters.push('drop-shadow(0 0 '+clampN(v,0,50)+'px rgba(255,225,160,.8))');
-      else if(fx.name==='影'||fx.name==='影（内側）'||fx.name==='ドロップシャドウ')filters.push('drop-shadow(0 4px '+clampN(v,0,50)+'px rgba(0,0,0,.75))');
+      else if((fx.name==='放射光'||fx.name==='グラデーション')&&!hasNativeRenderer(fx.name))filters.push('drop-shadow(0 0 '+clampN(v,0,50)+'px rgba(255,225,160,.8))');
+      else if((fx.name==='影'||fx.name==='影（内側）'||fx.name==='ドロップシャドウ')&&!hasNativeRenderer(fx.name))filters.push('drop-shadow(0 4px '+clampN(v,0,50)+'px rgba(0,0,0,.75))');
       else if(fx.name==='縁取り'||fx.name==='枠線')filters.push('drop-shadow(0 0 '+clampN(v,0,40)+'px '+(item.outlineColor||'#ffffff')+')');
       else if(fx.name==='揺れ'||fx.name==='ランダム移動'||fx.name==='反復移動'){
         const amount=clampN(v,0,100);
@@ -851,15 +852,15 @@
         ctx.transform(1,(1-p)*.7,0,1,0,0);
       } else if(fx.name==='フェード'){
         ctx.globalAlpha*=clampN(v,0,100)/100;
-      } else if((fx.name.includes('移動')||fx.name.includes('カメラ')||fx.name.includes('配置'))&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
+      } else if((fx.name.includes('移動')||fx.name.includes('カメラ')||fx.name.includes('配置'))&&!hasNativeRenderer(fx.name)){
         const amount=clampN(v||20,0,100);
         ctx.translate(Math.sin(local*2)*amount,Math.cos(local*1.7)*amount);
-      } else if(fx.name.includes('回転')&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
+      } else if(fx.name.includes('回転')&&!hasNativeRenderer(fx.name)){
         ctx.rotate(Math.sin(local*2)*clampN(v||20,0,100)*Math.PI/180);
-      } else if((fx.name.includes('拡大')||fx.name.includes('縮小'))&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
+      } else if((fx.name.includes('拡大')||fx.name.includes('縮小'))&&!hasNativeRenderer(fx.name)){
         const scale=1+Math.sin(local*2)*clampN(v||20,0,100)/100;
         ctx.scale(Math.max(.05,scale),Math.max(.05,scale));
-      } else if((fx.name.includes('ぼかし')||fx.name.includes('ブラー'))&&!(window.mmCanvasEffectImplementations||[]).includes(fx.name)){
+      } else if((fx.name.includes('ぼかし')||fx.name.includes('ブラー'))&&!hasNativeRenderer(fx.name)){
         filters.push('blur('+clampN(v||4,0,30)+'px)');
       } else if(fx.name.includes('影')||fx.name.includes('縁取り')||fx.name.includes('発光')){
         filters.push('drop-shadow(0 0 '+clampN(v||8,0,50)+'px rgba(255,255,255,.65))');
@@ -870,7 +871,7 @@
       } else {
         // Keep unimplemented names visible in the audit, but do not pretend
         // a generic contrast change is the requested effect.
-        if(!(window.mmCanvasEffectImplementations||[]).includes(fx.name)&&!(window.mmCanvasEffectUnsupported||[]).includes(fx.name))filters.push('contrast(1.04)');
+        if(!hasNativeRenderer(fx.name)&&!(window.mmCanvasEffectUnsupported||[]).includes(fx.name))filters.push('contrast(1.04)');
       }
     }
     if(transitionBlur>0)filters.push('blur('+transitionBlur+'px)');
