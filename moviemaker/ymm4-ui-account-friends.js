@@ -4,8 +4,8 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
   const frame = () => 1 / Math.max(1, Number(state.fps) || 30);
-  const propKeys = ['x','y','width','height','scale','opacity','rotation','volume','pan','speed'];
-  const propLabels = {x:'X',y:'Y',width:'幅',height:'高さ',scale:'拡大率',opacity:'不透明度',rotation:'回転',volume:'音量',pan:'パン',speed:'再生速度'};
+  const propKeys = ['x','y','width','height','scale','opacity','rotation','volume','pan','speed','vertexCount','roundness','strokeWidth'];
+  const propLabels = {x:'X',y:'Y',width:'幅',height:'高さ',scale:'拡大率',opacity:'不透明度',rotation:'回転',volume:'音量',pan:'パン',speed:'再生速度',vertexCount:'頂点数',roundness:'丸み',strokeWidth:'線の太さ'};
   const pointTimes = (item) => {
     const values = [];
     for (const points of Object.values(item?.points || {})) {
