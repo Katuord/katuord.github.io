@@ -101,7 +101,7 @@
     ctx.beginPath();
     if(kind==='roundedRect'){if(ctx.__mmOriginalRoundRect)ctx.__mmOriginalRoundRect(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
     if(kind==='rect'){ctx.rect(x,y,w,h);return}
-    if(kind==='ellipse'||kind==='circle'){ctx.ellipse(x+w/2,y+h/2,hw,kind==='circle'?Math.min(hw,hh):hh,0,0,Math.PI*2);return}
+    if(kind==='ellipse'||kind==='circle'){const radius=Math.min(hw,hh);ctx.ellipse(x+w/2,y+h/2,kind==='circle'?radius:hw,kind==='circle'?radius:hh,0,0,Math.PI*2);return}
     if(kind==='line'){ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);return}
     if(kind==='superPolygon'){
       if(n===0){ctx.ellipse(x+w/2,y+h/2,hw,hh,0,0,Math.PI*2);return}
@@ -209,9 +209,20 @@
       input.addEventListener('change',()=>{snapshot();item[key]=clampN(input.value,min,max);if(key==='vertexCount')item[key]=Math.round(item[key]);renderPreview()});
       row.append(title,input);return row;
     };
+    const sizeMode=document.createElement('select');
+    [['widthHeight','幅・高さで指定'],['sizeAspect','サイズ・縦横比で指定']].forEach(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;sizeMode.append(o)});
+    sizeMode.value=item.shapeSizeMode||'widthHeight';
+    const modeRow=document.createElement('label');modeRow.className='prop-row';
+    const modeTitle=document.createElement('span');modeTitle.textContent='サイズ指定';modeRow.append(modeTitle,sizeMode);body.append(modeRow);
+    const sizeInput=makeField('サイズ','shapeSize',1,4000,1,500);
+    const aspectInput=makeField('縦横比（幅÷高さ）','shapeAspect',.1,10,.01,1);
+    sizeInput.hidden=sizeMode.value!=='sizeAspect';aspectInput.hidden=sizeMode.value!=='sizeAspect';
+    sizeMode.addEventListener('change',()=>{snapshot();item.shapeSizeMode=sizeMode.value;sizeInput.hidden=aspectInput.hidden=sizeMode.value!=='sizeAspect';if(sizeMode.value==='sizeAspect'){item.shapeSize=Number(item.shapeSize||500);item.shapeAspect=Number(item.shapeAspect||1);item.width=item.shapeSize;item.height=item.shapeSize/item.shapeAspect;renderPreview()}});
     const vertices=makeField('頂点数','vertexCount',0,32,1,6);
     const roundness=makeField('丸み','roundness',0,100,1,28);
     const inner=makeField('内側半径','innerRadius',.12,.9,.01,.45);
+    sizeInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeSize=clampN(sizeInput.querySelector('input')?.value??item.shapeSize,1,4000);item.width=item.shapeSize;item.height=item.shapeSize/Math.max(.1,Number(item.shapeAspect||1));renderPreview()}});
+    aspectInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeAspect=Math.max(.1,Number(item.shapeAspect||1));item.height=Number(item.shapeSize||500)/item.shapeAspect;renderPreview()}});
     const updateFields=()=>{
       const k=shapeSelect.value,superMode=k==='superPolygon',starMode=k==='star'||k==='burst';
       vertices.hidden=!(superMode||starMode);
@@ -219,7 +230,7 @@
       inner.hidden=!(superMode||starMode||k==='burst');
     };
     shapeSelect.addEventListener('change',()=>{snapshot();item.shapeKind=shapeSelect.value;updateFields();renderPreview();renderTimeline()});
-    body.append(vertices,roundness,inner);
+    body.append(sizeInput,aspectInput,vertices,roundness,inner);
     const makeColor=(label,key,fallback)=>{
       const row=document.createElement('label');row.className='prop-row';
       const title=document.createElement('span');title.textContent=label;
