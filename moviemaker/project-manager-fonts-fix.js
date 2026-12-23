@@ -245,6 +245,7 @@
     clearTimeout(saveTimer);
     saveTimer=setTimeout(()=>saveCurrentProject(true),850);
   }
+  window.mmQueueAutoSave = queueAutoSave;
   function blankProjectState(title){
     return {
       title,width:1920,height:1080,fps:30,duration:10,playhead:0,zoom:72,layerCount:8,
