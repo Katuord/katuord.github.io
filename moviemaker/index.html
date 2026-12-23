@@ -67,7 +67,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const easingResponse=await fetch('./universal-effect-easing.js?v=20261224-ease3',{cache:'no-store'});
  if(!easingResponse.ok)throw new Error('全エフェクトのイージングデータの読込に失敗しました ('+easingResponse.status+')');
  const easingCode=await easingResponse.text();
- const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261224-save3',{cache:'no-store'});
+ const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261224-save4',{cache:'no-store'});
  if(!projectResponse.ok)throw new Error('プロジェクト保存・フォント追加データの読込に失敗しました ('+projectResponse.status+')');
  const projectCode=await projectResponse.text();
  const backgroundResponse=await fetch('./background-controls.js?v=20261224-bg6',{cache:'no-store'});
@@ -79,9 +79,12 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const backgroundFillResponse=await fetch('./ymm4-background-fill-rebuild.js?v=20261224-fill2',{cache:'no-store'});
  if(!backgroundFillResponse.ok)throw new Error('YMM4背景塗りつぶし再現データの読込に失敗しました ('+backgroundFillResponse.status+')');
  const backgroundFillCode=await backgroundFillResponse.text();
+ const characterTextResponse=await fetch('./ymm4-character-text-scroll.js?v=20261224-chars2',{cache:'no-store'});
+ if(!characterTextResponse.ok)throw new Error('文字単位エフェクト・スクロール保持データの読込に失敗しました ('+characterTextResponse.status+')');
+ const characterTextCode=await characterTextResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+timelineBaseCode+'\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode+'\n'+backgroundFillCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+timelineBaseCode+'\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode+'\n'+backgroundFillCode+'\n'+characterTextCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
