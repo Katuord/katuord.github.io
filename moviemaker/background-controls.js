@@ -25,7 +25,7 @@
     if ($('#mmProjectBackgroundControl')) return;
     const host = $('.stage-head') || $('.stage-wrap');
     if (!host) return;
-    const wrap = document.createElement('label');
+    const wrap = document.createElement('div');
     wrap.id = 'mmProjectBackgroundControl';
     wrap.className = 'mm-project-background-control';
     wrap.title = 'プロジェクト全体のキャンバス背景色';
