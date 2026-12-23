@@ -64,6 +64,8 @@
         pctx.rotate(tr.rotation);
         pctx.scale(tr.scale*(item.flipX?-1:1),tr.scale);
         applyCanvasEffects(pctx,item);
+        const hideSource=window.__mmBackgroundOnlyIds instanceof Set&&window.__mmBackgroundOnlyIds.has(item.id);
+        if(!hideSource){
         const asset=typeof findAsset==='function'?findAsset(item.assetId):null;
         const bw=tr.baseW,bh=tr.baseH;
         if(item.type==='text'||item.type==='voice'){
@@ -90,6 +92,7 @@
           }
         }else if(item.type==='transition'){
           pctx.fillStyle='#fff';pctx.font='40px sans-serif';pctx.textAlign='center';pctx.fillText('SCENE TRANSITION',0,0);
+        }
         }
         pctx.restore();
       }
