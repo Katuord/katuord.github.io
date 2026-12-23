@@ -907,6 +907,18 @@
     if (!records.length) return;
 
     const movingIds = new Set(records.map(record => record.id));
+    // Index clips once when a drag begins. Re-scanning every project item for
+    // every selected clip on every pointer frame made large timelines stutter.
+    const laneMap = new Map();
+    for (const entry of state.items) {
+      const key = String(entry.scene || 'メイン') + '|' + (Number(entry.layer) || 0);
+      let lane = laneMap.get(key);
+      if (!lane) laneMap.set(key, lane = []);
+      lane.push(entry);
+    }
+    const laneFor = (sceneName, layer) =>
+      laneMap.get(String(sceneName || 'メイン') + '|' + (Number(layer) || 0)) || [];
+    const earliestStart = Math.min(...records.map(record => record.start));
     const startX = event.clientX;
     const startY = event.clientY;
     const pointerId = event.pointerId;
@@ -926,7 +938,6 @@
     function resolveMove(rawDeltaFrames, rawLayerDelta) {
       let deltaFrames = rawDeltaFrames;
       let layerDelta = rawLayerDelta;
-      const earliestStart = Math.min(...records.map(record => record.start));
       deltaFrames = Math.max(deltaFrames,Math.ceil(-earliestStart * fps() - 0.00001));
       const delta = deltaFrames / fps();
 
@@ -935,10 +946,8 @@
       if (layerDelta !== 0) {
         const blocked = records.some(record => {
           const targetLayer = clamp(record.layer + layerDelta,0,49);
-          return state.items.some(other =>
+          return laneFor(record.item.scene, targetLayer).some(other =>
             !movingIds.has(other.id) &&
-            sameScene(other,record.item) &&
-            Number(other.layer) === targetLayer &&
             overlaps(record.start + delta,record.dur,other)
           );
         });
@@ -954,10 +963,8 @@
         if (deltaFrames > 0) {
           let maxFrames = deltaFrames;
           for (const record of records) {
-            const next = state.items.filter(other =>
+            const next = laneFor(record.item.scene, record.layer).filter(other =>
               !movingIds.has(other.id) &&
-              sameScene(other,record.item) &&
-              Number(other.layer) === record.layer &&
               Number(other.start || 0) >= record.start + record.dur - 0.0001
             );
             for (const other of next) {
@@ -970,10 +977,8 @@
         } else {
           let minFrames = deltaFrames;
           for (const record of records) {
-            const previous = state.items.filter(other =>
+            const previous = laneFor(record.item.scene, record.layer).filter(other =>
               !movingIds.has(other.id) &&
-              sameScene(other,record.item) &&
-              Number(other.layer) === record.layer &&
               endOf(other) <= record.start + 0.0001
             );
             for (const other of previous) {
@@ -990,11 +995,7 @@
 
     function resizeValues(rawDeltaFrames) {
       const record = records[0];
-      const lane = state.items.filter(other =>
-        other !== record.item &&
-        sameScene(other,record.item) &&
-        Number(other.layer) === record.layer
-      );
+      const lane = laneFor(record.item.scene, record.layer).filter(other => other !== record.item);
       if (mode === 'right') {
         const nextStart = lane
           .filter(other => Number(other.start || 0) >= record.start + 0.0001)
