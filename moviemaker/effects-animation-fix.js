@@ -83,6 +83,7 @@
     'ロボット化':{min:0,max:100,step:1,value:50,unit:'%'},
     '音波':{min:0,max:100,step:1,value:50,unit:'%'},
     'ピークフィルタ':{min:20,max:20000,step:10,value:1000,unit:'Hz'},
+    'フィルター':{min:20,max:20000,step:10,value:8000,unit:'Hz'},
     'エコー':{min:0,max:100,step:1,value:35,unit:'%'},
     'ディレイ':{min:0,max:1000,step:1,value:250,unit:'ms'},
     'フェードイン':{min:0,max:10,step:.01,value:0.5,unit:'秒'},
@@ -516,6 +517,28 @@
     wrap.append(name,input);return wrap;
   }
   function extraEffectSettings(fx,owner,kind){
+    if(kind==='audio'&&fx.name==='フィルター'){
+      const panel=document.createElement('details');panel.className='mm-effect-extra';panel.open=false;
+      const summary=document.createElement('summary');summary.textContent='詳細設定';panel.append(summary);
+      const body=document.createElement('div');body.className='mm-effect-extra-fields';
+      const wrap=document.createElement('label');wrap.className='mm-effect-number';
+      const label=document.createElement('span');label.textContent='フィルター種類';
+      const select=document.createElement('select');
+      [['lowpass','ローパス'],['highpass','ハイパス'],['bandpass','バンドパス'],['notch','ノッチ'],['peaking','ピーク'],['lowshelf','ローシェルフ'],['highshelf','ハイシェルフ']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;select.append(o)});
+      select.value=fx.filterType||'lowpass';select.addEventListener('change',()=>{snapshot();fx.filterType=select.value;renderPreview()});
+      wrap.append(label,select);body.append(wrap);
+      const qWrap=document.createElement('label');qWrap.className='mm-effect-number';
+      const qLabel=document.createElement('span');qLabel.textContent='Q（帯域幅）';
+      const q=document.createElement('input');q.type='number';q.min='.1';q.max='20';q.step='.1';q.value=String(fx.q??.707);
+      q.addEventListener('change',()=>{snapshot();fx.q=clampN(q.value,.1,20);renderPreview()});
+      qWrap.append(qLabel,q);body.append(qWrap);
+      const gainWrap=document.createElement('label');gainWrap.className='mm-effect-number';
+      const gainLabel=document.createElement('span');gainLabel.textContent='ゲイン（dB）';
+      const gain=document.createElement('input');gain.type='number';gain.min='-24';gain.max='24';gain.step='.5';gain.value=String(fx.gain??0);
+      gain.addEventListener('change',()=>{snapshot();fx.gain=clampN(gain.value,-24,24);renderPreview()});
+      gainWrap.append(gainLabel,gain);body.append(gainWrap);
+      panel.append(body);return panel;
+    }
     if(kind!=='video')return null;
     const schemas={
       '画面内に収まるように拡大縮小':[['margin','余白（px）',0,500,1,24]],
