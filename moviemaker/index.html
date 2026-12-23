@@ -37,7 +37,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const shapeLayerResponse=await fetch('./shape-layer-full-fix.js?v=20261223-shapes7',{cache:'no-store'});
  if(!shapeLayerResponse.ok)throw new Error('図形・レイヤー修正データの読込に失敗しました ('+shapeLayerResponse.status+')');
  const shapeLayerCode=await shapeLayerResponse.text();
- const transformResponse=await fetch('./ymm4-transform-controls.js?v=20261223-transform1',{cache:'no-store'});
+ const transformResponse=await fetch('./ymm4-transform-controls.js?v=20261223-transform2',{cache:'no-store'});
  if(!transformResponse.ok)throw new Error('YMM4変形操作データの読込に失敗しました ('+transformResponse.status+')');
  const transformCode=await transformResponse.text();
  const advancedEffectsResponse=await fetch('./advanced-browser-effects.js?v=20261223-effects2',{cache:'no-store'});
