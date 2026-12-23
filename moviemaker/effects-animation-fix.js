@@ -516,93 +516,6 @@
     input.addEventListener('change',()=>onChange(Number(input.value)));
     wrap.append(name,input);return wrap;
   }
-  function extraEffectSettings(fx,owner,kind){
-    if(kind==='audio'&&fx.name==='フィルター'){
-      const panel=document.createElement('details');panel.className='mm-effect-extra';panel.open=false;
-      const summary=document.createElement('summary');summary.textContent='詳細設定';panel.append(summary);
-      const body=document.createElement('div');body.className='mm-effect-extra-fields';
-      const wrap=document.createElement('label');wrap.className='mm-effect-number';
-      const label=document.createElement('span');label.textContent='フィルター種類';
-      const select=document.createElement('select');
-      [['lowpass','ローパス'],['highpass','ハイパス'],['bandpass','バンドパス'],['notch','ノッチ'],['peaking','ピーク'],['lowshelf','ローシェルフ'],['highshelf','ハイシェルフ']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;select.append(o)});
-      select.value=fx.filterType||'lowpass';select.addEventListener('change',()=>{snapshot();fx.filterType=select.value;renderPreview()});
-      wrap.append(label,select);body.append(wrap);
-      const qWrap=document.createElement('label');qWrap.className='mm-effect-number';
-      const qLabel=document.createElement('span');qLabel.textContent='Q（帯域幅）';
-      const q=document.createElement('input');q.type='number';q.min='.1';q.max='20';q.step='.1';q.value=String(fx.q??.707);
-      q.addEventListener('change',()=>{snapshot();fx.q=clampN(q.value,.1,20);renderPreview()});
-      qWrap.append(qLabel,q);body.append(qWrap);
-      const gainWrap=document.createElement('label');gainWrap.className='mm-effect-number';
-      const gainLabel=document.createElement('span');gainLabel.textContent='ゲイン（dB）';
-      const gain=document.createElement('input');gain.type='number';gain.min='-24';gain.max='24';gain.step='.5';gain.value=String(fx.gain??0);
-      gain.addEventListener('change',()=>{snapshot();fx.gain=clampN(gain.value,-24,24);renderPreview()});
-      gainWrap.append(gainLabel,gain);body.append(gainWrap);
-      panel.append(body);return panel;
-    }
-    if(kind!=='video')return null;
-    const schemas={
-      '画面内に収まるように拡大縮小':[['margin','余白（px）',0,500,1,24]],
-      '背景画像':[['opacity','不透明度',0,100,1,100],['offsetX','X位置',-3000,3000,1,0],['offsetY','Y位置',-3000,3000,1,0]],
-      '注目カメラ':[['targetX','注目X',-3000,3000,1,0],['targetY','注目Y',-3000,3000,1,0],['zoom','ズーム',.1,8,.01,1.5]],
-      '中心位置':[['targetX','基準X',-3000,3000,1,0],['targetY','基準Y',-3000,3000,1,0]],
-      '円形配置':[['radius','半径',0,3000,1,180],['angle','角度',-3600,3600,1,0]],
-      '複製して反転':[['offsetX','複製X',-3000,3000,1,0],['offsetY','複製Y',-3000,3000,1,0],['opacity','複製の不透明度',0,100,1,55]],
-      '斜めクリッピング':[['clipPercent','表示率',0,100,1,100],['clipAngle','角度',-180,180,1,35]],
-      'クリッピング':[['clipPercent','表示率',0,100,1,100]],
-      'ディスプレイスメントマップ':[['amplitude','変位量',0,300,1,18],['frequency','波の細かさ',.1,20,.1,3],['phase','位相',-3600,3600,1,0]],
-      '描画位置':[['offsetX','X位置',-3000,3000,1,0],['offsetY','Y位置',-3000,3000,1,0]],
-      '網点境界ぼかし':[['softness','境界の柔らかさ',0,100,1,40]],
-      '場面切り替え（ルール画像）':[['transitionProgress','進行率',0,100,1,50],['softness','境界の柔らかさ',0,100,1,0]],
-      '余白追加':[['padding','余白',0,1000,1,40]],
-      'メッシュ変形':[['amplitude','変形量',0,300,1,20],['frequency','分割数',1,24,1,4],['phase','位相',-3600,3600,1,0]],
-      'モーショントラッキング':[['targetX','追従X',-3000,3000,1,0],['targetY','追従Y',-3000,3000,1,0],['smoothing','追従の滑らかさ',0,100,1,50]],
-      '描画位置（極座標）':[['radius','距離',0,3000,1,180],['angle','角度',-3600,3600,1,0]],
-      '極座標変換':[['angle','回転角',-3600,3600,1,0],['strength','変換量',0,100,1,50]],
-      'ランダム配置':[['radius','移動範囲',0,2000,1,120],['seed','シード',0,999999,1,1]],
-      'シャープ化':[['amount','強さ',0,100,1,50]],
-      'プレビュー時にのみ表示':[],
-      '画像の貼り付け':[['offsetX','X位置',-3000,3000,1,0],['offsetY','Y位置',-3000,3000,1,0],['scale','倍率',.05,10,.01,1],['opacity','不透明度',0,100,1,100]],
-      '敷き詰め':[['scale','タイル倍率',.05,10,.01,1],['spacing','間隔',0,200,1,0],['opacity','不透明度',0,100,1,100]],
-      '遅延エフェクトを描画':[['delay','遅延（秒）',.01,2,.01,.12],['feedback','残像濃度',0,100,1,45]]
-    };
-    const fields=schemas[fx.name];if(!fields)return null;
-    const panel=document.createElement('details');panel.className='mm-effect-extra';panel.open=false;
-    const summary=document.createElement('summary');summary.textContent='詳細設定';panel.append(summary);
-    const body=document.createElement('div');body.className='mm-effect-extra-fields';
-    const addNumber=(key,label,min,max,step,def)=>{
-      const wrap=document.createElement('label');wrap.className='mm-effect-number';
-      const name=document.createElement('span');name.textContent=label;
-      const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);
-      input.value=String(fx[key]??def);
-      input.addEventListener('change',()=>{
-        const value=clampN(input.value,min,max);snapshot();fx[key]=value;input.value=String(value);renderPreview();
-      });
-      wrap.append(name,input);body.append(wrap);
-    };
-    const assetNames=['背景画像','画像の貼り付け','敷き詰め','複製して反転','場面切り替え（ルール画像）'];
-    if(assetNames.includes(fx.name)){
-      const wrap=document.createElement('label');wrap.className='mm-effect-number';
-      const name=document.createElement('span');name.textContent='画像素材';
-      const select=document.createElement('select');select.className='mm-effect-asset-select';
-      const empty=document.createElement('option');empty.value='';empty.textContent='素材を選択';select.append(empty);
-      (state.assets||[]).filter(asset=>asset.kind==='image').forEach(asset=>{
-        const option=document.createElement('option');option.value=asset.id;option.textContent=asset.name||'画像';select.append(option);
-      });
-      select.value=fx.assetId||'';
-      select.addEventListener('change',()=>{snapshot();fx.assetId=select.value;renderPreview()});
-      wrap.append(name,select);body.append(wrap);
-    }
-    fields.forEach(([key,label,min,max,step,def])=>addNumber(key,label,min,max,step,def));
-    if(fx.name==='場面切り替え（ルール画像）'||fx.name==='クリッピング'||fx.name==='斜めクリッピング'){
-      const wrap=document.createElement('label');wrap.className='mm-effect-number';
-      const name=document.createElement('span');name.textContent='方向';
-      const select=document.createElement('select');
-      [['left','左から'],['right','右から'],['top','上から'],['bottom','下から']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;select.append(o)});
-      select.value=fx.direction||'left';select.addEventListener('change',()=>{snapshot();fx.direction=select.value;renderPreview()});
-      wrap.append(name,select);body.append(wrap);
-    }
-    panel.append(body);return panel;
-  }
 
   function effectCardList(effects,kind) {
     const owner=selectedItem();
@@ -657,8 +570,6 @@
       number.addEventListener('input',()=>edit(Number(number.value)));
       number.addEventListener('change',commit);
       sliderRow.append(slider,number,unit);card.append(sliderRow);
-      const extraSettings=extraEffectSettings(fx,owner,kind);
-      if(extraSettings)card.append(extraSettings);
 
       // YMM4-style effect animation: interpolate one value to another over
       // a defined interval with its own easing, from clip start to clip end.
