@@ -62,10 +62,16 @@
     section.append(content);body.append(section);
   }
   const oldProperties=renderProperties;
-  renderProperties=function(...args){const result=oldProperties.apply(this,args);const item=selectedItem(),body=$('#propertyBody');if(item&&body)addInspector(item,body);requestAnimationFrame(updateHandles);return result};
+  renderProperties=function(...args){const result=oldProperties.apply(this,args);const item=selectedItem(),body=$('#propertyBody');if(item&&body)addInspector(item,body);scheduleHandleUpdate();return result};
 
   const canvas=$('#previewCanvas'),stage=canvas?.closest('.stage-wrap')||canvas?.parentElement;
   let overlay=null,box=null,drag=null,raf=0;
+  let handleUpdateQueued=false;
+  function scheduleHandleUpdate(){
+    if(handleUpdateQueued)return;
+    handleUpdateQueued=true;
+    requestAnimationFrame(()=>{handleUpdateQueued=false;updateHandles()});
+  }
   function buildOverlay(){
     if(!stage||!canvas||overlay?.isConnected)return;
     if(getComputedStyle(stage).position==='static')stage.style.position='relative';
@@ -127,9 +133,9 @@
   }
   if(canvas&&stage){
     buildOverlay();const oldPreview=renderPreview;
-    renderPreview=function(...args){const result=oldPreview.apply(this,args);requestAnimationFrame(updateHandles);return result};
-    window.addEventListener('resize',()=>requestAnimationFrame(updateHandles),{passive:true});
-    if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>requestAnimationFrame(updateHandles));observer.observe(stage);observer.observe(canvas)}
+    renderPreview=function(...args){const result=oldPreview.apply(this,args);scheduleHandleUpdate();return result};
+    window.addEventListener('resize',()=>scheduleHandleUpdate(),{passive:true});
+    if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>scheduleHandleUpdate());observer.observe(stage);observer.observe(canvas)}
   }
   const style=document.createElement('style');style.id='mm-ymm-transform-style';
   style.textContent=[
