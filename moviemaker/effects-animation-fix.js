@@ -673,6 +673,13 @@
     return wrap;
   }
 
+  // The original editor renders effect rows through effectList(). Route that
+  // real UI entry point to the enhanced renderer above; otherwise these cards,
+  // their color controls, and their easing controls never appear in the editor.
+  effectList = function(effects,kind) {
+    return effectCardList(effects,kind);
+  };
+
   // Rebuild the visible picker with effects that have a live renderer.
   if (typeof openFxPicker==='function') {
     openFxPicker = function(kind) {
