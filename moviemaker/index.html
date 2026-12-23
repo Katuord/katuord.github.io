@@ -16,6 +16,9 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  let html=await new Response(stream).text();
+ const timelineBaseResponse=await fetch('./timeline-render-optimized.js?v=20261224-timeline1',{cache:'no-store'});
+ if(!timelineBaseResponse.ok)throw new Error('タイムライン描画最適化データの読込に失敗しました ('+timelineBaseResponse.status+')');
+ const timelineBaseCode=await timelineBaseResponse.text();
  const patchResponse=await fetch('./timeline-fix.js?v=20261223-perf1',{cache:'no-store'});
  if(!patchResponse.ok)throw new Error('タイムライン修正データの読込に失敗しました ('+patchResponse.status+')');
  const patchCode=await patchResponse.text();
@@ -75,7 +78,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const previewPerformanceCode=await previewPerformanceResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
  if(!html.includes(injectionPoint))throw new Error('編集画面のバージョンが一致しません。ページを更新してください。');
- html=html.replace(injectionPoint,()=> 'bindUI();\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode);
+ html=html.replace(injectionPoint,()=> 'bindUI();\n'+timelineBaseCode+'\n'+patchCode+'\n'+uiCode+'\n'+themeCode+'\n'+layoutCode+'\n'+optimizedPreviewCode+'\n'+workflowCode+'\n'+effectsCode+'\n'+fadeTransformCode+'\n'+shapeLayerCode+'\n'+transformCode+'\n'+numericCode+'\n'+advancedEffectsCode+'\n'+expansionCode+'\n'+audioEffectsCode+'\n'+communityCode+'\n'+easingCode+'\nrenderInit();mmInitAuth();\n'+projectCode+'\n'+backgroundCode+'\n'+previewPerformanceCode);
  document.open();document.write(html);document.close();
 }catch(error){const el=document.getElementById('error');el.hidden=false;el.textContent=error.message}})();
 </script></body></html>
