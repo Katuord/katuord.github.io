@@ -44,7 +44,8 @@
     const pointerId = event.pointerId;
     let latestX = event.clientX;
     let rafId = 0;
-    let lastSeekAt = 0;
+    let lastSeekAt = performance.now();
+    let dirty = false;
     let finished = false;
     const MIN_SEEK_INTERVAL = 1000 / 24; // max 24 full preview updates per second
 
@@ -54,20 +55,19 @@
     const flush = (now) => {
       rafId = 0;
       if (finished) return;
+      if (!dirty) return;
       if (now - lastSeekAt >= MIN_SEEK_INTERVAL) {
+        dirty = false;
         lastSeekAt = now;
         scrubFromClientX(latestX);
       }
-      if (latestX !== null && pendingMove) {
-        rafId = requestAnimationFrame(flush);
-      }
+      if (dirty) rafId = requestAnimationFrame(flush);
     };
-    let pendingMove = false;
     const move = (ev) => {
       if (ev.pointerId !== pointerId || (ev.buttons === 0 && ev.pointerType === 'mouse')) return;
       ev.preventDefault?.();
       latestX = ev.clientX;
-      pendingMove = true;
+      dirty = true;
       if (!rafId) rafId = requestAnimationFrame(flush);
     };
     const finish = (ev) => {
@@ -79,7 +79,7 @@
       window.removeEventListener('pointercancel', finish);
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
-      pendingMove = false;
+      dirty = false;
       // Commit the exact release position once, rather than letting the final
       // queued animation frame leave the playhead a few pixels behind the cursor.
       scrubFromClientX(latestX);
