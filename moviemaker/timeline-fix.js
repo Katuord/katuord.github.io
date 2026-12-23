@@ -23,30 +23,66 @@
     return total;
   };
 
-  const scrubFromClientX = (clientX) => {
+  // Scrubbing is intentionally throttled: the old version called seek() for
+  // every raw pointermove (often 100+ times/second), forcing preview/audio/UI work
+  // far faster than the screen can display it.
+  const timeFromClientX = (clientX) => {
     const content = $('#timelineContent');
-    if (!content) return;
+    if (!content) return Number(state.playhead || 0);
     const rect = content.getBoundingClientRect();
     const rawTime = (clientX - rect.left) / Math.max(1, Number(state.zoom) || 72);
-    seek(clamp(Math.round(rawTime * frameRate()) / frameRate(), 0, Number(state.duration) || 0));
+    return clamp(Math.round(rawTime * frameRate()) / frameRate(), 0, Number(state.duration) || 0);
   };
+  const scrubFromClientX = (clientX) => seek(timeFromClientX(clientX));
 
   const beginScrub = (event, captureElement) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     if (playing) stopPlayback();
-    captureElement?.setPointerCapture?.(event.pointerId);
-    scrubFromClientX(event.clientX);
-    const move = (ev) => {
-      if (ev.buttons === 0 && ev.pointerType === 'mouse') return;
-      ev.preventDefault?.();
-      scrubFromClientX(ev.clientX);
+
+    const pointerId = event.pointerId;
+    let latestX = event.clientX;
+    let rafId = 0;
+    let lastSeekAt = 0;
+    let finished = false;
+    const MIN_SEEK_INTERVAL = 1000 / 24; // max 24 full preview updates per second
+
+    try { captureElement?.setPointerCapture?.(pointerId); } catch {}
+    scrubFromClientX(latestX);
+
+    const flush = (now) => {
+      rafId = 0;
+      if (finished) return;
+      if (now - lastSeekAt >= MIN_SEEK_INTERVAL) {
+        lastSeekAt = now;
+        scrubFromClientX(latestX);
+      }
+      if (latestX !== null && pendingMove) {
+        rafId = requestAnimationFrame(flush);
+      }
     };
-    const finish = () => {
+    let pendingMove = false;
+    const move = (ev) => {
+      if (ev.pointerId !== pointerId || (ev.buttons === 0 && ev.pointerType === 'mouse')) return;
+      ev.preventDefault?.();
+      latestX = ev.clientX;
+      pendingMove = true;
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+    const finish = (ev) => {
+      if (ev && ev.pointerId !== pointerId) return;
+      if (finished) return;
+      finished = true;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      pendingMove = false;
+      // Commit the exact release position once, rather than letting the final
+      // queued animation frame leave the playhead a few pixels behind the cursor.
+      scrubFromClientX(latestX);
     };
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', finish, { once: true });
