@@ -14,6 +14,17 @@
     '彩度': {min:0,max:200,step:1,value:100,unit:'%'},
     '反転': {min:0,max:100,step:1,value:100,unit:'%'},
     'シャープ': {min:0,max:100,step:1,value:30,unit:'%'},
+    '網点境界ぼかし':{min:0,max:30,step:.1,value:6,unit:'px'},
+    'LUT適用':{min:0,max:100,step:1,value:100,unit:'%'},
+    'パーティクル':{min:0,max:100,step:1,value:45,unit:'%'},
+    '色ずれ（スペクトラム）':{min:0,max:30,step:.1,value:5,unit:'px'},
+    'タイムディスプレイスメント':{min:0,max:100,step:1,value:30,unit:'%'},
+    '伸びる影（内側）':{min:0,max:50,step:1,value:12,unit:'px'},
+    'ハロ':{min:0,max:100,step:1,value:35,unit:'%'},
+    '蜃気楼':{min:0,max:100,step:1,value:25,unit:'%'},
+    '体積光':{min:0,max:100,step:1,value:35,unit:'%'},
+    '重力レンズ':{min:0,max:100,step:1,value:25,unit:'%'},
+    '漫画（スクリーントーン）':{min:0,max:100,step:1,value:60,unit:'%'},
     'ドロップシャドウ': {min:0,max:50,step:1,value:12,unit:'px'},
     '縁取り': {min:0,max:40,step:1,value:8,unit:'px'},
     'フェード': {min:0,max:100,step:1,value:100,unit:'%'},
@@ -230,7 +241,14 @@
     {label:'配置',names:['円形配置','ランダム配置','複製して反転','敷き詰め','画像の貼り付け','余白追加']},
     {label:'描画',names:['描画位置','描画位置（極座標）','極座標変換','極座標変換（描画位置）','拡大縮小','3D回転','不透明度','角丸め','傾斜変形','色反転','画面内に収まるように拡大縮小','上下左右反転']},
     {label:'分岐',names:['分岐と合成','分岐','合成して分岐','ルミナンスキー','アルファキー']},
-    {label:'その他',names:['背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ','ドロップシャドウ','フェード','揺れ','手ぶれカメラ','音量に合わせて拡大縮小','LUT適用','パーティクル']}
+    {label:'その他',names:[
+      '背景画像','遅延エフェクトを描画','プレビュー時にのみ表示','モーションブラー','色温度','RGBずれ',
+      'ドロップシャドウ','フェード','揺れ','手ぶれカメラ','音量に合わせて拡大縮小','LUT適用','パーティクル',
+      '網点境界ぼかし','HLSLピクセルシェーダーコード','HLSLピクセルシェーダーファイル',
+      '領域切り抜き','カラーマネジメント','画像合成エフェクト','CameraPath','ノード','画像部分修正エフェクト',
+      '伸びる影（内側）','ハロ','蜃気楼','体積光','重力レンズ','漫画（スクリーントーン）',
+      '色ずれ（スペクトラム）','タイムディスプレイスメント','OpenType機能','YMM4Echo'
+    ]}
   ];
   videoGroups.forEach(group=>group.names.forEach(name=>{if(!videoNames.includes(name))videoNames.push(name)}));
   const audioGroups=[
@@ -686,6 +704,18 @@
       } else if(fx.name==='不透明度'||fx.name==='ランダム透過'||fx.name==='反復透過'){
         const wave=fx.name==='ランダム透過'?Math.abs(Math.sin(Math.floor(local*8)*9.1)):fx.name==='反復透過'?.5+.5*Math.sin(local*2*Math.PI):1;
         result.opacity=wave*clampN(value,0,100);
+      } else if(fx.name==='音量に合わせて拡大縮小'){
+        const asset=findAsset(item.assetId);
+        const wave=asset?.wave;
+        const index=wave?.length?Math.floor(clampN(local/Math.max(.001,item.dur),0,1)*(wave.length-1)):0;
+        const amplitude=wave?.length?Number(wave[index]||0):Math.abs(Math.sin(local*8))*.35;
+        result.scale*=1+amplitude*clampN(value||50,0,100)/100;
+      } else if(fx.name==='手ぶれカメラ'||fx.name==='カメラ位置'||fx.name==='回り込みカメラ'){
+        const strength=clampN(value||16,0,100);
+        const seed=Math.floor(local*24);
+        result.x+=Math.sin(seed*12.9898)*strength*.25;
+        result.y+=Math.cos(seed*78.233)*strength*.25;
+        result.rotation+=Math.sin(seed*4.11)*strength*.0008;
       }
     }
     const distance=Math.max(0,Number(item.transitionDistance??420));
