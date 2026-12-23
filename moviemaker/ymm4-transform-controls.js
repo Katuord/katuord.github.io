@@ -35,8 +35,12 @@
     const oldRotationRow=oldRotationControl?.closest('.prop-slider-row');
     if(oldRotationRow){
       oldRotationRow.hidden=true;
+      oldRotationRow.style.setProperty('display','none','important');
       const oldAnimationPanel=oldRotationRow.nextElementSibling;
-      if(oldAnimationPanel?.classList.contains('mm-animation-panel'))oldAnimationPanel.hidden=true;
+      if(oldAnimationPanel?.classList.contains('mm-animation-panel')){
+        oldAnimationPanel.hidden=true;
+        oldAnimationPanel.style.setProperty('display','none','important');
+      }
     }
     const missing=specs.filter(([key])=>key==='rotation'||!body.querySelector('[data-prop-range="'+key+'"],[data-prop-number="'+key+'"]'));
     if(!missing.length)return;
