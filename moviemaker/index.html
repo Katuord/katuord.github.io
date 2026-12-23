@@ -40,7 +40,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const shapeLayerResponse=await fetch('./shape-layer-full-fix.js?v=20261223-shapes12',{cache:'no-store'});
  if(!shapeLayerResponse.ok)throw new Error('図形・レイヤー修正データの読込に失敗しました ('+shapeLayerResponse.status+')');
  const shapeLayerCode=await shapeLayerResponse.text();
- const transformResponse=await fetch('./ymm4-transform-controls.js?v=20261223-transform5',{cache:'no-store'});
+ const transformResponse=await fetch('./ymm4-transform-controls.js?v=20261224-transform6',{cache:'no-store'});
  if(!transformResponse.ok)throw new Error('YMM4変形操作データの読込に失敗しました ('+transformResponse.status+')');
  const transformCode=await transformResponse.text();
  const numericResponse=await fetch('./ymm4-numeric-controls.js?v=20261223-numeric2',{cache:'no-store'});
@@ -67,7 +67,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const backgroundResponse=await fetch('./background-controls.js?v=20261223-bg3',{cache:'no-store'});
  if(!backgroundResponse.ok)throw new Error('背景色設定データの読込に失敗しました ('+backgroundResponse.status+')');
  const backgroundCode=await backgroundResponse.text();
- const previewPerformanceResponse=await fetch('./preview-performance.js?v=20261224-video1',{cache:'no-store'});
+ const previewPerformanceResponse=await fetch('./preview-performance.js?v=20261224-video2',{cache:'no-store'});
  if(!previewPerformanceResponse.ok)throw new Error('動画プレビュー軽量化データの読込に失敗しました ('+previewPerformanceResponse.status+')');
  const previewPerformanceCode=await previewPerformanceResponse.text();
  const injectionPoint='bindUI();renderInit();mmInitAuth();';
