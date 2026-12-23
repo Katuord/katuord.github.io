@@ -369,9 +369,9 @@
       const title=document.createElement('span');title.textContent=label;
       const controls=document.createElement('div');controls.className='mm-shape-range-controls';
       const range=document.createElement('input');range.type='range';
-      range.min=String(min);range.max=String(max);range.step=String(step);range.value=String(item[key]??def);
+      range.min=String(min);range.max=String(max);range.step=String(step);range.value=String(clampN(shapeNumericValue(item,key,Number(item[key]??def)),min,max));
       const number=document.createElement('input');number.type='number';
-      number.min=String(min);number.max=String(max);number.step=String(step);number.value=String(item[key]??def);
+      number.min=String(min);number.max=String(max);number.step=String(step);number.value=String(shapeNumericValue(item,key,Number(item[key]??def)));
       let captured=false;
       const begin=()=>{if(!captured){snapshot();captured=true}};
       const apply=value=>{
