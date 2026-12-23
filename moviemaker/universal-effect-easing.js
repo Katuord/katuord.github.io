@@ -97,7 +97,7 @@
   function beginSnapshot() { try { snapshot(); } catch {} }
   function changed() {
     try { renderPreview(); } catch {}
-    try { queueAutoSave?.(); } catch {}
+    try { window.mmQueueAutoSave?.(); } catch {}
   }
   function makeNumber(label,value,step,min,max,onChange) {
     const wrap=document.createElement('label');wrap.className='mm-universal-ease-field';
