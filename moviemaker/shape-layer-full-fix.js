@@ -173,9 +173,8 @@
       if(n===1){
         const cx=x+w/2,cy=y+h/2;
         const pts=[
-          {x:cx,y:y+hh*.98},{x:cx+hw*.72,y:cy+hh*.02},
-          {x:cx+hw*.58,y:y+hh*.72},{x:cx,y:y+hh},
-          {x:cx-hw*.58,y:y+hh*.72},{x:cx-hw*.72,y:cy+hh*.02}
+          {x:cx,y:y+hh*.02},{x:cx+hw*.88,y:cy+hh*.06},
+          {x:cx,y:y+hh*.98},{x:cx-hw*.88,y:cy+hh*.06}
         ];
         tracePoints(ctx,pts,round);return;
       }
@@ -262,7 +261,7 @@
         const c=icon.getContext('2d');c.translate(30,21);c.fillStyle='#4b91d3';c.strokeStyle='#d9e9ff';c.lineWidth=1.6;
         drawShapePath(c,{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:30,innerRadius:.45},-18,-14,36,28,8);c.fill();c.stroke();
         button.addEventListener('click',()=>{
-          addItem('shape',{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:28,innerRadius:.45,fill:'#3e9a85',stroke:'#ffffff',strokeWidth:5,title:label,width:500,height:500});
+          addItem('shape',{shapeKind:key,vertexCount:key==='superPolygon'?6:5,roundness:28,innerRadius:.45,fill:'#3e9a85',stroke:'#3e9a85',strokeWidth:10,title:label,width:500,height:500});
           closeDialog();
         });
         grid.append(button);
@@ -325,8 +324,9 @@
     const aspectInput=makeField('縦横比（幅÷高さ）','shapeAspect',.1,10,.01,1);
     sizeInput.hidden=sizeMode.value!=='sizeAspect';aspectInput.hidden=sizeMode.value!=='sizeAspect';
     sizeMode.addEventListener('change',()=>{snapshot();item.shapeSizeMode=sizeMode.value;sizeInput.hidden=aspectInput.hidden=sizeMode.value!=='sizeAspect';if(sizeMode.value==='sizeAspect'){item.shapeSize=Number(item.shapeSize||500);item.shapeAspect=Number(item.shapeAspect||1);item.width=item.shapeSize;item.height=item.shapeSize/item.shapeAspect;renderPreview()}});
-    const vertices=makeField('頂点数','vertexCount',0,32,1,6);
+    const vertices=makeRangeField('頂点数','vertexCount',0,32,1,6);
     const roundness=makeRangeField('丸み','roundness',0,100,1,28);
+    const lineWidth=makeRangeField('線の太さ','strokeWidth',0,500,1,10);
     sizeInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeSize=clampN(sizeInput.querySelector('input')?.value??item.shapeSize,1,4000);item.width=item.shapeSize;item.height=item.shapeSize/Math.max(.1,Number(item.shapeAspect||1));renderPreview()}});
     aspectInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeAspect=Math.max(.1,Number(item.shapeAspect||1));item.height=Number(item.shapeSize||500)/item.shapeAspect;renderPreview()}});
     const updateFields=()=>{
@@ -335,17 +335,16 @@
       roundness.hidden=!(superMode||starMode||k==='roundedRect'||k==='speechBubble');
     };
     shapeSelect.addEventListener('change',()=>{snapshot();item.shapeKind=shapeSelect.value;updateFields();renderPreview();renderTimeline()});
-    body.append(sizeInput,aspectInput,vertices,roundness);
+    body.append(sizeInput,aspectInput,vertices,roundness,lineWidth);
     const makeColor=(label,key,fallback)=>{
       const row=document.createElement('label');row.className='prop-row';
       const title=document.createElement('span');title.textContent=label;
       const input=document.createElement('input');input.type='color';input.value=item[key]||fallback;
       let captured=false;input.addEventListener('focus',()=>{if(!captured){snapshot();captured=true}});
-      input.addEventListener('input',()=>{item[key]=input.value;renderPreview()});
+      input.addEventListener('input',()=>{item[key]=input.value;if(key==='fill')item.stroke=input.value;renderPreview()});
       row.append(title,input);return row;
     };
-    body.append(makeColor('塗り色','fill','#3e9a85'),makeColor('線の色','stroke','#ffffff'));
-    body.append(makeField('線の太さ','strokeWidth',0,100,1,5));
+    body.append(makeColor('色','fill','#3e9a85'));
     section.append(body);updateFields();return section;
   }
   const baseRenderProperties=renderProperties;
