@@ -31,7 +31,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const workflowResponse=await fetch('./editor-workflow-fix.js?v=20261223-perf2',{cache:'no-store'});
  if(!workflowResponse.ok)throw new Error('レイヤー・アニメーション操作修正データの読込に失敗しました ('+workflowResponse.status+')');
  const workflowCode=await workflowResponse.text();
- const effectsResponse=await fetch('./effects-animation-fix.js?v=20261224-perf8',{cache:'no-store'});
+ const effectsResponse=await fetch('./effects-animation-fix.js?v=20261224-perf9',{cache:'no-store'});
  if(!effectsResponse.ok)throw new Error('エフェクト修正データの読込に失敗しました ('+effectsResponse.status+')');
  const effectsCode=await effectsResponse.text();
  const fadeTransformResponse=await fetch('./fade-transform-composition.js?v=20261223-fade2',{cache:'no-store'});
@@ -58,7 +58,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const communityResponse=await fetch('./community-publishing-chat.js?v=20261223-community3',{cache:'no-store'});
  if(!communityResponse.ok)throw new Error('コミュニティ機能の読込に失敗しました ('+communityResponse.status+')');
  const communityCode=await communityResponse.text();
- const easingResponse=await fetch('./universal-effect-easing.js?v=20261224-ease2',{cache:'no-store'});
+ const easingResponse=await fetch('./universal-effect-easing.js?v=20261224-ease3',{cache:'no-store'});
  if(!easingResponse.ok)throw new Error('全エフェクトのイージングデータの読込に失敗しました ('+easingResponse.status+')');
  const easingCode=await easingResponse.text();
  const projectResponse=await fetch('./project-manager-fonts-fix.js?v=20261224-save1',{cache:'no-store'});
