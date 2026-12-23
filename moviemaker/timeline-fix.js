@@ -43,6 +43,10 @@
 
     const pointerId = event.pointerId;
     let latestX = event.clientX;
+    const playheadRect = captureElement?.classList?.contains('playhead')
+      ? captureElement.getBoundingClientRect() : null;
+    const pointerOffset = playheadRect ? event.clientX - (playheadRect.left + 8) : 0;
+    const scrubLatest = () => scrubFromClientX(latestX - pointerOffset);
     let rafId = 0;
     let lastSeekAt = performance.now();
     let dirty = false;
@@ -50,7 +54,7 @@
     const MIN_SEEK_INTERVAL = 1000 / 24; // max 24 full preview updates per second
 
     try { captureElement?.setPointerCapture?.(pointerId); } catch {}
-    scrubFromClientX(latestX);
+    scrubLatest();
 
     const flush = (now) => {
       rafId = 0;
@@ -59,7 +63,7 @@
       if (now - lastSeekAt >= MIN_SEEK_INTERVAL) {
         dirty = false;
         lastSeekAt = now;
-        scrubFromClientX(latestX);
+        scrubLatest();
       }
       if (dirty) rafId = requestAnimationFrame(flush);
     };
@@ -82,7 +86,8 @@
       dirty = false;
       // Commit the exact release position once, rather than letting the final
       // queued animation frame leave the playhead a few pixels behind the cursor.
-      scrubFromClientX(latestX);
+      const finalTime = timeFromClientX(latestX - pointerOffset);
+      if (Math.abs(finalTime - Number(state.playhead || 0)) > 0.00001) seek(finalTime);
     };
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', finish, { once: true });
