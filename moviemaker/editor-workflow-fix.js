@@ -177,18 +177,62 @@
     button.title = '最大50レイヤー。追加したレイヤーはタイムラインを縦スクロールして表示できます。';
   }
 
-  // Existing items in older projects are kept; only overlapping layers are
-  // reassigned to an available lane. New objects also choose a free lane.
+  // New clips start at the first lane by default. A deliberate timeline drop
+  // or an explicit layer passed by the caller still takes priority.
   if (typeof makeItem === 'function') {
     const originalMakeItem = makeItem;
     makeItem = function(type, extra = {}) {
       const item = originalMakeItem(type, extra);
-      const placement = findPlacement(item, item.layer, state.items);
+      const hasDropLayer = window.__dropLayer !== undefined && window.__dropLayer !== null &&
+        Number.isFinite(Number(window.__dropLayer));
+      const hasExplicitLayer = Object.prototype.hasOwnProperty.call(extra || {}, 'layer') &&
+        extra.layer !== undefined && extra.layer !== null && Number.isFinite(Number(extra.layer));
+      const preferred = hasDropLayer ? Number(window.__dropLayer) : hasExplicitLayer ? Number(extra.layer) : 0;
+      const placement = findPlacement(item, preferred, state.items);
       item.layer = placement.layer;
       item.start = placement.start;
       state.layerCount = Math.max(Number(state.layerCount) || 8, item.layer + 1);
       if (placement.shifted) toast('空きレイヤーがなかったため、開始位置を後ろへ移動しました');
       return item;
+    };
+  }
+
+  // Some media import paths create clips without going through makeItem.
+  // Normalize every newly-created media clip to the earliest available lane too.
+  if (typeof addAssetToTimeline === 'function') {
+    const originalAddAssetToTimeline = addAssetToTimeline;
+    addAssetToTimeline = function(asset, ...args) {
+      const hadDropLayer = window.__dropLayer !== undefined && window.__dropLayer !== null &&
+        Number.isFinite(Number(window.__dropLayer));
+      const previousDropLayer = window.__dropLayer;
+      if (!hadDropLayer) window.__dropLayer = 0;
+      const before = new Set((state.items || []).map(item => item.id));
+      let result;
+      try {
+        result = originalAddAssetToTimeline(asset, ...args);
+      } finally {
+        window.__dropLayer = previousDropLayer;
+      }
+      const created = (state.items || []).filter(item => !before.has(item.id));
+      if (created.length) {
+        const createdIds = new Set(created.map(item => item.id));
+        const occupied = (state.items || []).filter(item => !createdIds.has(item.id));
+        const preferred = hadDropLayer ? Number(previousDropLayer) : 0;
+        for (const item of created) {
+          const placement = findPlacement(item, preferred, occupied,
+            Number(item.start ?? state.playhead ?? 0), Math.max(frame(), Number(item.dur || frame())));
+          item.layer = placement.layer;
+          item.start = placement.start;
+          occupied.push(item);
+        }
+        state.layerCount = clampN(Math.max(Number(state.layerCount) || 8,
+          ...state.items.map(item => Number(item.layer || 0) + 1)), 1, LIMIT);
+        renderTimeline();
+        renderPreview();
+        updateTransport();
+        updateLayerButton();
+      }
+      return result;
     };
   }
   if (typeof renderAll === 'function') {
