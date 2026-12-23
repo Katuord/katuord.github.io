@@ -28,21 +28,17 @@
   }
   function addInspector(item,body){
     if(!visualTypes.has(item.type)||body.querySelector('.mm-transform-inspector'))return;
-    // The legacy inspector caps rotation at 180 degrees. Hide that row and
-    // always expose the extended control below (±3600°), avoiding two controls
-    // for one property while preserving the keyframe data on the item.
+    // Keep the native rotation row and its YMM-style easing panel visible.
+    // The workflow extension expands its range to ±3600 degrees.
     const oldRotationControl=body.querySelector('[data-prop-range="rotation"],[data-prop-number="rotation"]');
     const oldRotationRow=oldRotationControl?.closest('.prop-slider-row');
     if(oldRotationRow){
-      oldRotationRow.hidden=true;
-      oldRotationRow.style.setProperty('display','none','important');
-      const oldAnimationPanel=oldRotationRow.nextElementSibling;
-      if(oldAnimationPanel?.classList.contains('mm-animation-panel')){
-        oldAnimationPanel.hidden=true;
-        oldAnimationPanel.style.setProperty('display','none','important');
-      }
+      oldRotationRow.hidden=false;
+      oldRotationRow.style.removeProperty('display');
+      oldRotationRow.nextElementSibling?.classList.contains('mm-animation-panel') &&
+        (oldRotationRow.nextElementSibling.hidden=false,oldRotationRow.nextElementSibling.style.removeProperty('display'));
     }
-    const missing=specs.filter(([key])=>key==='rotation'||!body.querySelector('[data-prop-range="'+key+'"],[data-prop-number="'+key+'"]'));
+    const missing=specs.filter(([key])=>!body.querySelector('[data-prop-range="'+key+'"],[data-prop-number="'+key+'"]'));
     if(!missing.length)return;
     const section=document.createElement('details');section.className='prop-section mm-transform-inspector';section.open=true;
     const summary=document.createElement('summary');summary.textContent='変形・配置';section.append(summary);
