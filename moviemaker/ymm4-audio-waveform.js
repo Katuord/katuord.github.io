@@ -18,15 +18,19 @@
     return (state.assets||[]).find(a=>String(a.id)===String(id))||null;
   }
   function sourceOf(a){return a&&(a.data||a.dataUrl||a.src||a.url||a.objectUrl)||'';}
-  function createPeaks(buffer,bins=8192){
+  function createPeaks(buffer,bins=4096){
     const min=new Float32Array(bins),max=new Float32Array(bins);
     min.fill(1);max.fill(-1);
     for(let ch=0;ch<Math.max(1,buffer.numberOfChannels);ch++){
       const channel=buffer.getChannelData(ch),length=channel.length;
       for(let b=0;b<bins;b++){
         const from=Math.floor(b*length/bins),to=Math.max(from+1,Math.floor((b+1)*length/bins));
+        const span=Math.max(1,to-from),probes=Math.min(128,span);
         let lo=1,hi=-1;
-        for(let i=from;i<to&&i<length;i++){const v=channel[i]||0;if(v<lo)lo=v;if(v>hi)hi=v;}
+        for(let j=0;j<probes;j++){
+          const i=from+Math.floor(j*Math.max(0,span-1)/Math.max(1,probes-1));
+          const v=channel[i]||0;if(v<lo)lo=v;if(v>hi)hi=v;
+        }
         if(lo<min[b])min[b]=lo;if(hi>max[b])max[b]=hi;
       }
     }
@@ -124,7 +128,7 @@
     smoothState.set(item,values);return values;
   }
   function bars(ctx,item,x,y,w,h,values){
-    const n=values.length,cell=w/n,gap=clamp(item.waveGap??22,0,90)/100,bw=Math.max(.7,cell*(1-gap)),dir=item.waveDirection||'both';
+    const n=values.length,cell=w/n,rawGap=clamp(item.waveGap??22,0,90),gap=item.waveStyle==='box'?clamp(rawGap,0,60)/100:clamp(66+rawGap*.3,40,88)/100,bw=Math.max(.7,cell*(1-gap)),dir=item.waveDirection||'both';
     const baseline=dir==='top'?y+h:dir==='bottom'?y:y+h/2;
     for(let i=0;i<n;i++){
       const amp=clamp(values[i],0,1)*h*.48;
