@@ -85,10 +85,11 @@
     if(fadeOut>0)gain*=clamp((duration-local)/fadeOut,0,1);
     for(const fx of item.audioEffects||[]){
       if(!fx||fx.enabled===false)continue;
-      if(fx.name==='音量')gain*=clamp(fx.value??100,0,200)/100;
-      else if(fx.name==='音量（dB）')gain*=Math.pow(10,clamp(fx.value??0,-60,24)/20);
-      else if(fx.name==='フェードイン')gain*=clamp(local/Math.max(.01,Number(fx.value)||.5),0,1);
-      else if(fx.name==='フェードアウト')gain*=clamp((duration-local)/Math.max(.01,Number(fx.value)||.5),0,1);
+      const v=typeof window.mmGetEffectValue==='function'?window.mmGetEffectValue(item,fx,time):fx.value;
+      if(fx.name==='音量')gain*=clamp(v??100,0,200)/100;
+      else if(fx.name==='音量（dB）')gain*=Math.pow(10,clamp(v??0,-60,24)/20);
+      else if(fx.name==='フェードイン')gain*=clamp(local/Math.max(.01,Number(v)||.5),0,1);
+      else if(fx.name==='フェードアウト')gain*=clamp((duration-local)/Math.max(.01,Number(v)||.5),0,1);
     }
     return clamp(gain,0,100);
   }
@@ -148,14 +149,14 @@
     const n=values.length,cell=w/n,rawGap=clamp(item.waveGap??22,0,90),gap=item.waveStyle==='box'?clamp(rawGap,0,60)/100:clamp(66+rawGap*.3,40,88)/100,bw=Math.max(.7,cell*(1-gap)),dir=item.waveDirection||'both';
     const baseline=dir==='top'?y+h:dir==='bottom'?y:y+h/2;
     for(let i=0;i<n;i++){
-      const amp=clamp(values[i],0,1)*h*.48;
+      const amp=clamp(values[i],0,1)*h*.48*clamp(item.waveThickness??72,1,100)/100;
       const top=dir==='bottom'?baseline:baseline-amp;
       const bottom=dir==='top'?baseline:dir==='bottom'?baseline+amp:baseline+amp;
       ctx.rect(x+i*cell+(cell-bw)/2,top,bw,Math.max(.7,bottom-top));
     }
   }
   function circularBars(ctx,item,x,y,w,h,values){
-    const cx=x+w/2,cy=y+h/2,inner=Math.min(w,h)*.25,max=Math.min(w,h)*.22,step=Math.PI*2/values.length,gap=clamp(item.waveGap??22,0,90)/100;
+    const cx=x+w/2,cy=y+h/2,inner=Math.min(w,h)*.25,max=Math.min(w,h)*.22*clamp(item.waveThickness??72,1,100)/100,step=Math.PI*2/values.length,gap=clamp(item.waveGap??22,0,90)/100;
     for(let i=0;i<values.length;i++){
       const a=i*step-step*gap*.5,b=(i+1)*step-step*gap*.5,r=inner+clamp(values[i],0,1)*max;
       ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner);
@@ -167,7 +168,7 @@
   function curve(ctx,item,x,y,w,h,values){
     const dir=item.waveDirection||'both',base=dir==='top'?y+h:dir==='bottom'?y:y+h/2,top=[],bottom=[];
     for(let i=0;i<values.length;i++){
-      const px=x+w*i/Math.max(1,values.length-1),amp=clamp(values[i],0,1)*h*.48;
+      const px=x+w*i/Math.max(1,values.length-1),amp=clamp(values[i],0,1)*h*.48*clamp(item.waveThickness??72,1,100)/100;
       top.push({x:px,y:base-(dir==='bottom'?0:amp)});
       bottom.push({x:px,y:base+(dir==='top'?0:amp)});
     }
@@ -177,7 +178,7 @@
     ctx.closePath();
   }
   function rawWave(ctx,item,x,y,w,h,samples){
-    const dir=item.waveDirection||'both',base=dir==='top'?y+h:dir==='bottom'?y:y+h/2,amp=h*.46;
+    const dir=item.waveDirection||'both',base=dir==='top'?y+h:dir==='bottom'?y:y+h/2,amp=h*.46*clamp(item.waveThickness??72,1,100)/100;
     ctx.moveTo(x,base);
     for(let i=0;i<samples.length;i++){
       const v=clamp(samples[i],-1,1),py=dir==='top'?base-Math.abs(v)*amp:dir==='bottom'?base+Math.abs(v)*amp:base-v*amp;
