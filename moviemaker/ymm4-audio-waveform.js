@@ -197,7 +197,7 @@
   // Timeline waveform visibility: hover (default), always, or hidden.
   if(typeof state!=='undefined'){
     state.mmWaveformMode=state.mmWaveformMode||(state.wave?'always':'hover');
-    state.wave=state.mmWaveformMode==='always';
+    state.wave=false;
   }
   function visible(item,hover){
     if(item.mmWaveformVisibility==='always')return true;
@@ -237,11 +237,14 @@
     clip.dataset.mmWaveReady='yes';if(visible(item,clip.dataset.mmWaveHover==='1'))drawClipWave(clip,item,asset);
   }
   function refreshTimelineWaves(){
-    for(const clip of $$('#timelineContent .clip')){
+    const viewport=$('#trackScroll')?.getBoundingClientRect();
+    for(const clip of $('#timelineContent .clip')){
+      const bounds=clip.getBoundingClientRect();
+      const onScreen=!viewport||(bounds.right>viewport.left&&bounds.left<viewport.right&&bounds.bottom>viewport.top&&bounds.top<viewport.bottom);
       const item=(state.items||[]).find(v=>String(v.id)===String(clip.dataset.id));
       if(!item||!audioTypes.has(item.type)||!item.assetId)continue;
       const hover=clip.dataset.mmWaveHover==='1';
-      if(visible(item,hover)){
+      if(visible(item,hover)&&onScreen){
         if(clip.dataset.mmWaveReady==='yes')drawClipWave(clip,item,getAsset(item.assetId));
         else if(clip.dataset.mmWaveReady!=='loading')loadClipWave(clip,item);
       }else{
@@ -268,7 +271,7 @@
     const stats=$('#timelineStats');if(!stats||$('#mmWaveformModeButton'))return;
     const b=document.createElement('button');b.id='mmWaveformModeButton';b.type='button';
     b.style.cssText='margin-right:8px;padding:4px 8px;font-size:11px;white-space:nowrap';
-    const update=()=>{b.textContent='波形：'+({hover:'ホバー',always:'常時',hidden:'非表示'}[state.mmWaveformMode]||'ホバー');state.wave=state.mmWaveformMode==='always';};
+    const update=()=>{b.textContent='波形：'+({hover:'ホバー',always:'常時',hidden:'非表示'}[state.mmWaveformMode]||'ホバー');state.wave=false;};
     b.addEventListener('click',()=>{
       const modes=['hover','always','hidden'],i=modes.indexOf(state.mmWaveformMode||'hover');
       state.mmWaveformMode=modes[(i+1)%modes.length];update();renderTimeline();
@@ -277,6 +280,11 @@
     stats.parentElement?.insertBefore(b,stats);update();
   }
   addModeButton();
+  const trackViewport=$('#trackScroll');
+  if(trackViewport&&!trackViewport.dataset.mmWaveScroll){
+    trackViewport.dataset.mmWaveScroll='1';
+    trackViewport.addEventListener('scroll',()=>requestAnimationFrame(refreshTimelineWaves),{passive:true});
+  }
   document.addEventListener('keydown',event=>{
     if(!(event.ctrlKey||event.metaKey)||String(event.key).toLowerCase()!=='w')return;
     if(event.target?.matches?.('input,textarea,select,[contenteditable="true"]'))return;
