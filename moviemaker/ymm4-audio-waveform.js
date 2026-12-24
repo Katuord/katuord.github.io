@@ -372,6 +372,21 @@
     if(!body||body.querySelector('.mm-waveform-shape-controls'))return;
     const panel=document.createElement('details');panel.className='mm-waveform-shape-controls';panel.open=true;
     const title=document.createElement('summary');title.textContent='音声波形 / オーディオスペクトラム';panel.append(title);
+    const sourceStatus=document.createElement('div');sourceStatus.className='mm-waveform-source-status';
+    sourceStatus.textContent='音源の状態を確認しています…';panel.append(sourceStatus);
+    const updateSourceStatus=async()=>{
+      const mode=item.waveSourceMode||'timeline',clips=sourceClips(item);
+      const ids=[...new Set(clips.map(clip=>clip.assetId).filter(Boolean))];
+      if(!ids.length){sourceStatus.textContent=mode==='asset'?'音声素材を選択してください':'このタイムライン／シーンに音声アイテムがありません';return;}
+      sourceStatus.textContent='音声データを解析中…';
+      let ready=0,failed=0;
+      for(const id of ids){const data=await decodeAsset(getAsset(id));if(data?.buffer)ready++;else failed++;}
+      sourceStatus.textContent=ready
+        ? '音源 '+ready+' 件を解析済み'+(failed?'（'+failed+' 件を読み込めません）':'')+'。再生すると音に合わせて動きます。'
+        : '音声データを読み込めません。素材を再追加するか、音声ソースを選び直してください。';
+      if(ready){frameMemo.delete(item);lastFrame.delete(item);renderPreview();}
+    };
+    panel.addEventListener('change',updateSourceStatus);
     panel.append(selectField(item,'waveSourceMode','音声ソース',[
       ['asset','音声ファイルを指定'],['timeline','タイムライン'],['scene','シーン']
     ]));
@@ -397,6 +412,7 @@
     panel.append(numberField(item,'waveThickness','太さ',1,100,1));
     panel.append(numberField(item,'waveGap','間隔',0,90,1));
     body.append(panel);
+    updateSourceStatus();
   }
   function addWaveItemProperties(body,item){
     if(!body||body.querySelector('.mm-waveform-item-controls'))return;
@@ -441,6 +457,7 @@
     '.mm-waveform-shape-controls summary{cursor:pointer;font-weight:700;margin-bottom:8px}',
     '.mm-waveform-field{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px}',
     '.mm-waveform-field>span{flex:1;min-width:0}',
+    '.mm-waveform-source-status{margin:7px 0;padding:7px 9px;border:1px solid var(--mm-border,#666);border-radius:6px;background:var(--mm-panel-2,#252a32);font-size:11px;line-height:1.5;color:var(--mm-text,#ddd)}',
     '.mm-waveform-field input,.mm-waveform-field select{width:46%;min-width:90px;max-width:180px;box-sizing:border-box}'
   ].join('\n');
   document.head.append(style);
