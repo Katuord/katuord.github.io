@@ -75,6 +75,23 @@
     const scene=String(wave.scene||state.scene||'メイン');
     return all.filter(i=>!i.scene||String(i.scene)===scene);
   }
+  function sourceGain(item,time){
+    let raw=50;
+    try{if(typeof currentValue==='function')raw=currentValue(item,'volume',time)??item.volume??50;else raw=item.volume??50;}catch{raw=item.volume??50;}
+    let gain=Number(raw)>1.5?Number(raw)/100:Number(raw);
+    const local=Math.max(0,time-Number(item.start||0)),duration=Math.max(.001,Number(item.dur||1));
+    const fadeIn=Number(item.fadeIn)||0,fadeOut=Number(item.fadeOut)||0;
+    if(fadeIn>0)gain*=clamp(local/fadeIn,0,1);
+    if(fadeOut>0)gain*=clamp((duration-local)/fadeOut,0,1);
+    for(const fx of item.audioEffects||[]){
+      if(!fx||fx.enabled===false)continue;
+      if(fx.name==='音量')gain*=clamp(fx.value??100,0,200)/100;
+      else if(fx.name==='音量（dB）')gain*=Math.pow(10,clamp(fx.value??0,-60,24)/20);
+      else if(fx.name==='フェードイン')gain*=clamp(local/Math.max(.01,Number(fx.value)||.5),0,1);
+      else if(fx.name==='フェードアウト')gain*=clamp((duration-local)/Math.max(.01,Number(fx.value)||.5),0,1);
+    }
+    return clamp(gain,0,100);
+  }
   async function readSourceFrame(wave,count=512){
     const mode=wave.waveSourceMode||'timeline',time=Number(state.playhead||0);
     const samples=new Float32Array(count);let hits=0,sampleRate=48000;
@@ -89,7 +106,7 @@
       for(let i=0;i<count;i++){
         const index=center+(i-Math.floor(count/2))*stride;if(index<0||index>=b.length)continue;
         let v=0;for(let c=0;c<channels;c++)v+=channelData[c][index]||0;
-        samples[i]+=v/channels;
+        samples[i]+=(v/channels)*sourceGain(clip,time);
       }
       sampleRate=b.sampleRate;hits++;
     }
@@ -359,9 +376,27 @@
     panel.append(numberField(item,'waveGap','間隔',0,90,1));
     body.append(panel);
   }
+  function addWaveItemProperties(body,item){
+    if(!body||body.querySelector('.mm-waveform-item-controls'))return;
+    const panel=document.createElement('details');panel.className='mm-waveform-item-controls';
+    const title=document.createElement('summary');title.textContent='タイムライン波形表示';panel.append(title);
+    const select=document.createElement('select');
+    [['inherit','全体設定に従う'],['always','このアイテムは常に表示'],['hidden','このアイテムは非表示']].forEach(([value,label])=>{
+      const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);
+    });
+    select.value=String(item.mmWaveformVisibility||'inherit');
+    select.addEventListener('change',()=>{
+      if(typeof snapshot==='function')snapshot();
+      item.mmWaveformVisibility=select.value;
+      renderTimeline();window.mmQueueAutoSave?.();
+    });
+    const row=document.createElement('label');row.className='mm-waveform-field';
+    const caption=document.createElement('span');caption.textContent='表示設定';
+    row.append(caption,select);panel.append(row);body.append(panel);
+  }
   if(typeof renderProperties==='function'){
     const base=renderProperties;
-    renderProperties=function(...args){const result=base.apply(this,args);const item=typeof selectedItem==='function'?selectedItem():null;if(item?.type==='shape'&&item.shapeKind==='waveform')addWaveProperties($('#propertyBody'),item);return result;};
+    renderProperties=function(...args){const result=base.apply(this,args);const item=typeof selectedItem==='function'?selectedItem():null;if(item?.type==='shape'&&item.shapeKind==='waveform')addWaveProperties($('#propertyBody'),item);else if(item&&audioTypes.has(item.type))addWaveItemProperties($('#propertyBody'),item);return result;};
   }
   if(typeof applyCanvasEffects==='function'){
     const base=applyCanvasEffects;
@@ -378,6 +413,8 @@
   const style=document.createElement('style');style.id='mm-audio-waveform-style';
   style.textContent=[
     '#mmWaveformModeButton{border:1px solid var(--mm-border,#777);border-radius:6px;background:var(--mm-panel-2,#30343b);color:var(--mm-text,#eee)}',
+    '.mm-waveform-item-controls{margin-top:10px;padding:9px;border:1px solid var(--mm-border,#666);border-radius:8px}',
+    '.mm-waveform-item-controls summary{cursor:pointer;font-weight:700;margin-bottom:8px}',
     '#mmAddWaveShape{border:1px solid var(--mm-border,#777);border-radius:6px;padding:5px 9px;background:var(--mm-panel-2,#30343b);color:var(--mm-text,#eee);cursor:pointer}',
     '.mm-waveform-shape-controls{margin-top:10px;padding:9px;border:1px solid var(--mm-border,#666);border-radius:8px}',
     '.mm-waveform-shape-controls summary{cursor:pointer;font-weight:700;margin-bottom:8px}',
