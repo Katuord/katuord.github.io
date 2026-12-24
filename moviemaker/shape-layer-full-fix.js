@@ -168,7 +168,7 @@
   }
   function drawShapePath(ctx,it,x,y,w,h,fallbackRadius){
     const kind=it.shapeKind||'roundedRect',hw=Math.abs(w)/2,hh=Math.abs(h)/2;
-    const round=clampN(shapeNumericValue(it,'roundness',28),0,100),n=Math.round(clampN(shapeNumericValue(it,'vertexCount',4),0,100));
+    const round=clampN(shapeNumericValue(it,'roundness',0),0,100),mappedRound=30+round*.7,n=Math.round(clampN(shapeNumericValue(it,'vertexCount',4),0,100));
     ctx.beginPath();
     if(kind==='roundedRect'){const native=ctx.__mmOriginalRoundRect||(typeof ctx.roundRect==='function'?ctx.roundRect.bind(ctx):null);if(native)native(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
     if(kind==='rect'){ctx.rect(x,y,w,h);return}
@@ -186,7 +186,7 @@
         ctx.closePath();return;
       }
       if(n===2){
-        const pinch=.10+.58*(round/100);
+        const pinch=.10+.58*(mappedRound/100);
         ctx.moveTo(cx-hw,cy);
         ctx.bezierCurveTo(cx-hw*.48,cy-hh*pinch,cx+hw*.48,cy-hh*pinch,cx+hw,cy);
         ctx.bezierCurveTo(cx+hw*.48,cy+hh*pinch,cx-hw*.48,cy+hh*pinch,cx-hw,cy);
@@ -194,7 +194,7 @@
       }
       const count=Math.max(3,Math.min(100,n));
       const inner=count===4?.12:.43;
-      tracePoints(ctx,pointList(count,hw,hh,-Math.PI/2,inner),round);
+      tracePoints(ctx,pointList(count,hw,hh,-Math.PI/2,inner),mappedRound);
       return;
     }
     if(kind==='waveform'){
