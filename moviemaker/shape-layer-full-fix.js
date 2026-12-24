@@ -175,47 +175,34 @@
     if(kind==='ellipse'||kind==='circle'){const radius=Math.min(hw,hh);ctx.ellipse(x+w/2,y+h/2,kind==='circle'?radius:hw,kind==='circle'?radius:hh,0,0,Math.PI*2);return}
     if(kind==='line'){ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);return}
     if(kind==='superPolygon'){
-      // YMM4-style super polygon:
-      // 0 circle / 1 drop / 2 lemon / 3 pointed triangle /
-      // 4 four-point sparkle / 5 sharp star / 6+ radial spikes.
+      // 0 circle, 1 drop, 2 lemon, 3 triangle,
+      // 4 four-point sparkle, 5 five-point star, 6+ more spikes.
       const cx=x+w/2,cy=y+h/2;
       if(n<=0){ctx.ellipse(cx,cy,hw,hh,0,0,Math.PI*2);return}
       if(n===1){
-        // One pointed end and a full, rounded opposite end.
         ctx.moveTo(cx,cy-hh);
-        ctx.bezierCurveTo(cx+hw*1.12,cy-hh*.78,cx+hw*1.14,cy+hh*.72,cx,cy+hh);
-        ctx.bezierCurveTo(cx-hw*.72,cy+hh*.72,cx-hw*.72,cy-hh*.55,cx,cy-hh);
+        ctx.bezierCurveTo(cx+hw*1.04,cy-hh*.72,cx+hw*1.12,cy+hh*.72,cx,cy+hh);
+        ctx.bezierCurveTo(cx-hw*1.12,cy+hh*.72,cx-hw*1.04,cy-hh*.72,cx,cy-hh);
         ctx.closePath();return;
       }
       if(n===2){
-        // Two opposing pointed ends (lemon / lens).
-        const pinch=.12+(round/100)*.55;
+        const pinch=.10+.58*(round/100);
         ctx.moveTo(cx-hw,cy);
-        ctx.bezierCurveTo(cx-hw*.42,cy-hh*pinch,cx+hw*.42,cy-hh*pinch,cx+hw,cy);
-        ctx.bezierCurveTo(cx+hw*.42,cy+hh*pinch,cx-hw*.42,cy+hh*pinch,cx-hw,cy);
+        ctx.bezierCurveTo(cx-hw*.48,cy-hh*pinch,cx+hw*.48,cy-hh*pinch,cx+hw,cy);
+        ctx.bezierCurveTo(cx+hw*.48,cy+hh*pinch,cx-hw*.48,cy+hh*pinch,cx-hw,cy);
         ctx.closePath();return;
       }
-      const count=Math.max(3,Math.min(32,n));
-      const r=round/100;
-      const valley=.045+.76*r;
-      const exponent=.72+3.1*r;
-      const samples=Math.min(768,Math.max(192,count*64));
-      ctx.moveTo(cx+hw,cy);
-      for(let i=1;i<=samples;i++){
-        const a=i*Math.PI*2/samples;
-        const wave=Math.max(0,Math.cos(count*a/2));
-        const radius=valley+(1-valley)*Math.pow(wave,exponent);
-        ctx.lineTo(cx+Math.cos(a)*hw*radius,cy+Math.sin(a)*hh*radius);
-      }
-      ctx.closePath();return;
+      const count=Math.max(3,Math.min(100,n));
+      const inner=count===4?.12:.43;
+      tracePoints(ctx,pointList(count,hw,hh,-Math.PI/2,inner),round);
+      return;
     }
     if(kind==='waveform'){
       const cy=y+h/2;
       ctx.moveTo(x,cy);
       for(let i=0;i<=24;i++){
-        const px=x+w*i/24,amp=(.16+(.5+.5*Math.sin(i*1.71))* .72)*hh;
-        const py=cy+(i%2?-amp:amp);
-        ctx.lineTo(px,py);
+        const px=x+w*i/24,amp=(.16+.72*Math.abs(Math.sin(i*1.71)))*hh;
+        ctx.lineTo(px,cy+(i%2?-amp:amp));
       }
       return;
     }
@@ -290,7 +277,7 @@
           for(let i=0;i<=20;i++){const px=-18+i*1.8,amp=(.18+.82*Math.abs(Math.sin(i*1.17)))*15;c.lineTo(px,(i%2?-1:1)*amp)}
           c.stroke();
         }else{
-          drawShapePath(c,{shapeKind:key,vertexCount:key==='superPolygon'?4:5,roundness:key==='superPolygon'?0:30,innerRadius:.45},-18,-14,36,28,8);
+          drawShapePath(c,{shapeKind:key,vertexCount:key==='superPolygon'?4:5,roundness:key==='superPolygon'?0:30},-18,-14,36,28,8);
           c.fill();c.stroke();
         }
         button.addEventListener('click',()=>{
@@ -303,7 +290,7 @@
           }:{};
           addItem('shape',{
             shapeKind:key,vertexCount:key==='superPolygon'?4:5,roundness:key==='superPolygon'?0:28,
-            innerRadius:.45,fill:'#3e9a85',stroke:'#3e9a85',strokeWidth:10,title:label,width:900,height:420,...defaults
+            fill:'#3e9a85',stroke:'#3e9a85',strokeWidth:10,title:label,width:900,height:420,...defaults
           });
           closeDialog();
         });
@@ -441,8 +428,8 @@
     const aspectInput=makeField('縦横比（幅÷高さ）','shapeAspect',.1,10,.01,1);
     sizeInput.hidden=sizeMode.value!=='sizeAspect';aspectInput.hidden=sizeMode.value!=='sizeAspect';
     sizeMode.addEventListener('change',()=>{snapshot();item.shapeSizeMode=sizeMode.value;sizeInput.hidden=aspectInput.hidden=sizeMode.value!=='sizeAspect';if(sizeMode.value==='sizeAspect'){item.shapeSize=Number(item.shapeSize||500);item.shapeAspect=Number(item.shapeAspect||1);item.width=item.shapeSize;item.height=item.shapeSize/item.shapeAspect;renderPreview()}});
-    const vertices=makeRangeField('頂点数','vertexCount',0,32,1,4);
-    const roundness=makeRangeField('丸み','roundness',0,100,1,28);
+    const vertices=makeRangeField('頂点数','vertexCount',0,100,1,4);
+    const roundness=makeRangeField('丸み','roundness',0,100,1,0);
     const lineWidth=makeRangeField('線の太さ','strokeWidth',0,500,1,10);
     sizeInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeSize=clampN(sizeInput.querySelector('input')?.value??item.shapeSize,1,4000);item.width=item.shapeSize;item.height=item.shapeSize/Math.max(.1,Number(item.shapeAspect||1));renderPreview()}});
     aspectInput.addEventListener('change',()=>{if(sizeMode.value==='sizeAspect'){item.shapeAspect=Math.max(.1,Number(item.shapeAspect||1));item.height=Number(item.shapeSize||500)/item.shapeAspect;renderPreview()}});
