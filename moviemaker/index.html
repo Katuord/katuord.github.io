@@ -43,7 +43,7 @@ html,body{margin:0;min-height:100%;background:#202124;color:#e9eaed;font:14px/1.
  const fadeTransformResponse=await fetch('./fade-transform-composition.js?v=20261223-fade2',{cache:'no-store'});
  if(!fadeTransformResponse.ok)throw new Error('フェード・変形合成データの読込に失敗しました ('+fadeTransformResponse.status+')');
  const fadeTransformCode=await fadeTransformResponse.text();
- const shapeLayerResponse=await fetch('./shape-layer-full-fix.js?v=20261224-super3',{cache:'no-store'});
+ const shapeLayerResponse=await fetch('./shape-layer-full-fix.js?v=20261224-super4',{cache:'no-store'});
  if(!shapeLayerResponse.ok)throw new Error('図形・レイヤー修正データの読込に失敗しました ('+shapeLayerResponse.status+')');
  const shapeLayerCode=await shapeLayerResponse.text();
  const transformResponse=await fetch('./ymm4-transform-controls.js?v=20261224-transform6',{cache:'no-store'});
