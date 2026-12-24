@@ -451,7 +451,7 @@
       vertices.hidden=!(superMode||starMode);
       roundness.hidden=!(superMode||starMode||k==='roundedRect'||k==='speechBubble');
     };
-    shapeSelect.addEventListener('change',()=>{snapshot();item.shapeKind=shapeSelect.value;updateFields();renderPreview();renderTimeline()});
+    shapeSelect.addEventListener('change',()=>{snapshot();item.shapeKind=shapeSelect.value;updateFields();renderPreview();renderTimeline();renderProperties()});
     body.append(sizeInput,aspectInput,vertices,roundness,lineWidth);
     const makeColor=(label,key,fallback)=>{
       const row=document.createElement('label');row.className='prop-row';
