@@ -112,7 +112,7 @@
       sampleRate=b.sampleRate;hits++;
     }
     if(hits>1){const k=1/Math.sqrt(hits);for(let i=0;i<count;i++)samples[i]*=k;}
-    return {samples,sampleRate,hits};
+    return {samples,sampleRate,hits,time};
   }
   function fft(samples){
     const n=samples.length,re=new Float32Array(n),im=new Float32Array(n);
@@ -142,11 +142,20 @@
       values[i]=clamp(Math.sqrt(peak)*5.2,0,1);
     }
     const smoothing=clamp(item.waveSmoothing??25,0,100)/100,old=smoothState.get(item);
-    if(old&&old.length===n)for(let i=0;i<n;i++)values[i]=old[i]*smoothing+values[i]*(1-smoothing);
+    // 100% smoothing must still react to incoming audio; use a bounded
+    // attack/release filter rather than freezing the previous frame entirely.
+    if(old&&old.length===n){
+      const attack=Math.max(.18,1-smoothing*.82);
+      const release=Math.max(.09,attack*.55);
+      for(let i=0;i<n;i++){
+        const target=values[i],previous=old[i],follow=target>previous?attack:release;
+        values[i]=previous+(target-previous)*follow;
+      }
+    }
     smoothState.set(item,values);return values;
   }
   function bars(ctx,item,x,y,w,h,values){
-    const n=values.length,cell=w/n,rawGap=clamp(item.waveGap??22,0,90),gap=item.waveStyle==='box'?clamp(rawGap,0,60)/100:clamp(66+rawGap*.3,40,88)/100,bw=Math.max(.7,cell*(1-gap)),dir=item.waveDirection||'both';
+    const n=values.length,cell=w/n,rawGap=clamp(item.waveGap??22,0,100),gap=item.waveStyle==='box'?clamp(.08+rawGap*.006,0,.68):clamp(.15+rawGap*.006,0,.75),bw=Math.max(.8,cell*(1-gap)),dir=item.waveDirection||'both';
     const baseline=dir==='top'?y+h:dir==='bottom'?y:y+h/2;
     for(let i=0;i<n;i++){
       const amp=clamp(values[i],0,1)*h*.48*clamp(item.waveThickness??72,1,100)/100;
@@ -189,7 +198,11 @@
   function drawVisualizer(ctx,item,x,y,w,h){
     const count=512,framePromise=sourceFramesCached(item,count);
     framePromise.then(frame=>{
-      if(frame?.hits&&lastFrame.get(item)!==frame){lastFrame.set(item,frame);if(typeof renderPreview==='function')renderPreview();}
+      if(frame?.hits&&lastFrame.get(item)!==frame){
+        lastFrame.set(item,frame);
+        // Ignore late async results from an older playhead position.
+        if(Math.abs(Number(state.playhead||0)-Number(frame.time||0))<=.09&&typeof renderPreview==='function')renderPreview();
+      }
     });
     const frame=lastFrame.get(item);
     if(frame?.hits){
@@ -208,12 +221,39 @@
     }
   }
   async function sourceFramesCached(item,count){
-    const key=[Math.round(Number(state.playhead||0)*12)/12,count,item.waveSourceMode||'timeline',item.waveAssetId||'',item.waveScene||''].join('|');
+    const time=Number(state.playhead||0);
+    const key=[Math.round(time*30)/30,count,item.waveSourceMode||'timeline',item.waveAssetId||'',item.waveScene||''].join('|');
     const memo=frameMemo.get(item);
     if(memo&&memo.key===key)return memo.result?Promise.resolve(memo.result):memo.promise;
-    const promise=readSourceFrame(item,count);
-    frameMemo.set(item,{key,promise});
-    const result=await promise;frameMemo.set(item,{key,result});return result;
+    const entry={key,promise:null,result:null};
+    entry.promise=readSourceFrame(item,count).then(result=>{
+      if(frameMemo.get(item)===entry){entry.result=result;entry.promise=null;}
+      return result;
+    });
+    frameMemo.set(item,entry);
+    return entry.promise;
+  }
+
+  // Force a preview refresh while a waveform figure is visible during playback.
+  // The legacy play loop updates the playhead, but does not consistently repaint
+  // audio-reactive figures on every frame on low-end browsers.
+  if(typeof playLoop==='function'){
+    const baseWavePlayLoop=playLoop;
+    let lastWavePreview=0;
+    playLoop=function(...args){
+      const result=baseWavePlayLoop.apply(this,args);
+      if(!playing)return result;
+      const stamp=performance.now();
+      if(stamp-lastWavePreview>=1000/24){
+        lastWavePreview=stamp;
+        const time=Number(state.playhead||0);
+        const active=(state.items||[]).some(item=>item.type==='shape'&&item.shapeKind==='waveform'&&
+          time>=Number(item.start||0)&&time<=Number(item.start||0)+Number(item.dur||0)&&
+          !item.hidden&&(item.scene||'メイン')===(state.scene||'メイン'));
+        if(active&&typeof renderPreview==='function')renderPreview();
+      }
+      return result;
+    };
   }
 
   // Timeline waveform visibility: hover (default), always, or hidden.
