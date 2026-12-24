@@ -305,7 +305,7 @@
             waveSourceMode:audio?'asset':'timeline',waveAssetId:audio?.id||'',waveScene:state.scene||'メイン',
             waveDisplayMode:'spectrum',waveStyle:'bars',waveLayout:'line',waveDirection:'both',
             waveResolution:64,waveFrequencyMin:40,waveFrequencyMax:16000,waveFrequencyPosition:50,
-            waveSmoothing:25,waveThickness:72,waveGap:22
+            waveSmoothing:42,waveThickness:78,waveGap:28
           }:{};
           addItem('shape',{
             shapeKind:key,vertexCount:key==='superPolygon'?4:5,roundness:key==='superPolygon'?0:28,
