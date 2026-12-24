@@ -196,11 +196,14 @@
         tracePoints(ctx,pointList(3,hw,hh),round);
         return;
       }
-      // Supplied reference: roundness 0 is the second rounded-sparkle sample;
-      // 50 becomes a soft diamond; 100 becomes a circle.
+      // Supplied reference, left to right:
+      // 0 = sharp four-point sparkle, 5 = slightly softened sparkle,
+      // 20 = rounded inward-curved diamond, 50 = diamond, 100 = circle.
       const count=Math.max(4,Math.min(100,n));
       const amount=round/100;
-      const valleyRadius=.30+.70*amount;
+      // Nonlinear curve preserves the sharp leftmost sample at 0,
+      // gives a small visible change by 5, then rounds progressively.
+      const valleyRadius=.18+.82*Math.pow(amount,.72);
       const power=.72;
       const steps=Math.min(768,Math.max(256,count*48));
       const startAngle=-Math.PI/2;
