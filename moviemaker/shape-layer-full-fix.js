@@ -196,15 +196,16 @@
         tracePoints(ctx,pointList(3,hw,hh),round);
         return;
       }
-      // Supplied reference, left to right:
-      // 0 = sharp four-point sparkle, 5 = slightly softened sparkle,
-      // 20 = rounded inward-curved diamond, 50 = diamond, 100 = circle.
+      // Roundness reference for vertexCount=4, left to right:
+      // 0 = sharp four-point sparkle; 5 softens it; 20 rounds the inward
+      // curves; 50 approaches a diamond; 100 becomes a circle.
+      // Vertex count 0 is handled separately above and remains a circle.
       const count=Math.max(4,Math.min(100,n));
       const amount=round/100;
       // Nonlinear curve preserves the sharp leftmost sample at 0,
       // gives a small visible change by 5, then rounds progressively.
-      const valleyRadius=.18+.82*Math.pow(amount,.72);
-      const power=.72;
+      const valleyRadius=.18+.82*Math.sqrt(amount);
+      const power=.72+.28*amount;
       const steps=Math.min(768,Math.max(256,count*48));
       const startAngle=-Math.PI/2;
       for(let i=0;i<=steps;i++){
