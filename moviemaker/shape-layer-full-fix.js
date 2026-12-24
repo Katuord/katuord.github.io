@@ -192,9 +192,28 @@
         ctx.bezierCurveTo(cx+hw*.48,cy+hh*pinch,cx-hw*.48,cy+hh*pinch,cx-hw,cy);
         ctx.closePath();return;
       }
-      const count=Math.max(3,Math.min(100,n));
-      const inner=count===4?.12:.43;
-      tracePoints(ctx,pointList(count,hw,hh,-Math.PI/2,inner),mappedRound);
+      if(n===3){
+        tracePoints(ctx,pointList(3,hw,hh),mappedRound);
+        return;
+      }
+      // Roundness is a continuous morph, not merely a corner radius.
+      // At setting 0 use the rounded four-point-star reference (about the
+      // old 31% sample); increasing it opens the valleys until it is a circle.
+      const count=Math.max(4,Math.min(100,n));
+      const effective=0.31+(round/100)*0.69;
+      const valleyRadius=0.18+effective*0.82;
+      const power=0.72;
+      const steps=Math.min(768,Math.max(256,count*48));
+      const startAngle=-Math.PI/2;
+      for(let i=0;i<=steps;i++){
+        const angle=startAngle+i*Math.PI*2/steps;
+        const wave=Math.abs(Math.sin(count*angle/2));
+        const radius=1-(1-valleyRadius)*Math.pow(wave,power);
+        const px=cx+Math.cos(angle)*hw*radius;
+        const py=cy+Math.sin(angle)*hh*radius;
+        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
       return;
     }
     if(kind==='waveform'){
