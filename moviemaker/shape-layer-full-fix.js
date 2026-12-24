@@ -168,7 +168,7 @@
   }
   function drawShapePath(ctx,it,x,y,w,h,fallbackRadius){
     const kind=it.shapeKind||'roundedRect',hw=Math.abs(w)/2,hh=Math.abs(h)/2;
-    const round=clampN(shapeNumericValue(it,'roundness',0),0,100),mappedRound=30+round*.7,n=Math.round(clampN(shapeNumericValue(it,'vertexCount',4),0,100));
+    const round=clampN(shapeNumericValue(it,'roundness',0),0,100),n=Math.round(clampN(shapeNumericValue(it,'vertexCount',4),0,100));
     ctx.beginPath();
     if(kind==='roundedRect'){const native=ctx.__mmOriginalRoundRect||(typeof ctx.roundRect==='function'?ctx.roundRect.bind(ctx):null);if(native)native(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
     if(kind==='rect'){ctx.rect(x,y,w,h);return}
@@ -186,23 +186,22 @@
         ctx.closePath();return;
       }
       if(n===2){
-        const pinch=.10+.58*(mappedRound/100);
+        const pinch=.10+.58*(round/100);
         ctx.moveTo(cx-hw,cy);
         ctx.bezierCurveTo(cx-hw*.48,cy-hh*pinch,cx+hw*.48,cy-hh*pinch,cx+hw,cy);
         ctx.bezierCurveTo(cx+hw*.48,cy+hh*pinch,cx-hw*.48,cy+hh*pinch,cx-hw,cy);
         ctx.closePath();return;
       }
       if(n===3){
-        tracePoints(ctx,pointList(3,hw,hh),mappedRound);
+        tracePoints(ctx,pointList(3,hw,hh),round);
         return;
       }
-      // Roundness is a continuous morph, not merely a corner radius.
-      // At setting 0 use the rounded four-point-star reference (about the
-      // old 31% sample); increasing it opens the valleys until it is a circle.
+      // Supplied reference: roundness 0 is the second rounded-sparkle sample;
+      // 50 becomes a soft diamond; 100 becomes a circle.
       const count=Math.max(4,Math.min(100,n));
-      const effective=0.31+(round/100)*0.69;
-      const valleyRadius=0.18+effective*0.82;
-      const power=0.72;
+      const amount=round/100;
+      const valleyRadius=.30+.70*amount;
+      const power=.72;
       const steps=Math.min(768,Math.max(256,count*48));
       const startAngle=-Math.PI/2;
       for(let i=0;i<=steps;i++){
