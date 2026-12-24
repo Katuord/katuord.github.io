@@ -168,7 +168,7 @@
   }
   function drawShapePath(ctx,it,x,y,w,h,fallbackRadius){
     const kind=it.shapeKind||'roundedRect',hw=Math.abs(w)/2,hh=Math.abs(h)/2;
-    const round=clampN(shapeNumericValue(it,'roundness',28),0,100),n=Math.round(clampN(shapeNumericValue(it,'vertexCount',6),0,32));
+    const round=clampN(shapeNumericValue(it,'roundness',28),0,100),n=Math.round(clampN(shapeNumericValue(it,'vertexCount',4),0,100));
     ctx.beginPath();
     if(kind==='roundedRect'){const native=ctx.__mmOriginalRoundRect||(typeof ctx.roundRect==='function'?ctx.roundRect.bind(ctx):null);if(native)native(x,y,w,h,it.radius??fallbackRadius??12);else ctx.rect(x,y,w,h);return}
     if(kind==='rect'){ctx.rect(x,y,w,h);return}
