@@ -319,25 +319,6 @@
   },true);
 
   // Audio-reactive "図形 > 波形" item.
-  function addWaveShape(){
-    const a=(state.assets||[]).find(v=>['audio','video','sound','music'].includes(String(v.kind||v.type||'').toLowerCase()));
-    addItem('shape',{
-      title:'音声波形',shapeKind:'waveform',width:900,height:420,fill:'#64b5ff',stroke:'#64b5ff',strokeWidth:0,
-      waveSourceMode:'timeline',waveAssetId:a?.id||'',waveScene:state.scene||'メイン',
-      waveDisplayMode:'spectrum',waveStyle:'bars',waveLayout:'line',waveDirection:'both',
-      waveResolution:64,waveFrequencyMin:40,waveFrequencyMax:16000,waveFrequencyPosition:50,
-      waveSmoothing:25,waveThickness:72,waveGap:22
-    });
-  }
-  function addWaveButton(){
-    if($('#mmAddWaveShape'))return;
-    const base=$('[data-add="shape"]'),host=base?.parentElement||$('.toolbar')||$('.topbar');
-    if(!host)return;
-    const b=document.createElement('button');b.id='mmAddWaveShape';b.type='button';b.textContent='〰 波形';
-    b.title='音声連動の波形・オーディオスペクトラムを追加';b.addEventListener('click',addWaveShape);
-    if(base?.nextSibling)host.insertBefore(b,base.nextSibling);else host.append(b);
-  }
-  addWaveButton();
   function field(label,control){const l=document.createElement('label');l.className='mm-waveform-field';const s=document.createElement('span');s.textContent=label;l.append(s,control);return l;}
   function selectField(item,key,label,options){
     const s=document.createElement('select');options.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.append(o);});
@@ -352,7 +333,7 @@
     const panel=document.createElement('details');panel.className='mm-waveform-shape-controls';panel.open=true;
     const title=document.createElement('summary');title.textContent='音声波形 / オーディオスペクトラム';panel.append(title);
     panel.append(selectField(item,'waveSourceMode','音声ソース',[
-      ['timeline','現在のタイムライン'],['asset','音声素材を指定'],['scene','シーンを指定']
+      ['asset','音声ファイルを指定'],['timeline','タイムライン'],['scene','シーン']
     ]));
     const assetSelect=document.createElement('select'),none=document.createElement('option');none.value='';none.textContent='音声素材を選択';assetSelect.append(none);
     (state.assets||[]).filter(a=>['audio','video','sound','music'].includes(String(a.kind||a.type||'').toLowerCase())).forEach(a=>{
