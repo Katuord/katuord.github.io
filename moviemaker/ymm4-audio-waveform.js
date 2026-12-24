@@ -397,7 +397,6 @@
     '#mmWaveformModeButton{border:1px solid var(--mm-border,#777);border-radius:6px;background:var(--mm-panel-2,#30343b);color:var(--mm-text,#eee)}',
     '.mm-waveform-item-controls{margin-top:10px;padding:9px;border:1px solid var(--mm-border,#666);border-radius:8px}',
     '.mm-waveform-item-controls summary{cursor:pointer;font-weight:700;margin-bottom:8px}',
-    '#mmAddWaveShape{border:1px solid var(--mm-border,#777);border-radius:6px;padding:5px 9px;background:var(--mm-panel-2,#30343b);color:var(--mm-text,#eee);cursor:pointer}',
     '.mm-waveform-shape-controls{margin-top:10px;padding:9px;border:1px solid var(--mm-border,#666);border-radius:8px}',
     '.mm-waveform-shape-controls summary{cursor:pointer;font-weight:700;margin-bottom:8px}',
     '.mm-waveform-field{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px}',
