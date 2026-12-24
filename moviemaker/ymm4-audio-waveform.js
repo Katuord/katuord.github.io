@@ -139,7 +139,7 @@
       const fa=Math.exp(l0+shift+(l1-l0)*i/n),fb=Math.exp(l0+shift+(l1-l0)*(i+1)/n);
       const a=Math.max(1,Math.floor(fa*mags.length*2/frame.sampleRate)),b=Math.max(a+1,Math.ceil(fb*mags.length*2/frame.sampleRate));
       let peak=0;for(let k=a;k<=b&&k<mags.length;k++)peak=Math.max(peak,mags[k]);
-      values[i]=clamp(Math.sqrt(peak)*5.2,0,1);
+      values[i]=clamp(Math.pow(peak,.38)*7.5,0,1);
     }
     const smoothing=clamp(item.waveSmoothing??25,0,100)/100,old=smoothState.get(item);
     // 100% smoothing must still react to incoming audio; use a bounded
