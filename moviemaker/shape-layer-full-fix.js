@@ -202,21 +202,25 @@
       // Vertex count 0 is handled separately above and remains a circle.
       const count=Math.max(4,Math.min(100,n));
       const amount=round/100;
-      // Nonlinear curve preserves the sharp leftmost sample at 0,
-      // gives a small visible change by 5, then rounds progressively.
-      const valleyRadius=.18+.82*Math.sqrt(amount);
-      const power=.72+.28*amount;
-      const steps=Math.min(768,Math.max(256,count*48));
-      const startAngle=-Math.PI/2;
-      for(let i=0;i<=steps;i++){
-        const angle=startAngle+i*Math.PI*2/steps;
-        const wave=Math.abs(Math.sin(count*angle/2));
-        const radius=1-(1-valleyRadius)*Math.pow(wave,power);
-        const px=cx+Math.cos(angle)*hw*radius;
-        const py=cy+Math.sin(angle)*hh*radius;
-        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      if(count===4){
+        // Four concave cubic-Bézier sides. At roundness 0 the control
+        // points stay close to the centre, making each side visibly cave in.
+        // At roundness 100 the control points become the circle's quarter-arc
+        // handles, so the four-point sparkle turns into a true circle.
+        const k=.5522847498307936;
+        const near=.02;
+        const c1=near+(k-near)*amount;
+        const c2=near+(1-near)*amount;
+        ctx.moveTo(cx,cy-hh);
+        ctx.bezierCurveTo(cx+hw*c1,cy-hh*c2,cx+hw*c2,cy-hh*c1,cx+hw,cy);
+        ctx.bezierCurveTo(cx+hw*c2,cy+hh*c1,cx+hw*c1,cy+hh*c2,cx,cy+hh);
+        ctx.bezierCurveTo(cx-hw*c1,cy+hh*c2,cx-hw*c2,cy+hh*c1,cx-hw,cy);
+        ctx.bezierCurveTo(cx-hw*c2,cy-hh*c1,cx-hw*c1,cy-hh*c2,cx,cy-hh);
+        ctx.closePath();
+        return;
       }
-      ctx.closePath();
+      const inner=count===5?.43:.30;
+      tracePoints(ctx,pointList(count,hw,hh,-Math.PI/2,inner),round);
       return;
     }
     if(kind==='waveform'){
